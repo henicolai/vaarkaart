@@ -176,8 +176,14 @@
 
   // route op zee tussen twee punten. Probeert oplopende waterstanden boven LAT.
   window.zeeRoute = function (A, B, boot) {
+    return zeeRouteM(A, B, boot, 0.12).then(function (r) {
+      if (!r.fout) return r;
+      return zeeRouteM(A, B, boot, 0.4).catch(function () { return r; });
+    });
+  };
+  function zeeRouteM(A, B, boot, marge) {
     return index().then(function () {
-      var marge = 0.12, ax = gx(A.lon), ay = gy(A.lat), bx = gx(B.lon), by = gy(B.lat);
+      var ax = gx(A.lon), ay = gy(A.lat), bx = gx(B.lon), by = gy(B.lat);
       var mx = Math.round(marge / IDX.dx), my = Math.round(marge / IDX.dy);
       var x0 = Math.min(ax, bx) - mx, x1 = Math.max(ax, bx) + mx, y0 = Math.min(ay, by) - my, y1 = Math.max(ay, by) + my;
       return raster(x0, y0, x1, y1).then(function (R) {
@@ -204,6 +210,6 @@
         return { fout: 'Geen route over water gevonden met voldoende diepte (tot 3 m boven LAT).' };
       });
     });
-  };
+  }
   window._zeeIntern = { kies: kies, raster: raster, astar: astar, vrij: vrij, gx: function (l) { return gx(l); }, gy: function (l) { return gy(l); }, index: index };
 })();
