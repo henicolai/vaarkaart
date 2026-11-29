@@ -163,6 +163,94 @@
     }
     return true;
   }
+  // zichtlijn met kommagetallen (celcoördinaten)
+  function zichtF(R, x1, y1, x2, y2, min) {
+    var n = Math.ceil(Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1)) * 2) + 1, slecht = 0;
+    for (var k = 0; k <= n; k++) {
+      var x = Math.floor(x1 + (x2 - x1) * k / n), y = Math.floor(y1 + (y2 - y1) * k / n);
+      if (x < 0 || y < 0 || x >= R.w || y >= R.h) return false;
+      if (R.D[y * R.w + x] < min && R.B[y * R.w + x] < min) { if (++slecht > 1) return false; }   // één hoekje mag (afronding)
+    }
+    return true;
+  }
+  // rechts houden in geulen: elk recht stuk naar het midden van de stuurboordhelft schuiven
+  function rechtsHouden(R, P, min, kx, ky) {
+    if (P.length < 2) return P;
+    var MAXP = 650, MARGE = 60;   // m
+    function vrijeRuimte(x, y, nx, ny) {   // m tot ondiep/land in richting (nx,ny) (meters per stap)
+      var stap = 10;
+      for (var s = stap; s * Math.hypot(nx * kx, ny * ky) <= MAXP; s += stap) {
+        var xi = Math.floor(x + nx * s), yi = Math.floor(y + ny * s);
+        if (xi < 0 || yi < 0 || xi >= R.w || yi >= R.h || R.D[yi * R.w + xi] < min) return s * Math.hypot(nx * kx, ny * ky);
+      }
+      return Infinity;
+    }
+    var schuif = [];
+    for (var k = 0; k < P.length - 1; k++) {
+      var a = P[k], b = P[k + 1], dxm = (b[0] - a[0]) * kx, dym = (a[1] - b[1]) * ky, L = Math.hypot(dxm, dym);
+      if (L < 30) { schuif.push(0); continue; }
+      // rechts van de vaarrichting in meters (oost, noord) = (dy, -dx); in cellen: x = oost/kx, y = -noord/ky
+      var rx = dym / L, ry = -dxm / L, cx = rx / kx, cy = -ry / ky, nrm = Math.hypot(cx * kx, cy * ky);
+      cx /= nrm; cy /= nrm;
+      var wens = [], hi = Infinity, lo = -Infinity;
+      [0.2, 0.5, 0.8].forEach(function (t) {
+        var x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t;
+        var dr = vrijeRuimte(x, y, cx, cy), dl = vrijeRuimte(x, y, -cx, -cy);
+        if (dr === Infinity && dl === Infinity) { wens.push(0); return; }   // open water: niets doen
+        if (dr === Infinity) dr = MAXP; if (dl === Infinity) dl = MAXP;
+        wens.push((dr - dl) / 2 + (dl + dr) / 4);
+        hi = Math.min(hi, dr - MARGE); lo = Math.max(lo, -(dl - MARGE));
+      });
+      wens.sort(function (p, q) { return p - q; });
+      var s = wens[1];
+      if (hi < lo) s = 0; else s = Math.max(lo, Math.min(hi, s));
+      schuif.push({ s: s, cx: cx, cy: cy });
+    }
+    function leg(k) {
+      var q = schuif[k], a = P[k], b = P[k + 1];
+      if (!q || !q.s) return [a, b];
+      var A2 = k === 0 ? a : [a[0] + q.cx * q.s, a[1] + q.cy * q.s];                       // begin- en eindpunt blijven staan
+      var B2 = k === P.length - 2 ? b : [b[0] + q.cx * q.s, b[1] + q.cy * q.s];
+      return [A2, B2];
+    }
+    // per stuk controleren; te ver geschoven stukken terugzetten
+    for (var k0 = 0; k0 < schuif.length; k0++) {
+      for (var z = 0; z < 5 && schuif[k0] && schuif[k0].s; z++) {
+        var l0 = leg(k0);
+        if (zichtF(R, l0[0][0], l0[0][1], l0[1][0], l0[1][1], min)) break;
+        schuif[k0].s = z < 3 ? schuif[k0].s / 2 : 0;
+      }
+    }
+    function bouw() {
+      var lijnen = schuif.map(function (q, k) { return leg(k); });
+      var uit = [lijnen[0][0]], eig = [];      // eig[i] = legs die segment i (uit[i]->uit[i+1]) bepalen
+      for (var k = 0; k < lijnen.length - 1; k++) {
+        var p = lijnen[k], q = lijnen[k + 1], hoek = P[k + 1];
+        var x1 = p[0][0], y1 = p[0][1], x2 = p[1][0], y2 = p[1][1], x3 = q[0][0], y3 = q[0][1], x4 = q[1][0], y4 = q[1][1];
+        var den = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4), pt = null;
+        if (Math.abs(den) > 1e-9) {
+          var t = ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / den;
+          pt = [x1 + t * (x2 - x1), y1 + t * (y2 - y1)];
+          if (Math.hypot((pt[0] - hoek[0]) * kx, (pt[1] - hoek[1]) * ky) > 250) pt = null;
+        }
+        if (pt) { uit.push(pt); eig.push([k - 1, k, k + 1]); }
+        else { uit.push(p[1]); eig.push([k - 1, k]); uit.push(q[0]); eig.push([k, k + 1]); }
+      }
+      uit.push(lijnen[lijnen.length - 1][1]); eig.push([lijnen.length - 2, lijnen.length - 1]);
+      return { U: uit, eig: eig };
+    }
+    for (var poging = 0; poging < 40; poging++) {
+      var bw = bouw(), U = bw.U, fout = false;
+      for (var k = 0; k < U.length - 1; k++) {
+        if (!zichtF(R, U[k][0], U[k][1], U[k + 1][0], U[k + 1][1], min)) {
+          fout = true;
+          bw.eig[k].forEach(function (j) { if (schuif[j] && schuif[j].s) schuif[j].s = 0; });
+        }
+      }
+      if (!fout) return U;
+    }
+    return P;
+  }
   function trek(R, pad, min) {
     if (pad.length < 3) return pad;
     var uit = [pad[0]], i = 0;
@@ -198,7 +286,9 @@
           var pad = astar(R, s, e, min, kx, ky);
           if (!pad) continue;
           var kort = trek(R, pad, min);
-          var lijn = [[A.lat, A.lon]].concat(kort.map(function (c) { var i = c % R.w, j = (c - i) / R.w; return [latOf(j + y0), lonOf(i + x0)]; })).concat([[B.lat, B.lon]]);
+          var kortXY = kort.map(function (c) { var i = c % R.w; return [i + 0.5, (c - i) / R.w + 0.5]; });
+          if (!window.vrRechtsHouden || window.vrRechtsHouden()) kortXY = rechtsHouden(R, kortXY, min, kx, ky);
+          var lijn = [[A.lat, A.lon]].concat(kortXY.map(function (q) { return [IDX.lat1 - (q[1] + y0) * IDX.dy, IDX.lon0 + (q[0] + x0) * IDX.dx]; })).concat([[B.lat, B.lon]]);
           // ondiepste punt langs het pad
           var ond = 99, ondP = null, betond = 0, dammen = [];
           pad.forEach(function (c) {

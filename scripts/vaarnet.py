@@ -24,6 +24,7 @@ lijnen = []        # (coords lon/lat, naam)
 bruggen = []       # (Polygon, attrs)
 kabels = []        # (LineString, attrs)
 sluizen = []       # (Polygon, attrs)
+oevers = []        # LineString: oevers, kades, land
 for f in sorted(glob.glob(os.path.join(ENC, '1R*.json'))):
     d = json.load(open(f)); q = d.get('q') or 0
     for c, t, co, p in d['f']:
@@ -46,6 +47,15 @@ for f in sorted(glob.glob(os.path.join(ENC, '1R*.json'))):
         elif c == 'CBLOHD' and t == 1:
             pts = dec(co, q)
             if len(pts) >= 2 and p.get('VERCLR') is not None: kabels.append((LineString(pts), p))
+        elif c in ('COALNE', 'SLCONS') and t in (1, 2):
+            rings = [co] if t == 1 else co
+            for r in rings:
+                pts = dec(r, q)
+                if len(pts) >= 2: oevers.append(LineString(pts))
+        elif c == 'LNDARE' and t == 2:
+            for r in co:
+                pts = dec(r, q)
+                if len(pts) >= 2: oevers.append(LineString(pts))
         elif c == 'LOKBSN' and t == 2:
             for r in co:
                 pts = dec(r, q)
@@ -132,6 +142,8 @@ bg = [pm(b) for b, _ in bruggen]; bb = STRtree(bg)
 kg = [pm(k) for k, _ in kabels]; kb_ = STRtree(kg) if kg else None
 sg = [pm(s) for s, _ in sluizen]; sb = STRtree(sg) if sg else None
 OPEN = {'2', '3', '4', '5', '7', '8'}   # beweegbaar: draai, hef, bascule, ophaal, ...
+og = [pm(o) for o in oevers]; ob = STRtree(og)
+print('oeverlijnen', len(og))
 namen = {}; naamlijst = []
 uit_k = []
 for ka, kb, st, naam in kanten:
@@ -161,12 +173,28 @@ for ka, kb, st, naam in kanten:
             if not bs[-1][3] and b[3]: bs[-1][3] = b[3]
             continue
         bs.append(b)
+    # rechts houden: verschuiving naar het midden van de stuurboordhelft (halve afstand tot de dichtste oever)
+    afst = []
+    L = st.length; n = max(2, int(L // 80) + 1)
+    for kk in range(n):
+        pt = st.interpolate(L * (kk + 0.5) / n)
+        best = None
+        for j in ob.query(pt.buffer(400)):
+            dd = og[j].distance(pt)
+            if best is None or dd < best: best = dd
+        if best is not None: afst.append(best)
+    if len(afst) >= max(1, n // 2):
+        afst.sort(); hw = afst[len(afst) // 4]          # voorzichtig: 25%-kwantiel
+        schuif = int(max(0, min(45, 0.5 * hw)))
+        if hw < 6: schuif = 0
+    else:
+        schuif = 0                                       # geen oevers in de buurt (meer, open water)
     if naam not in namen: namen[naam] = len(naamlijst); naamlijst.append(naam)
     # geometrie als gehele verschillen (×1e5, ~1 m)
     pts = [ll(c) for c in st.coords]; g = []; px = py = 0
     for lo, la in pts:
         x = round(lo * 1e5); y = round(la * 1e5); g += [x - px, y - py]; px, py = x, y
-    uit_k.append([ka, kb, round(st.length), namen[naam], g, bs, sorted(set(sl))])
+    uit_k.append([ka, kb, round(st.length), namen[naam], g, bs, sorted(set(sl)), schuif])
 uit = {'v': 1, 'snap': SNAP, 'k': [[round(ll(n)[0], 6), round(ll(n)[1], 6)] for n in knopen], 'e': uit_k, 'namen': naamlijst}
 os.makedirs(os.path.dirname(UIT) or '.', exist_ok=True)
 json.dump(uit, open(UIT, 'w'), separators=(',', ':'))

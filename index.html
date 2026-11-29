@@ -761,6 +761,9 @@
           <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
             <input type="checkbox" id="rp-vaarweg" checked onchange="rpBerekenRouteAlsKlaar()"> <b>Route over vaarwegen zoeken</b>
           </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin-top:4px;color:var(--muted);">
+            <input type="checkbox" id="rp-rechts" onchange="try{localStorage.setItem('vaarkaart_rechts', this.checked?'1':'0')}catch(e){}; rpBerekenRouteAlsKlaar()"> Rechts houden in het vaarwater
+          </label>
           <div style="display:flex;gap:6px;margin-top:6px;align-items:center;color:var(--muted);">
             <span>Diepgang</span><input id="rp-diepgang" type="number" step="0.05" min="0.2" style="width:52px;" onchange="vrZetBoot('diepgang',this.value)"> m
             <span style="margin-left:4px;">Hoogte</span><input id="rp-hoogte" type="number" step="0.05" min="0.5" style="width:52px;" onchange="vrZetBoot('hoogte',this.value)"> m
@@ -6035,10 +6038,10 @@ function verwerkKaartBestand(file) {
 </script>
 <script src="enc.js?v=5"></script>
 <script src="ais.js?v=5"></script>
-<script src="zee.js?v=12"></script>
-<script src="route.js?v=4"></script>
+<script src="zee.js?v=17"></script>
+<script src="route.js?v=5"></script>
 <script>
-(function(){ try { const b = vrBoot(); document.getElementById('rp-diepgang').value=b.diepgang; document.getElementById('rp-hoogte').value=b.hoogte; document.getElementById('rp-kn').value=b.kn; rpVertrekNu(); } catch(e){} })();
+(function(){ try { const b = vrBoot(); document.getElementById('rp-diepgang').value=b.diepgang; document.getElementById('rp-hoogte').value=b.hoogte; document.getElementById('rp-kn').value=b.kn; document.getElementById('rp-rechts').checked = vrRechtsHouden(); rpVertrekNu(); } catch(e){} })();
 </script>
 <script>
 // Service worker: maakt de app installeerbaar en bruikbaar zonder verbinding

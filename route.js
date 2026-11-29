@@ -25,7 +25,7 @@
   function laad() {
     if (NET) return Promise.resolve(NET);
     if (laden) return laden;
-    laden = fetch('route/vaarnet.json?v=1').then(function (r) { if (!r.ok) throw new Error('vaarnet ' + r.status); return r.json(); }).then(function (d) {
+    laden = fetch('route/vaarnet.json?v=2').then(function (r) { if (!r.ok) throw new Error('vaarnet ' + r.status); return r.json(); }).then(function (d) {
       var kn = d.k, e = d.e, adj = new Array(kn.length);
       for (var i = 0; i < kn.length; i++) adj[i] = [];
       var kanten = e.map(function (x, i) {
@@ -35,7 +35,7 @@
         pts[0] = [kn[x[0]][1], kn[x[0]][0]]; pts[pts.length - 1] = [kn[x[1]][1], kn[x[1]][0]];
         var b0 = 1e9, b1 = 1e9, b2 = -1e9, b3 = -1e9;
         pts.forEach(function (p) { if (p[0] < b0) b0 = p[0]; if (p[1] < b1) b1 = p[1]; if (p[0] > b2) b2 = p[0]; if (p[1] > b3) b3 = p[1]; });
-        var k = { i: i, a: x[0], b: x[1], len: x[2], naam: d.namen[x[3]], pts: pts, br: x[5] || [], sl: x[6] || [], bb: [b0, b1, b2, b3] };
+        var k = { i: i, a: x[0], b: x[1], len: x[2], naam: d.namen[x[3]], pts: pts, br: x[5] || [], sl: x[6] || [], rechts: x[7] || 0, bb: [b0, b1, b2, b3] };
         adj[x[0]].push(k); adj[x[1]].push(k);
         return k;
       });
@@ -175,11 +175,28 @@
     return fetch('route/zee/poorten.json?v=1').then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }).then(function (p) { POORTEN = p; return p; });
   }
 
+  // lijn evenwijdig naar stuurboord verschuiven (m), in rijrichting
+  function naarRechts(pts, m) {
+    if (!m || pts.length < 2) return pts;
+    var f = mpl(pts[0][0]), uit = [];
+    for (var i = 0; i < pts.length; i++) {
+      var a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+      var dx = (b[1] - a[1]) * f, dy = (b[0] - a[0]) * 111320, L = Math.sqrt(dx * dx + dy * dy);
+      if (L < 0.01) { uit.push(pts[i]); continue; }
+      var nx = dy / L, ny = -dx / L;      // rechts van de vaarrichting
+      uit.push([pts[i][0] + ny * m / 111320, pts[i][1] + nx * m / f]);
+    }
+    return uit;
+  }
+  window.vrRechtsHouden = function () { try { return localStorage.getItem('vaarkaart_rechts') !== '0'; } catch (e) { return true; } };
+
   // verwerk binnenwater-stukken tot lijn + bruggen/sluizen/namen
   function binnenDeel(stukken, uit, b) {
     var lijn = [];
     stukken.forEach(function (st) {
-      lijn = lijn.concat(stukPunten(st.k, st.van, st.tot));
+      var sp = stukPunten(st.k, st.van, st.tot);
+      if (vrRechtsHouden() && st.k.rechts) sp = naarRechts(sp, st.k.rechts);
+      lijn = lijn.concat(sp);
       uit.afstand += Math.abs(st.tot - st.van) * st.k.len;
       if (st.k.naam && uit.namen[uit.namen.length - 1] !== st.k.naam) uit.namen.push(st.k.naam);
       var a = Math.min(st.van, st.tot), z = Math.max(st.van, st.tot);
