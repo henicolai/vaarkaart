@@ -205,7 +205,22 @@
             if (R.D[c] < min && R.B[c] >= min) { var i0 = c % R.w, j0 = (c - i0) / R.w, pt = [latOf(j0 + y0), lonOf(i0 + x0)];
               if (haversine(pt[0], pt[1], A.lat, A.lon) > 1500 && haversine(pt[0], pt[1], B.lat, B.lon) > 1500 && !dammen.some(function (q) { return haversine(q[0], q[1], pt[0], pt[1]) < 500; })) dammen.push(pt); } var d = diepte(Math.max(R.D[c], R.B[c])); if (d < ond) { ond = d; var i = c % R.w, j = (c - i) / R.w; ondP = [latOf(j + y0), lonOf(i + x0)]; } if (R.F[c] & 4) betond++; });
           var afst = 0; for (var q = 1; q < lijn.length; q++) afst += haversine(lijn[q - 1][0], lijn[q - 1][1], lijn[q][0], lijn[q][1]);
-          return { lijn: lijn, afstand: afst, getij: standen[t], ondiepst: ond, ondiepP: ondP, betond: betond / pad.length, dammen: dammen };
+          // kritieke punten: waar de kaartdiepte minder is dan diepgang + kielspeling (getij nodig)
+          var kritiek = [], padLen = 0, vorige = null, nodigK = boot.diepgang + VEILIG;
+          var cum = pad.map(function (c) {
+            var i = c % R.w, j = (c - i) / R.w;
+            if (vorige) { var di2 = (i - vorige[0]) * kx, dj2 = (j - vorige[1]) * ky; padLen += Math.sqrt(di2 * di2 + dj2 * dj2); }
+            vorige = [i, j]; return padLen;
+          });
+          var schaal = padLen > 0 ? afst / padLen : 1;
+          pad.forEach(function (c, k) {
+            var d = diepte(Math.max(R.D[c], R.B[c])), tekort = nodigK - d;
+            if (tekort <= 0) return;
+            var i = c % R.w, j = (c - i) / R.w, s = cum[k] * schaal, laatste = kritiek[kritiek.length - 1];
+            if (laatste && s - laatste.s0 < 400) { if (tekort > laatste.tekort) { laatste.tekort = tekort; laatste.diepte = d; laatste.p = [latOf(j + y0), lonOf(i + x0)]; laatste.s = s; } return; }
+            kritiek.push({ s0: s, s: s, tekort: tekort, diepte: d, p: [latOf(j + y0), lonOf(i + x0)] });
+          });
+          return { lijn: lijn, afstand: afst, getij: standen[t], ondiepst: ond, ondiepP: ondP, betond: betond / pad.length, dammen: dammen, kritiek: kritiek };
         }
         return { fout: 'Geen route over water gevonden met voldoende diepte (tot 3 m boven LAT).' };
       });

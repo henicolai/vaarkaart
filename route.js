@@ -196,6 +196,7 @@
     return lijn;
   }
   function zeeDeel(r, uit) {
+    (r.kritiek || []).forEach(function (k) { uit.kritiek.push({ s: uit.afstand + k.s, tekort: k.tekort, diepte: k.diepte, p: k.p }); });
     uit.afstand += r.afstand;
     if (uit.namen[uit.namen.length - 1] !== 'open water') uit.namen.push('open water');
     uit.zee = true;
@@ -240,9 +241,10 @@
             if (!best) return null;
             var bl = [[P.lat, P.lon]];
             if (s.d > 15) uit.afstand += s.d;
-            var bd = binnenDeel(all.pad(best.c.k), uit, b);
+            var zl, bd;
+            if (omgekeerd) { zl = zeeDeel(best.r, uit); bd = binnenDeel(all.pad(best.c.k), uit, b); }
+            else { bd = binnenDeel(all.pad(best.c.k), uit, b); zl = zeeDeel(best.r, uit); }
             bl = bl.concat(bd);
-            var zl = zeeDeel(best.r, uit);
             if (omgekeerd) { bl.reverse(); return zl.concat(bl); }
             return bl.concat(zl);
           });
@@ -266,7 +268,7 @@
   // ---- route langs alle punten (start, tussenpunten, eind)
   window.vaarRoute = function (punten) {
     return laad().then(function () {
-      var b = boot(), uit = { lijn: [], afstand: 0, bruggen: [], sluizen: [], namen: [], waarsch: [], boot: b, getij: 0, ondiepst: null };
+      var b = boot(), uit = { lijn: [], afstand: 0, bruggen: [], sluizen: [], namen: [], waarsch: [], boot: b, getij: 0, ondiepst: null, kritiek: [] };
       var n = punten.length, p = Promise.resolve();
       for (var i = 0; i < n - 1; i++) (function (i) {
         p = p.then(function () { return deel(punten[i], punten[i + 1], b, uit, i, n); }).then(function (l) { uit.lijn = uit.lijn.concat(i ? l.slice(1) : l); });
@@ -277,5 +279,63 @@
       }, function (e) { return { fout: e.message }; });
     });
   };
+  // ---- getij-advies: wanneer staat er genoeg water op de ondiepe stukken?
+  var IJSSELMEER = [[52.93, 5.03], [53.083, 5.345], [53.0, 5.46], [52.75, 5.92], [52.25, 5.62], [52.3, 4.98], [52.45, 4.98]];
+  function inPoly(lat, lon, P) {
+    var c = false;
+    for (var i = 0, j = P.length - 1; i < P.length; j = i++) {
+      if (((P[i][0] > lat) !== (P[j][0] > lat)) && (lon < (P[j][1] - P[i][1]) * (lat - P[i][0]) / (P[j][0] - P[i][0]) + P[i][1])) c = !c;
+    }
+    return c;
+  }
+  var GETIJ_GEBRUIK = ['IJMDBTHVN', 'DENHDR', 'OUDSD', 'WESTTSLG', 'HARVT', 'KORNWDZBTN', 'LAUWOG', 'HUIBGT', 'DELFZL'];
+  window.vrGetijAdvies = function (r, vertrek) {
+    if (!r || !r.kritiek || !r.kritiek.length || typeof getijReeks !== 'function' || typeof GETIJ_STATIONS === 'undefined') return Promise.resolve(null);
+    var stations = GETIJ_STATIONS.filter(function (s) { return GETIJ_GEBRUIK.indexOf(s.code) >= 0; });
+    return Promise.all(stations.map(function (s) { return getijReeks(s.code); })).then(function (reeksen) {
+      var st = [];
+      stations.forEach(function (s, i) {
+        var rk = reeksen[i]; if (!rk || !rk.length) return;
+        var lat = Infinity; rk.forEach(function (e) { if (e.hoogte < lat) lat = e.hoogte; });   // laagste voorspelde stand ≈ LAT (iets hoger dan echt LAT: voorzichtig)
+        st.push({ s: s, rk: rk, lat: lat });
+      });
+      if (!st.length) return null;
+      var vMs = (r.boot.kn || 5) * 1852 / 3600;   // m/s
+      var getij = [], nietGetij = [];
+      r.kritiek.forEach(function (k) {
+        if (inPoly(k.p[0], k.p[1], IJSSELMEER)) { nietGetij.push(k); return; }
+        var afst = st.map(function (x) { return { x: x, d: dist([x.s.lat, x.s.lon], k.p) }; }).sort(function (a, b) { return a.d - b.d; }).slice(0, 2);
+        var w = afst.map(function (a) { return 1 / Math.max(500, a.d) / Math.max(500, a.d); }), ws = w[0] + (w[1] || 0);
+        getij.push({ k: k, st: afst.map(function (a, i) { return { x: a.x, w: w[i] / ws }; }), stNamen: afst[0].x.s.naam });
+      });
+      function niveau(g, t) {   // m boven (benaderd) LAT
+        var h = 0;
+        for (var i = 0; i < g.st.length; i++) { var v = getijHoogteOp(g.st[i].x.rk, t); if (v == null) return null; h += g.st[i].w * (v - g.st[i].x.lat) / 100; }
+        return h;
+      }
+      function kan(v0) {
+        for (var i = 0; i < getij.length; i++) {
+          var g = getij[i], t = new Date(v0.getTime() + g.k.s / vMs * 1000), n = niveau(g, t);
+          if (n == null || n < g.k.tekort) return false;
+        }
+        return true;
+      }
+      // vensters in de 36 uur vanaf het gekozen vertrek (stap 10 min)
+      var vensters = [], open = null, start = new Date(Math.floor(vertrek.getTime() / 600000) * 600000);
+      for (var m = 0; m <= 36 * 60; m += 10) {
+        var t0 = new Date(start.getTime() + m * 60000), ok = getij.length ? kan(t0) : true;
+        if (ok && !open) open = t0;
+        if (!ok && open) { vensters.push([open, new Date(t0.getTime() - 600000)]); open = null; }
+      }
+      if (open) vensters.push([open, new Date(start.getTime() + 36 * 3600000)]);
+      // detail bij het gekozen vertrek
+      var detail = getij.map(function (g) {
+        var t = new Date(vertrek.getTime() + g.k.s / vMs * 1000), n = niveau(g, t);
+        return { p: g.k.p, diepte: g.k.diepte, nodig: g.k.tekort, tijd: t, water: n, ok: n != null && n >= g.k.tekort, station: g.stNamen };
+      }).sort(function (a, b) { return (a.water - a.nodig) - (b.water - b.nodig); });
+      return { vensters: vensters, detail: detail, nietGetij: nietGetij, okNu: getij.length ? kan(vertrek) : true };
+    });
+  };
+
   window._vrTest = { laad: laad, dichtstbij: function (a, b) { return laad().then(function () { return dichtstbij(a, b); }); } };
 })();

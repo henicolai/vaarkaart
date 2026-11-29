@@ -768,6 +768,10 @@
           <div style="display:flex;gap:6px;margin-top:4px;align-items:center;color:var(--muted);">
             <span>Kruissnelheid</span><input id="rp-kn" type="number" step="0.5" min="1" style="width:52px;" onchange="vrZetBoot('kn',this.value)"> kn
           </div>
+          <div style="display:flex;gap:6px;margin-top:4px;align-items:center;color:var(--muted);">
+            <span>Vertrek</span><input id="rp-vertrek" type="datetime-local" style="flex:1;min-width:0;" onchange="rpToonGetijAdvies()">
+            <button class="btn btn-ghost" style="padding:2px 6px;font-size:10px;" onclick="rpVertrekNu()">nu</button>
+          </div>
         </div>
 
         <!-- Resultaat -->
@@ -2698,8 +2702,9 @@ function rpBerekenRoute() {
       r.waarsch.forEach(w => h += `<div style="color:var(--danger);margin-bottom:4px;">⚠ ${w}</div>`);
       if (r.zee) {
         const ond = r.ondiepst == null ? '' : ` Ondiepste punt op de route: ${r.ondiepst < 0 ? 'droogvallend ' + (-r.ondiepst).toFixed(1) + ' m' : r.ondiepst.toFixed(1) + ' m'} t.o.v. LAT.`;
-        h += r.getij > 0
-          ? `<div style="color:#f5a623;margin-bottom:4px;"><b>🌊 Getij nodig:</b> minstens <b>${r.getij.toFixed(1)} m</b> boven LAT voor ${r.boot.diepgang.toFixed(2)} m diepgang + 0,30 m kielspeling.${ond} Kijk bij Getij wanneer het water hoog genoeg staat. <span style="color:var(--muted)">(Voorzichtige schatting: de kaart geeft dieptezones en de route rekent met de ondiepste waarde van elke zone; vaak is het dieper.)</span></div>`
+        const nodigG = (r.kritiek || []).reduce((m, k) => Math.max(m, k.tekort), 0);
+        h += nodigG > 0
+          ? `<div style="color:#f5a623;margin-bottom:4px;"><b>🌊 Getij nodig:</b> minstens <b>${nodigG.toFixed(1)} m</b> boven LAT voor ${r.boot.diepgang.toFixed(2)} m diepgang + 0,30 m kielspeling.${ond} Zie het getij-advies hieronder. <span style="color:var(--muted)">(Voorzichtige schatting: de kaart geeft dieptezones en de route rekent met de ondiepste waarde van elke zone; vaak is het dieper.)</span></div>`
           : `<div style="color:var(--teal);margin-bottom:4px;">🌊 Diep genoeg bij laagwater (LAT) voor ${r.boot.diepgang.toFixed(2)} m diepgang + 0,30 m kielspeling.${ond}</div>`;
         if (r.ondiepP) L.circleMarker(r.ondiepP, {radius:6,color:'#fff',weight:2,fillColor:'#38bdf8',fillOpacity:1}).addTo(rpBrugLaag).bindPopup(`<b>Ondiepste punt op de route</b><br>${r.ondiepst < 0 ? 'Droogvallend ' + (-r.ondiepst).toFixed(1) + ' m' : r.ondiepst.toFixed(1) + ' m'} t.o.v. LAT`);
       }
@@ -2709,7 +2714,8 @@ function rpBerekenRoute() {
       if (r.sluizen.length) h += `<div><b>Sluizen (${r.sluizen.length}):</b> ${r.sluizen.join(', ')}</div>`;
       if (onb.length) h += `<div style="color:var(--muted)"><span style="color:#9aa5b1">●</span> ${onb.length} vaste brug(gen) zonder bekende hoogte — controleer onderweg</div>`;
       h += `<div style="color:var(--muted);margin-top:4px;font-size:10px;">Voorstel op basis van de ENC. Op open water is de kaartdiepte meegenomen, op binnenwater niet. Geulen en platen verschuiven: volg de betonning en controleer de route zelf.</div>`;
-      det.innerHTML = h;
+      det.innerHTML = h + '<div id="rp-getij"></div>';
+      rpLaatsteRoute = r; rpToonGetijAdvies();
       document.getElementById('rp-extern').style.display = 'flex';
       map.fitBounds(L.latLngBounds(r.lijn), {padding:[40,40]});
       notify(`Route: ${formatAfstand(r.afstand)} ${eenheid} · ${rpTijdTekst(r.afstand, r.boot.kn)}`);
@@ -2717,6 +2723,51 @@ function rpBerekenRoute() {
     return;
   }
   rpTekenRecht(punten, '');
+}
+let rpLaatsteRoute = null;
+function rpVertrekWaarde() {
+  const el = document.getElementById('rp-vertrek');
+  if (el && el.value) { const d = new Date(el.value); if (!isNaN(d)) return d; }
+  return new Date();
+}
+function rpVertrekNu() {
+  const el = document.getElementById('rp-vertrek'); if (!el) return;
+  const d = new Date(Date.now() - new Date().getTimezoneOffset() * 60000);
+  el.value = d.toISOString().slice(0, 16); rpToonGetijAdvies();
+}
+function rpTijd(d) {
+  const nu = new Date(), morgen = new Date(nu.getTime() + 86400000), overmorgen = new Date(nu.getTime() + 2 * 86400000);
+  const dag = d.toDateString() === nu.toDateString() ? 'vandaag' : d.toDateString() === morgen.toDateString() ? 'morgen' : d.toDateString() === overmorgen.toDateString() ? 'overmorgen' : d.toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' });
+  return dag + ' ' + d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+}
+function rpUur(d) { return d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }); }
+async function rpToonGetijAdvies() {
+  const el = document.getElementById('rp-getij'); if (!el || !rpLaatsteRoute || typeof vrGetijAdvies !== 'function') return;
+  const r = rpLaatsteRoute;
+  if (!r.kritiek || !r.kritiek.length) { el.innerHTML = ''; return; }
+  const vertrek = rpVertrekWaarde();
+  el.innerHTML = '<div style="color:var(--muted)">Getij-advies berekenen…</div>';
+  const a = await vrGetijAdvies(r, vertrek);
+  if (!a) { el.innerHTML = '<div style="color:var(--muted)">Geen getijgegevens beschikbaar voor het advies.</div>'; return; }
+  let h = '<div style="margin-top:6px;padding:6px 8px;border:1px solid rgba(245,166,35,0.35);border-radius:6px;">';
+  h += `<div><b>⏱ Getij-advies</b> <span style="color:var(--muted)">(${r.boot.kn} kn, ${r.boot.diepgang.toFixed(2)} m + 0,30 m)</span></div>`;
+  if (a.vensters.length) {
+    h += `<div style="margin-top:3px;">Vertrek mogelijk: ${a.vensters.slice(0, 4).map(v => `<b>${rpTijd(v[0])}–${rpUur(v[1])}</b>`).join(', ')}</div>`;
+  } else {
+    h += `<div style="color:var(--danger);margin-top:3px;">In de komende 36 uur staat er bij deze snelheid nergens genoeg water op alle ondiepe stukken. Probeer een andere route, of hogere snelheid of tussenpunten.</div>`;
+  }
+  h += `<div style="margin-top:3px;">Bij vertrek <b>${rpTijd(vertrek)}</b>: ${a.okNu ? '<span style="color:var(--teal)">✓ overal genoeg water</span>' : '<span style="color:var(--danger)">✗ te weinig water op een of meer plekken</span>'}</div>`;
+  const toon = a.detail.slice(0, 4);
+  if (toon.length) {
+    h += '<div style="margin-top:3px;color:var(--muted);font-size:10px;">Ondiepste stukken bij dit vertrek:</div>';
+    toon.forEach(d => {
+      h += `<div style="font-size:10px;">${d.ok ? '✓' : '✗'} ${rpUur(d.tijd)} · kaartdiepte ${d.diepte < 0 ? 'droog ' + (-d.diepte).toFixed(1) : d.diepte.toFixed(1)} m · nodig ${d.nodig.toFixed(1)} m getij · verwacht ${d.water == null ? '?' : d.water.toFixed(1)} m (${d.station})</div>`;
+    });
+  }
+  if (a.nietGetij.length) h += `<div style="color:var(--danger);font-size:10px;margin-top:3px;">Let op: ${a.nietGetij.length} ondiep stuk op het IJsselmeer/Markermeer, daar helpt getij niet.</div>`;
+  h += '<div style="color:var(--muted);font-size:10px;margin-top:3px;">Astronomisch getij van Rijkswaterstaat, zonder windeffect. Harde wind kan het water meters lager of hoger zetten. De laagste voorspelde stand van het jaar geldt als nulpunt; de echte kaartnul (LAT) ligt iets lager, dus het advies is voorzichtig.</div>';
+  h += '</div>';
+  el.innerHTML = h;
 }
 function rpTekenRecht(punten, melding) {
   rpWisLijnen();
@@ -5984,10 +6035,10 @@ function verwerkKaartBestand(file) {
 </script>
 <script src="enc.js?v=5"></script>
 <script src="ais.js?v=5"></script>
-<script src="zee.js?v=11"></script>
-<script src="route.js?v=3"></script>
+<script src="zee.js?v=12"></script>
+<script src="route.js?v=4"></script>
 <script>
-(function(){ try { const b = vrBoot(); document.getElementById('rp-diepgang').value=b.diepgang; document.getElementById('rp-hoogte').value=b.hoogte; document.getElementById('rp-kn').value=b.kn; } catch(e){} })();
+(function(){ try { const b = vrBoot(); document.getElementById('rp-diepgang').value=b.diepgang; document.getElementById('rp-hoogte').value=b.hoogte; document.getElementById('rp-kn').value=b.kn; rpVertrekNu(); } catch(e){} })();
 </script>
 <script>
 // Service worker: maakt de app installeerbaar en bruikbaar zonder verbinding
