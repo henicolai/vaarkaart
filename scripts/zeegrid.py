@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Maakt een dieptegrid (route/zee/*.png) uit de zeekaart-ENC-cellen (NL*) voor de routeplanner op zee en Wadden.
 Per cel ~55 m. Rood = diepte-code (0 = land/onbekend, anders (diepte+5 m)*10+1, max 250),
-groen = vlaggen (1 vaargeul, 2 gebaggerd, 4 nabij boei/baken, 8 obstakel, 16 sluis/havenpassage),
+groen = vlaggen (1 vaargeul, 2 gebaggerd, 4 nabij boei/baken, 8 obstakel, 16 sluis/havenpassage, 32 binnen de betonning),
 blauw = diepte-code onder een dunne havendam/kadelijn (alleen nabij start/eind passeerbaar)."""
 import json, os, sys, math
 import numpy as np
@@ -126,6 +126,47 @@ for c in cellen:
     Dv = D[y0:y1, x0:x1]; Fv = F[y0:y1, x0:x1]; Bv = B[y0:y1, x0:x1]
     Dv[m] = da[m]; Fv[m] = fa[m]; Bv[m] = ba[m]
     print(c['n'], c['s'], 'klaar', flush=True)
+
+# betonde geulen: driehoeken tussen rode (bakboord) en groene (stuurboord) lateraalboeien/-bakens -> vlag 32
+from scipy.spatial import Delaunay
+merk = {}
+for c in cellen:
+    d = json.load(open(os.path.join(ENC, c['n'] + '.json')))
+    for f in d['f']:
+        cl, t, co, p = f[0], f[1], f[2], f[3] or {}
+        if t != 0 or cl not in ('BOYLAT', 'BCNLAT'): continue
+        cat = p.get('CATLAM')
+        if cat not in (1, 2, 3, 4): continue
+        kant = 0 if cat in (1, 3) else 1          # 0 = bakboord (rood), 1 = stuurboord (groen)
+        sleutel = (round(co[0] / 0.0003), round(co[1] / 0.0002))
+        merk[sleutel] = (co[0], co[1], kant)
+pts = list(merk.values()); print('lateraalmerken', len(pts))
+if len(pts) > 3:
+    COSM = math.cos(math.radians(53))
+    xy = np.array([[p[0] * 111320 * COSM, p[1] * 111320] for p in pts])
+    tri = Delaunay(xy); n = 0
+    gimg = Image.new('L', (W, H), 0); gd = ImageDraw.Draw(gimg)
+    for s3 in tri.simplices:
+        kanten = {pts[i][2] for i in s3}
+        if len(kanten) < 2: continue                       # alleen driehoeken met rood én groen
+        lens = [np.hypot(*(xy[s3[i]] - xy[s3[(i + 1) % 3]])) for i in range(3)]
+        if max(lens) > 2200: continue
+        poly = [px(pts[i][0], pts[i][1]) for i in s3]
+        if max(lens) > 1100:
+            # brede geul: alleen als de driehoek grotendeels diep water is (niet over platen tussen twee geulen)
+            xs = [q[0] for q in poly]; ys = [q[1] for q in poly]
+            bx0, bx1, by0, by1 = int(min(xs)), int(max(xs)) + 1, int(min(ys)), int(max(ys)) + 1
+            if bx1 <= bx0 or by1 <= by0: continue
+            tm = Image.new('L', (bx1 - bx0, by1 - by0), 0)
+            ImageDraw.Draw(tm).polygon([(q[0] - bx0, q[1] - by0) for q in poly], fill=1)
+            tm = np.array(tm) > 0
+            sub = D[by0:by1, bx0:bx1]
+            if tm.sum() == 0 or (sub[tm] >= code(1.0)).mean() < 0.75: continue
+        gd.polygon(poly, fill=1); n += 1
+    g = np.array(gimg) > 0
+    g &= (D > 0) | (B > 0)
+    F[g] |= 32
+    print('geul-driehoeken', n, 'cellen', int(g.sum()))
 
 # sluis- en havenpassages: korte stukken vaarweg-hartlijn (binnenvaart-ENC) die twee wateren verbinden
 VN = os.path.join(os.path.dirname(UIT.rstrip('/')) or '.', 'vaarnet.json')

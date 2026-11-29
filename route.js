@@ -217,6 +217,7 @@
     uit.afstand += r.afstand;
     if (uit.namen[uit.namen.length - 1] !== 'open water') uit.namen.push('open water');
     uit.zee = true;
+    uit.zeeM = (uit.zeeM || 0) + r.afstand; uit.betondM = (uit.betondM || 0) + r.afstand * (r.betond || 0);
     uit.getij = Math.max(uit.getij || 0, r.getij);
     if (r.ondiepst < (uit.ondiepst == null ? 99 : uit.ondiepst)) { uit.ondiepst = r.ondiepst; uit.ondiepP = r.ondiepP; }
     (r.dammen || []).forEach(function (p) { uit.waarsch.push('De route gaat bij ' + p[0].toFixed(4) + ', ' + p[1].toFixed(4) + ' over een dam, kade of havenhoofd uit de kaart. Mogelijk is daar een doorgang, maar controleer het.'); });

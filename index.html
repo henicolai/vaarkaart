@@ -2709,6 +2709,7 @@ function rpBerekenRoute() {
         h += nodigG > 0
           ? `<div style="color:#f5a623;margin-bottom:4px;"><b>🌊 Getij nodig:</b> minstens <b>${nodigG.toFixed(1)} m</b> boven LAT voor ${r.boot.diepgang.toFixed(2)} m diepgang + 0,30 m kielspeling.${ond} Zie het getij-advies hieronder. <span style="color:var(--muted)">(Voorzichtige schatting: de kaart geeft dieptezones en de route rekent met de ondiepste waarde van elke zone; vaak is het dieper.)</span></div>`
           : `<div style="color:var(--teal);margin-bottom:4px;">🌊 Diep genoeg bij laagwater (LAT) voor ${r.boot.diepgang.toFixed(2)} m diepgang + 0,30 m kielspeling.${ond}</div>`;
+        if (r.zeeM > 2000 && r.betondM > 0) h += `<div style="color:var(--muted);margin-bottom:4px;">⛵ ${Math.round(100 * r.betondM / r.zeeM)}% van het stuk over open water ligt binnen de betonning (tussen rode en groene boeien).</div>`;
         if (r.ondiepP) L.circleMarker(r.ondiepP, {radius:6,color:'#fff',weight:2,fillColor:'#38bdf8',fillOpacity:1}).addTo(rpBrugLaag).bindPopup(`<b>Ondiepste punt op de route</b><br>${r.ondiepst < 0 ? 'Droogvallend ' + (-r.ondiepst).toFixed(1) + ' m' : r.ondiepst.toFixed(1) + ' m'} t.o.v. LAT`);
       }
       if (r.namen.length) h += `<div style="margin-bottom:4px;"><b>Via:</b> ${r.namen.slice(0,14).join(' → ')}${r.namen.length>14?' …':''}</div>`;
@@ -6038,8 +6039,8 @@ function verwerkKaartBestand(file) {
 </script>
 <script src="enc.js?v=5"></script>
 <script src="ais.js?v=5"></script>
-<script src="zee.js?v=17"></script>
-<script src="route.js?v=5"></script>
+<script src="zee.js?v=18"></script>
+<script src="route.js?v=6"></script>
 <script>
 (function(){ try { const b = vrBoot(); document.getElementById('rp-diepgang').value=b.diepgang; document.getElementById('rp-hoogte').value=b.hoogte; document.getElementById('rp-kn').value=b.kn; document.getElementById('rp-rechts').checked = vrRechtsHouden(); rpVertrekNu(); } catch(e){} })();
 </script>

@@ -123,7 +123,7 @@
     var S = s[1] * w + s[0], E = e[1] * w + e[0], ex = e[0], ey = e[1], H = new Heap();
     var dg = Math.sqrt(kx * kx + ky * ky);
     var di = [1, -1, 0, 0, 1, 1, -1, -1], dj = [0, 0, 1, -1, 1, -1, 1, -1], dl = [kx, kx, ky, ky, dg, dg, dg, dg];
-    function heur(i, j) { var a = Math.abs(i - ex) * kx, b = Math.abs(j - ey) * ky; return 0.75 * Math.sqrt(a * a + b * b); }
+    function heur(i, j) { var a = Math.abs(i - ex) * kx, b = Math.abs(j - ey) * ky; return 0.55 * Math.sqrt(a * a + b * b); }
     g[S] = 0; H.push(S, heur(s[0], s[1]));
     var stappen = 0;
     while (H.n.length) {
@@ -141,7 +141,8 @@
         if (k >= 4 && (Math.max(R.D[cj * w + ni], R.B[cj * w + ni]) < min || Math.max(R.D[nj * w + ci], R.B[nj * w + ci]) < min)) continue; // geen hoek afsnijden
         var f = R.F[n], fac = 1;
         if (dam) fac = 40;
-        else if (f & 4) fac = 0.75;          // betonde geul
+        else if (f & 32) fac = 0.55;         // binnen de betonning (tussen rode en groene boeien)
+        else if (f & 4) fac = 0.8;           // nabij boei/baken
         else if (f & 3) fac = 0.85;     // vaargeul / gebaggerd
         else if (dc < min + 15) fac = 1.25; // krap onder de kiel
         var ng = g[c] + dl[k] * fac;
@@ -156,20 +157,24 @@
   // zichtlijn: alle cellen op de lijn bevaarbaar
   function zicht(R, a, b, min) {
     var w = R.w, ax = a % w, ay = (a - ax) / w, bx = b % w, by = (b - bx) / w;
-    var n = Math.max(Math.abs(bx - ax), Math.abs(by - ay)) * 2;
+    var n = Math.max(Math.abs(bx - ax), Math.abs(by - ay)) * 2, geul = (R.F[a] & 32) && (R.F[b] & 32), buiten = 0;
     for (var k = 1; k < n; k++) {
       var x = Math.round(ax + (bx - ax) * k / n), y = Math.round(ay + (by - ay) * k / n);
       if (R.D[y * w + x] < min) return false;
+      if (geul && !(R.F[y * w + x] & 32) && ++buiten > Math.max(2, n * 0.05)) return false;   // niet buiten de boeien afsnijden
     }
     return true;
   }
   // zichtlijn met kommagetallen (celcoördinaten)
   function zichtF(R, x1, y1, x2, y2, min) {
-    var n = Math.ceil(Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1)) * 2) + 1, slecht = 0;
+    var n = Math.ceil(Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1)) * 2) + 1, slecht = 0, buiten = 0;
+    function g(x, y) { x = Math.floor(x); y = Math.floor(y); return x >= 0 && y >= 0 && x < R.w && y < R.h && (R.F[y * R.w + x] & 32); }
+    var geul = g(x1, y1) && g(x2, y2);
     for (var k = 0; k <= n; k++) {
       var x = Math.floor(x1 + (x2 - x1) * k / n), y = Math.floor(y1 + (y2 - y1) * k / n);
       if (x < 0 || y < 0 || x >= R.w || y >= R.h) return false;
       if (R.D[y * R.w + x] < min && R.B[y * R.w + x] < min) { if (++slecht > 1) return false; }   // één hoekje mag (afronding)
+      if (geul && !(R.F[y * R.w + x] & 32) && ++buiten > Math.max(2, n * 0.05)) return false;
     }
     return true;
   }
@@ -177,11 +182,12 @@
   function rechtsHouden(R, P, min, kx, ky) {
     if (P.length < 2) return P;
     var MAXP = 650, MARGE = 60;   // m
-    function vrijeRuimte(x, y, nx, ny) {   // m tot ondiep/land in richting (nx,ny) (meters per stap)
-      var stap = 10;
+    function vrijeRuimte(x, y, nx, ny) {   // m tot ondiep/land (of de rand van de betonde geul) in richting (nx,ny)
+      var stap = 10, x0i = Math.floor(x), y0i = Math.floor(y);
+      var inGeul = x0i >= 0 && y0i >= 0 && x0i < R.w && y0i < R.h && (R.F[y0i * R.w + x0i] & 32);
       for (var s = stap; s * Math.hypot(nx * kx, ny * ky) <= MAXP; s += stap) {
         var xi = Math.floor(x + nx * s), yi = Math.floor(y + ny * s);
-        if (xi < 0 || yi < 0 || xi >= R.w || yi >= R.h || R.D[yi * R.w + xi] < min) return s * Math.hypot(nx * kx, ny * ky);
+        if (xi < 0 || yi < 0 || xi >= R.w || yi >= R.h || R.D[yi * R.w + xi] < min || (inGeul && !(R.F[yi * R.w + xi] & 32))) return s * Math.hypot(nx * kx, ny * ky);
       }
       return Infinity;
     }
@@ -293,7 +299,7 @@
           var ond = 99, ondP = null, betond = 0, dammen = [];
           pad.forEach(function (c) {
             if (R.D[c] < min && R.B[c] >= min) { var i0 = c % R.w, j0 = (c - i0) / R.w, pt = [latOf(j0 + y0), lonOf(i0 + x0)];
-              if (haversine(pt[0], pt[1], A.lat, A.lon) > 1500 && haversine(pt[0], pt[1], B.lat, B.lon) > 1500 && !dammen.some(function (q) { return haversine(q[0], q[1], pt[0], pt[1]) < 500; })) dammen.push(pt); } var d = diepte(Math.max(R.D[c], R.B[c])); if (d < ond) { ond = d; var i = c % R.w, j = (c - i) / R.w; ondP = [latOf(j + y0), lonOf(i + x0)]; } if (R.F[c] & 4) betond++; });
+              if (haversine(pt[0], pt[1], A.lat, A.lon) > 1500 && haversine(pt[0], pt[1], B.lat, B.lon) > 1500 && !dammen.some(function (q) { return haversine(q[0], q[1], pt[0], pt[1]) < 500; })) dammen.push(pt); } var d = diepte(Math.max(R.D[c], R.B[c])); if (d < ond) { ond = d; var i = c % R.w, j = (c - i) / R.w; ondP = [latOf(j + y0), lonOf(i + x0)]; } if (R.F[c] & 32) betond++; });
           var afst = 0; for (var q = 1; q < lijn.length; q++) afst += haversine(lijn[q - 1][0], lijn[q - 1][1], lijn[q][0], lijn[q][1]);
           // kritieke punten: waar de kaartdiepte minder is dan diepgang + kielspeling (getij nodig)
           var kritiek = [], padLen = 0, vorige = null, nodigK = boot.diepgang + VEILIG;
