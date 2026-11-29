@@ -756,13 +756,28 @@
           <div id="rp-tussen-lijst" style="display:flex;flex-direction:column;gap:3px;max-height:150px;overflow-y:auto;"></div>
         </div>
 
+        <!-- Vaarwegen-routering -->
+        <div style="margin:6px 0;padding:6px 8px;border:1px solid rgba(255,255,255,0.08);border-radius:8px;font-size:11px;">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <input type="checkbox" id="rp-vaarweg" checked onchange="rpBerekenRouteAlsKlaar()"> <b>Route over vaarwegen zoeken</b>
+          </label>
+          <div style="display:flex;gap:6px;margin-top:6px;align-items:center;color:var(--muted);">
+            <span>Diepgang</span><input id="rp-diepgang" type="number" step="0.05" min="0.2" style="width:52px;" onchange="vrZetBoot('diepgang',this.value)"> m
+            <span style="margin-left:4px;">Hoogte</span><input id="rp-hoogte" type="number" step="0.05" min="0.5" style="width:52px;" onchange="vrZetBoot('hoogte',this.value)"> m
+          </div>
+          <div style="display:flex;gap:6px;margin-top:4px;align-items:center;color:var(--muted);">
+            <span>Kruissnelheid</span><input id="rp-kn" type="number" step="0.5" min="1" style="width:52px;" onchange="vrZetBoot('kn',this.value)"> kn
+          </div>
+        </div>
+
         <!-- Resultaat -->
         <div id="rp-resultaat" style="display:none;background:rgba(0,200,200,0.08);
           border:1px solid rgba(0,200,200,0.3);border-radius:8px;padding:10px;text-align:center;">
           <div id="rp-afstand" style="font-family:'Teko',sans-serif;font-size:28px;color:var(--teal);"></div>
           <div id="rp-koers" style="font-size:12px;color:var(--muted);margin-top:2px;"></div>
           <div id="rp-tijd" style="font-size:11px;color:var(--muted);margin-top:2px;"></div>
-          <div style="font-size:10px;color:var(--amber);margin-top:4px;">⚠ Peillijn — voeg tussenpunten toe voor route over water</div>
+          <div id="rp-peillijn" style="font-size:10px;color:var(--amber);margin-top:4px;">⚠ Peillijn — voeg tussenpunten toe voor route over water</div>
+          <div id="rp-details" style="text-align:left;font-size:11px;margin-top:6px;"></div>
         </div>
 
         <!-- Externe routers -->
@@ -2596,8 +2611,21 @@ function rpOpenGoogleMaps() {
 
 function rpExportGPX() {
   if (!rpStart || !rpEind) return;
-  const punten = [rpStart, ...rpTussen, rpEind];
-  const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="VaarKaart">\n  <rte>\n    <name>VaarKaart Route</name>\n    ${punten.map((p,i)=>`<rtept lat="${p.lat}" lon="${p.lon}"><name>WP${i}</name></rtept>`).join('\n    ')}\n  </rte>\n</gpx>`;
+  let punten = [rpStart, ...rpTussen, rpEind];
+  if (rpRouteGeom && rpRouteGeom.length > 1) {
+    // routepunten: elk ~200 m of bij een bocht, max ~250 punten
+    const g = rpRouteGeom, uit = [{lat:g[0][0],lon:g[0][1]}];
+    let acc = 0;
+    for (let i=1;i<g.length-1;i++) {
+      acc += haversine(g[i-1][0],g[i-1][1],g[i][0],g[i][1]);
+      const k1 = berekenKoers(g[i-1][0],g[i-1][1],g[i][0],g[i][1]), k2 = berekenKoers(g[i][0],g[i][1],g[i+1][0],g[i+1][1]);
+      const bocht = Math.abs(((k2-k1+540)%360)-180);
+      if (acc > 1500 || (bocht > 20 && acc > 80)) { uit.push({lat:g[i][0],lon:g[i][1]}); acc = 0; }
+    }
+    uit.push({lat:g[g.length-1][0],lon:g[g.length-1][1]});
+    punten = uit;
+  }
+  const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="VaarKaart">\n  <rte>\n    <name>VaarKaart Route</name>\n    ${punten.map((p,i)=>`<rtept lat="${(+p.lat).toFixed(6)}" lon="${(+p.lon).toFixed(6)}"><name>WP${String(i).padStart(3,'0')}</name></rtept>`).join('\n    ')}\n  </rte>\n</gpx>`;
   const blob = new Blob([gpx], { type: 'application/gpx+xml' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -2621,36 +2649,94 @@ function berekenKoers(lat1, lon1, lat2, lon2) {
   return ((Math.atan2(y,x)*180/Math.PI)+360)%360;
 }
 
-function rpBerekenRoute() {
+function rpBerekenRouteAlsKlaar() { if (rpStart && rpEind) rpBerekenRoute(); }
+
+let rpBrugLaag = null, rpRouteGeom = null, rpRouteTeller = 0;
+function rpWisLijnen() {
   if (rpLijn) { if (Array.isArray(rpLijn)) rpLijn.forEach(l=>map.removeLayer(l)); else map.removeLayer(rpLijn); }
+  rpLijn = null;
+  if (rpBrugLaag) { map.removeLayer(rpBrugLaag); rpBrugLaag = null; }
+  rpRouteGeom = null;
+}
+function rpTijdTekst(m, kn) {
+  const tijdUur = (m/1852)/kn, uren = Math.floor(tijdUur), min = Math.round((tijdUur-uren)*60);
+  return (uren>0 ? `~${uren}u ${min}min` : `~${min}min`) + ` bij ${kn} kn`;
+}
+function rpBerekenRoute() {
+  rpWisLijnen();
   const punten = [rpStart, ...rpTussen, rpEind];
+  const eenheid = instellingen.afstand === 'nm' ? 'NM' : 'km';
+  const boot = (typeof vrBoot === 'function') ? vrBoot() : { kn: 5, hoogte: 2.7 };
+  const vw = document.getElementById('rp-vaarweg');
+  const det = document.getElementById('rp-details');
+  if (vw && vw.checked && typeof vaarRoute === 'function') {
+    const nr = ++rpRouteTeller;
+    document.getElementById('rp-resultaat').style.display = 'block';
+    document.getElementById('rp-afstand').textContent = '…';
+    document.getElementById('rp-koers').textContent = 'Route zoeken over vaarwegen…';
+    document.getElementById('rp-tijd').textContent = '';
+    document.getElementById('rp-peillijn').style.display = 'none';
+    det.innerHTML = '';
+    vaarRoute(punten).then(r => {
+      if (nr !== rpRouteTeller) return;
+      if (r.fout) { rpTekenRecht(punten, '⚠ ' + r.fout + ' Daarom een rechte lijn.'); return; }
+      rpRouteGeom = r.lijn;
+      rpLijn = [L.polyline(r.lijn, {color:'#ffffff',weight:7,opacity:0.7}).addTo(map), L.polyline(r.lijn, {color:'#f5a623',weight:4,opacity:0.95}).addTo(map)];
+      rpBrugLaag = L.layerGroup().addTo(map);
+      const kleur = { 'ok':'#34d399', 'open':'#f5a623', 'onbekend':'#9aa5b1', 'te laag':'#e84545' };
+      r.bruggen.forEach(b => {
+        if (b.status === 'ok') return;
+        const h = b.h == null ? 'onbekend' : b.h.toFixed(2) + ' m';
+        L.circleMarker(b.p, {radius:7,color:'#fff',weight:2,fillColor:kleur[b.status],fillOpacity:1}).addTo(rpBrugLaag)
+          .bindPopup(`<b>${b.naam}</b><br>${b.vaarweg||''}<br>${b.soort==='beweegbaar'?'Beweegbare brug, dicht':'Doorvaarthoogte'}: <b>${h}</b><br>${b.status==='open'?'Moet open voor jouw hoogte ('+r.boot.hoogte.toFixed(2)+' m)':b.status==='te laag'?'<span style="color:#e84545">TE LAAG voor jouw hoogte</span>':'Hoogte niet bekend in de ENC'}`);
+      });
+      document.getElementById('rp-afstand').textContent = `${formatAfstand(r.afstand)} ${eenheid}`;
+      document.getElementById('rp-koers').textContent = 'Route over vaarwegen (binnenvaart-ENC)';
+      document.getElementById('rp-tijd').textContent = rpTijdTekst(r.afstand, r.boot.kn) + (r.sluizen.length ? ' + sluizen' : '');
+      const open = r.bruggen.filter(b=>b.status==='open'), onb = r.bruggen.filter(b=>b.status==='onbekend'), laag = r.bruggen.filter(b=>b.status==='te laag');
+      let h = '';
+      r.waarsch.forEach(w => h += `<div style="color:var(--danger);margin-bottom:4px;">⚠ ${w}</div>`);
+      if (r.namen.length) h += `<div style="margin-bottom:4px;"><b>Via:</b> ${r.namen.slice(0,14).join(' → ')}${r.namen.length>14?' …':''}</div>`;
+      if (laag.length) h += `<div style="color:var(--danger)"><b>Te lage doorvaart (${laag.length}):</b> ${laag.map(b=>b.naam+' '+b.h.toFixed(2)+' m').join(', ')}</div>`;
+      if (open.length) h += `<div><span style="color:#f5a623">●</span> <b>Bruggen die open moeten (${open.length}):</b> ${open.slice(0,12).map(b=>b.naam).join(', ')}${open.length>12?' …':''}</div>`;
+      if (r.sluizen.length) h += `<div><b>Sluizen (${r.sluizen.length}):</b> ${r.sluizen.join(', ')}</div>`;
+      if (onb.length) h += `<div style="color:var(--muted)"><span style="color:#9aa5b1">●</span> ${onb.length} vaste brug(gen) zonder bekende hoogte — controleer onderweg</div>`;
+      h += `<div style="color:var(--muted);margin-top:4px;font-size:10px;">Voorstel op basis van de ENC: diepte is niet meegenomen; controleer de route zelf.</div>`;
+      det.innerHTML = h;
+      document.getElementById('rp-extern').style.display = 'flex';
+      map.fitBounds(L.latLngBounds(r.lijn), {padding:[40,40]});
+      notify(`Route: ${formatAfstand(r.afstand)} ${eenheid} · ${rpTijdTekst(r.afstand, r.boot.kn)}`);
+    }).catch(e => { if (nr === rpRouteTeller) rpTekenRecht(punten, '⚠ Vaarwegennet niet beschikbaar (' + e.message + '). Daarom een rechte lijn.'); });
+    return;
+  }
+  rpTekenRecht(punten, '');
+}
+function rpTekenRecht(punten, melding) {
+  rpWisLijnen();
   const coords = punten.map(p=>[p.lat,p.lon]);
   const lijnen = [];
-  for (let i=0; i<coords.length-1; i++) {
-    lijnen.push(L.polyline([coords[i],coords[i+1]], {color:'#f5a623',weight:3,dashArray:'8,6',opacity:0.9}).addTo(map));
-  }
+  for (let i=0; i<coords.length-1; i++) lijnen.push(L.polyline([coords[i],coords[i+1]], {color:'#f5a623',weight:3,dashArray:'8,6',opacity:0.9}).addTo(map));
   rpLijn = lijnen;
   let totaalM = 0;
   for (let i=0; i<punten.length-1; i++) totaalM += haversine(punten[i].lat,punten[i].lon,punten[i+1].lat,punten[i+1].lon);
-  const afstandStr = formatAfstand(totaalM);
   const eenheid = instellingen.afstand === 'nm' ? 'NM' : 'km';
+  const kn = (typeof vrBoot === 'function') ? vrBoot().kn : 5;
   const koers = berekenKoers(rpStart.lat,rpStart.lon,rpEind.lat,rpEind.lon);
   const koersStr = `${Math.round(koers)}° ${richtingNaarTekst(koers)}`;
-  const tijdUur = (totaalM/1852)/5;
-  const uren = Math.floor(tijdUur);
-  const min = Math.round((tijdUur-uren)*60);
-  const tijdStr = uren>0 ? `~${uren}u ${min}min bij 5 kn` : `~${min}min bij 5 kn`;
-  document.getElementById('rp-afstand').textContent = `${afstandStr} ${eenheid}`;
+  document.getElementById('rp-afstand').textContent = `${formatAfstand(totaalM)} ${eenheid}`;
   document.getElementById('rp-koers').textContent = rpTussen.length ? `${punten.length-1} segmenten · beginkoers ${koersStr}` : `Koers: ${koersStr}`;
-  document.getElementById('rp-tijd').textContent = tijdStr;
+  document.getElementById('rp-tijd').textContent = rpTijdTekst(totaalM, kn);
+  document.getElementById('rp-peillijn').style.display = 'block';
+  document.getElementById('rp-details').innerHTML = melding ? `<div style="color:var(--amber)">${melding}</div>` : '';
   document.getElementById('rp-resultaat').style.display = 'block';
   document.getElementById('rp-extern').style.display = 'flex';
   map.fitBounds(L.latLngBounds(coords), {padding:[40,40]});
-  notify(`Route: ${afstandStr} ${eenheid} · ${tijdStr}`);
+  notify(`Route: ${formatAfstand(totaalM)} ${eenheid} · ${rpTijdTekst(totaalM, kn)}`);
 }
 
 function rpWis() {
-  if (rpLijn) { if (Array.isArray(rpLijn)) rpLijn.forEach(l=>map.removeLayer(l)); else map.removeLayer(rpLijn); }
+  rpWisLijnen(); rpRouteTeller++;
+  document.getElementById('rp-details').innerHTML='';
   if (rpStartMarker) map.removeLayer(rpStartMarker);
   if (rpEindMarker)  map.removeLayer(rpEindMarker);
   rpTussen.forEach(p=>map.removeLayer(p.marker));
@@ -5891,6 +5977,10 @@ function verwerkKaartBestand(file) {
 </script>
 <script src="enc.js?v=5"></script>
 <script src="ais.js?v=5"></script>
+<script src="route.js?v=1"></script>
+<script>
+(function(){ try { const b = vrBoot(); document.getElementById('rp-diepgang').value=b.diepgang; document.getElementById('rp-hoogte').value=b.hoogte; document.getElementById('rp-kn').value=b.kn; } catch(e){} })();
+</script>
 <script>
 // Service worker: maakt de app installeerbaar en bruikbaar zonder verbinding
 if ('serviceWorker' in navigator) {

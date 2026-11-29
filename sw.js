@@ -1,6 +1,6 @@
 // VaarKaart Service Worker
 // Altijd eerst het netwerk (zodat updates meteen zichtbaar zijn); alleen zonder verbinding uit de cache.
-const CACHE = 'vaarkaart-v1';
+const CACHE = 'vaarkaart-v2';
 const SCHIL = ['./', './index.html', './enc.js', './ais.js', './handleiding.html', './icon-192.png', './icon-512.png', './app.webmanifest'];
 const CDN = ['cdnjs.cloudflare.com', 'cdn.jsdelivr.net'];
 
@@ -28,7 +28,7 @@ self.addEventListener('fetch', e => {
   if (url.origin !== location.origin) return;
   // Grote kaartbestanden niet in deze cache (die regelt de browser zelf)
   if (/\/(enc|kaarten)\//.test(url.pathname) && !/index\.json$|manifest\.json$/.test(url.pathname)) return;
-  const appBestand = req.mode === 'navigate' || /\.(html|js|webmanifest|png)$/.test(url.pathname) || /\/data\/.*\.json$/.test(url.pathname) || /(enc\/index|kaarten\/manifest)\.json$/.test(url.pathname);
+  const appBestand = req.mode === 'navigate' || /\.(html|js|webmanifest|png)$/.test(url.pathname) || /\/(data|route)\/.*\.json$/.test(url.pathname);
   if (!appBestand) return;
   const sleutel = req.mode === 'navigate' ? './index.html' : url.origin + url.pathname;
   e.respondWith(fetch(req).then(res => {
