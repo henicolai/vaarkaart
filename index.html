@@ -762,7 +762,7 @@
             <input type="checkbox" id="rp-vaarweg" checked onchange="rpBerekenRouteAlsKlaar()"> <b>Route over vaarwegen zoeken</b>
           </label>
           <label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin-top:4px;color:var(--muted);">
-            <input type="checkbox" id="rp-rechts" onchange="try{localStorage.setItem('vaarkaart_rechts', this.checked?'1':'0')}catch(e){}; rpBerekenRouteAlsKlaar()"> Rechts houden in het vaarwater
+            <input type="checkbox" id="rp-rechts" onchange="try{localStorage.setItem('vaarkaart_rechts', this.checked?'1':'0')}catch(e){}; rpBerekenRouteAlsKlaar()"> SB houden in het vaarwater
           </label>
           <div style="display:flex;gap:6px;margin-top:6px;align-items:center;color:var(--muted);">
             <span>Diepgang</span><input id="rp-diepgang" type="number" step="0.05" min="0.2" style="width:52px;" onchange="vrZetBoot('diepgang',this.value)"> m
