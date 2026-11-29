@@ -150,44 +150,131 @@
     return uit;
   }
 
+  // Dijkstra vanaf een netpunt naar alle knopen (voor overstap naar zee)
+  function zoekAlle(s, b) {
+    var N = NET.kn.length, g = new Float64Array(N).fill(Infinity), vorig = new Array(N), dicht = new Uint8Array(N), h = new Heap();
+    [[s.k.a, 0], [s.k.b, 1]].forEach(function (x) {
+      var c = kosten(s.k, b, s.f, x[1], false);
+      if (c < g[x[0]]) { g[x[0]] = c; vorig[x[0]] = { n: -1, k: s.k, van: s.f, tot: x[1] }; h.push(x[0], c); }
+    });
+    while (h.a.length) {
+      var n = h.pop()[1]; if (dicht[n]) continue; dicht[n] = 1;
+      var lijst = NET.adj[n];
+      for (var i = 0; i < lijst.length; i++) {
+        var k = lijst[i], m = k.a === n ? k.b : k.a; if (dicht[m]) continue;
+        var kc = kosten(k, b, k.a === n ? 0 : 1, k.a === n ? 1 : 0, false); if (kc === Infinity) continue;
+        if (g[n] + kc < g[m]) { g[m] = g[n] + kc; vorig[m] = { n: n, k: k, van: k.a === n ? 0 : 1, tot: k.a === n ? 1 : 0 }; h.push(m, g[m]); }
+      }
+    }
+    return { g: g, pad: function (n) { var st = []; while (n !== -1 && vorig[n]) { var v = vorig[n]; st.unshift({ k: v.k, van: v.van, tot: v.tot }); n = v.n; } return st; } };
+  }
+
+  var POORTEN = null;
+  function poorten() {
+    if (POORTEN) return Promise.resolve(POORTEN);
+    return fetch('route/zee/poorten.json?v=1').then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }).then(function (p) { POORTEN = p; return p; });
+  }
+
+  // verwerk binnenwater-stukken tot lijn + bruggen/sluizen/namen
+  function binnenDeel(stukken, uit, b) {
+    var lijn = [];
+    stukken.forEach(function (st) {
+      lijn = lijn.concat(stukPunten(st.k, st.van, st.tot));
+      uit.afstand += Math.abs(st.tot - st.van) * st.k.len;
+      if (st.k.naam && uit.namen[uit.namen.length - 1] !== st.k.naam) uit.namen.push(st.k.naam);
+      var a = Math.min(st.van, st.tot), z = Math.max(st.van, st.tot);
+      st.k.br.forEach(function (br) {
+        var f = br[0] / st.k.len; if (f < a - 1e-6 || f > z + 1e-6) return;
+        var pos = stukPunten(st.k, f, f)[0];
+        var h = br[2], soort = br[1] === 2 ? 'kabel' : br[1] === 1 ? 'beweegbaar' : 'vast';
+        var status = soort === 'beweegbaar' ? (h != null && h >= b.hoogte ? 'ok' : 'open') : (h == null ? 'onbekend' : h >= b.hoogte ? 'ok' : 'te laag');
+        if (uit.bruggen.some(function (x) { return dist(x.p, pos) < 60; })) return;
+        uit.bruggen.push({ p: pos, naam: br[3] || (soort === 'kabel' ? 'Hoogspanningskabel' : 'Brug'), h: h, soort: soort, status: status, vaarweg: st.k.naam });
+      });
+      if (st.k.sl.length && a <= 0.01 && z >= 0.99) st.k.sl.forEach(function (n) { if (uit.sluizen.indexOf(n) < 0) uit.sluizen.push(n); });
+    });
+    return lijn;
+  }
+  function zeeDeel(r, uit) {
+    uit.afstand += r.afstand;
+    if (uit.namen[uit.namen.length - 1] !== 'open water') uit.namen.push('open water');
+    uit.zee = true;
+    uit.getij = Math.max(uit.getij || 0, r.getij);
+    if (r.ondiepst < (uit.ondiepst == null ? 99 : uit.ondiepst)) { uit.ondiepst = r.ondiepst; uit.ondiepP = r.ondiepP; }
+    (r.dammen || []).forEach(function (p) { uit.waarsch.push('De route gaat bij ' + p[0].toFixed(4) + ', ' + p[1].toFixed(4) + ' over een dam, kade of havenhoofd uit de kaart. Mogelijk is daar een doorgang, maar controleer het.'); });
+    return r.lijn;
+  }
+  function naam(P, i, n) { return P.naam || (i === 0 ? 'start' : i === n - 1 ? 'eindpunt' : 'tussenpunt ' + i); }
+
+  // één stuk van A naar B
+  function deel(A, B, b, uit, ia, n) {
+    var zd = typeof zeeDiepte === 'function';
+    return Promise.all([zd ? zeeDiepte(A.lat, A.lon).catch(function () { return null; }) : null, zd ? zeeDiepte(B.lat, B.lon).catch(function () { return null; }) : null]).then(function (zz) {
+      var zA = zz[0] && zz[0].afstand < 500, zB = zz[1] && zz[1].afstand < 500;
+      var sA = dichtstbij(A.lat, A.lon), sB = dichtstbij(B.lat, B.lon);
+      var bA = sA && sA.d <= MAX_AANLOOP, bB = sB && sB.d <= MAX_AANLOOP;
+      function binnen() {
+        var r = zoek(sA, sB, b, false);
+        if (!r) { r = zoek(sA, sB, b, true); if (r) uit.geblokkeerd = true; }
+        if (!r) return null;
+        var l = [[A.lat, A.lon]];
+        if (sA.d > 15) { uit.afstand += sA.d; if (sA.d > 300) uit.waarsch.push('Van ' + naam(A, ia, n) + ' tot de vaarweg is ' + Math.round(sA.d) + ' m zonder vaarweggegevens (rechte lijn).'); }
+        l = l.concat(binnenDeel(r.stukken, uit, b));
+        if (sB.d > 15) { uit.afstand += sB.d; if (sB.d > 300) uit.waarsch.push('Van de vaarweg tot ' + naam(B, ia + 1, n) + ' is ' + Math.round(sB.d) + ' m zonder vaarweggegevens (rechte lijn).'); }
+        return l.concat([[B.lat, B.lon]]);
+      }
+      // overstap: binnenpunt P (netpunt s) -> zeepunt Z; omgekeerd = lijn omdraaien
+      function gemengd(P, s, Z, omgekeerd) {
+        return poorten().then(function (pp) {
+          var all = zoekAlle(s, b);
+          var kand = pp.filter(function (k) { return all.g[k] < Infinity; }).map(function (k) {
+            var q = NET.kn[k]; return { k: k, sc: all.g[k] + 1.3 * dist([q[1], q[0]], [Z.lat, Z.lon]) };
+          }).sort(function (x, y) { return x.sc - y.sc; }).slice(0, 4);
+          if (!kand.length) return null;
+          return Promise.all(kand.map(function (c) {
+            var q = NET.kn[c.k], G = { lat: q[1], lon: q[0] };
+            return zeeRoute(omgekeerd ? Z : G, omgekeerd ? G : Z, b).then(function (r) { return r.fout ? null : { c: c, r: r }; }).catch(function () { return null; });
+          })).then(function (res) {
+            var best = null;
+            res.forEach(function (x) { if (x && (!best || all.g[x.c.k] + x.r.afstand < all.g[best.c.k] + best.r.afstand)) best = x; });
+            if (!best) return null;
+            var bl = [[P.lat, P.lon]];
+            if (s.d > 15) uit.afstand += s.d;
+            var bd = binnenDeel(all.pad(best.c.k), uit, b);
+            bl = bl.concat(bd);
+            var zl = zeeDeel(best.r, uit);
+            if (omgekeerd) { bl.reverse(); return zl.concat(bl); }
+            return bl.concat(zl);
+          });
+        });
+      }
+      if (zA && zB) {
+        return zeeRoute(A, B, b).then(function (r) {
+          if (!r.fout) return zeeDeel(r, uit);
+          if (bA && bB) { var l = binnen(); if (l) return l; }
+          throw new Error(r.fout + ' (' + naam(A, ia, n) + ' → ' + naam(B, ia + 1, n) + ')');
+        });
+      }
+      if (bA && bB) { var l = binnen(); if (l) return l; }
+      if (bA && zB) return gemengd(A, sA, B, false).then(function (l) { if (!l) throw new Error('Geen verbinding gevonden van ' + naam(A, ia, n) + ' naar open water.'); return l; });
+      if (zA && bB) return gemengd(B, sB, A, true).then(function (l) { if (!l) throw new Error('Geen verbinding gevonden van open water naar ' + naam(B, ia + 1, n) + '.'); return l; });
+      var ver = (!bA && !zA) ? naam(A, ia, n) : naam(B, ia + 1, n);
+      throw new Error(ver.charAt(0).toUpperCase() + ver.slice(1) + ' ligt niet aan een vaarweg of open water uit de ENC.');
+    });
+  }
+
   // ---- route langs alle punten (start, tussenpunten, eind)
   window.vaarRoute = function (punten) {
     return laad().then(function () {
-      var b = boot(), lijn = [], bruggen = [], sluizen = [], namen = [], afstand = 0, waarsch = [], geblokkeerd = false;
-      for (var i = 0; i < punten.length - 1; i++) {
-        var A = punten[i], B = punten[i + 1];
-        var s = dichtstbij(A.lat, A.lon), e = dichtstbij(B.lat, B.lon);
-        if (!s || !e || s.d > MAX_AANLOOP || e.d > MAX_AANLOOP) {
-          return { fout: (!s || s.d > MAX_AANLOOP ? (A.naam || 'Startpunt') : (B.naam || 'Eindpunt')) + ' ligt te ver van een vaarweg in de binnenvaart-ENC.' };
-        }
-        var r = zoek(s, e, b, false);
-        if (!r) { r = zoek(s, e, b, true); if (r) geblokkeerd = true; }
-        if (!r) return { fout: 'Geen verbinding over het vaarwegennet gevonden tussen ' + (A.naam || 'punt ' + (i + 1)) + ' en ' + (B.naam || 'punt ' + (i + 2)) + '.' };
-        // aanloop naar het net
-        var deel = [[A.lat, A.lon]];
-        if (s.d > 15) { afstand += s.d; if (s.d > 300) waarsch.push('Van ' + (A.naam || 'start') + ' tot de vaarweg is ' + Math.round(s.d) + ' m zonder vaarweggegevens (rechte lijn).'); }
-        r.stukken.forEach(function (st) {
-          var p = stukPunten(st.k, st.van, st.tot);
-          deel = deel.concat(p);
-          afstand += Math.abs(st.tot - st.van) * st.k.len;
-          if (st.k.naam && namen[namen.length - 1] !== st.k.naam) namen.push(st.k.naam);
-          var a = Math.min(st.van, st.tot), z = Math.max(st.van, st.tot);
-          st.k.br.forEach(function (br) {
-            var f = br[0] / st.k.len; if (f < a - 1e-6 || f > z + 1e-6) return;
-            var pos = stukPunten(st.k, f, f)[0];
-            var h = br[2], soort = br[1] === 2 ? 'kabel' : br[1] === 1 ? 'beweegbaar' : 'vast';
-            var status = soort === 'beweegbaar' ? (h != null && h >= b.hoogte ? 'ok' : 'open') : (h == null ? 'onbekend' : h >= b.hoogte ? 'ok' : 'te laag');
-            if (bruggen.some(function (x) { return dist(x.p, pos) < 60; })) return;
-            bruggen.push({ p: pos, naam: br[3] || (soort === 'kabel' ? 'Hoogspanningskabel' : 'Brug'), h: h, soort: soort, status: status, vaarweg: st.k.naam });
-          });
-          if (st.k.sl.length && a <= 0.01 && z >= 0.99) st.k.sl.forEach(function (n) { if (sluizen.indexOf(n) < 0) sluizen.push(n); });
-        });
-        if (e.d > 15) { afstand += e.d; if (e.d > 300) waarsch.push('Van de vaarweg tot ' + (B.naam || 'eindpunt') + ' is ' + Math.round(e.d) + ' m zonder vaarweggegevens (rechte lijn).'); }
-        deel.push([B.lat, B.lon]);
-        lijn = lijn.concat(i ? deel.slice(1) : deel);
-      }
-      if (geblokkeerd) waarsch.unshift('Er is geen route zonder te lage vaste brug of kabel. Deze route gaat onder een doorvaart door die lager is dan ' + b.hoogte.toFixed(2) + ' m!');
-      return { lijn: lijn, afstand: afstand, bruggen: bruggen, sluizen: sluizen, namen: namen, waarsch: waarsch, boot: b };
+      var b = boot(), uit = { lijn: [], afstand: 0, bruggen: [], sluizen: [], namen: [], waarsch: [], boot: b, getij: 0, ondiepst: null };
+      var n = punten.length, p = Promise.resolve();
+      for (var i = 0; i < n - 1; i++) (function (i) {
+        p = p.then(function () { return deel(punten[i], punten[i + 1], b, uit, i, n); }).then(function (l) { uit.lijn = uit.lijn.concat(i ? l.slice(1) : l); });
+      })(i);
+      return p.then(function () {
+        if (uit.geblokkeerd) uit.waarsch.unshift('Er is geen route zonder te lage vaste brug of kabel. Deze route gaat onder een doorvaart door die lager is dan ' + b.hoogte.toFixed(2) + ' m!');
+        return uit;
+      }, function (e) { return { fout: e.message }; });
     });
   };
   window._vrTest = { laad: laad, dichtstbij: function (a, b) { return laad().then(function () { return dichtstbij(a, b); }); } };

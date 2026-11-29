@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""Maakt een dieptegrid (route/zee/*.png) uit de zeekaart-ENC-cellen (NL*) voor de routeplanner op zee en Wadden.
+Per cel ~55 m. Rood = diepte-code (0 = land/onbekend, anders (diepte+5 m)*10+1, max 250),
+groen = vlaggen (1 vaargeul, 2 gebaggerd, 4 nabij boei/baken, 8 obstakel, 16 sluis/havenpassage),
+blauw = diepte-code onder een dunne havendam/kadelijn (alleen nabij start/eind passeerbaar)."""
+import json, os, sys, math
+import numpy as np
+from PIL import Image, ImageDraw
+
+ENC = sys.argv[1] if len(sys.argv) > 1 else 'enc'
+UIT = sys.argv[2] if len(sys.argv) > 2 else 'route/zee'
+LON0, LAT0, LON1, LAT1 = 2.5, 50.7, 7.4, 54.0
+DX, DY = 0.0008, 0.0005
+TILE = 0.1
+W = int(round((LON1 - LON0) / DX)); H = int(round((LAT1 - LAT0) / DY))
+D = np.zeros((H, W), np.uint8)   # rij 0 = noord
+F = np.zeros((H, W), np.uint8)
+B = np.zeros((H, W), np.uint8)   # diepte onder havendam/kade-lijn (alleen bij start/eind te passeren)
+
+def code(d):
+    return int(max(1, min(250, round((d + 5) * 10) + 1)))
+def px(lon, lat):
+    return ((lon - LON0) / DX, (LAT1 - lat) / DY)
+def dec(co, q):
+    pts = []; lo = la = 0
+    for i in range(0, len(co) - 1, 2):
+        if q: lo += co[i]; la += co[i + 1]; pts.append((lo / q, la / q))
+        else: pts.append((co[i], co[i + 1]))
+    return pts
+def oppervlak(pts):
+    a = 0
+    for i in range(len(pts)):
+        x1, y1 = pts[i]; x2, y2 = pts[(i + 1) % len(pts)]; a += x1 * y2 - x2 * y1
+    return abs(a) / 2
+
+idx = json.load(open(os.path.join(ENC, 'index.json')))
+cellen = sorted([c for c in idx if c['n'].startswith('NL')], key=lambda c: -c['s'])   # grof eerst, fijn overschrijft
+for c in cellen:
+    bb = c['bb']
+    if bb[2] < LON0 or bb[0] > LON1 or bb[3] < LAT0 or bb[1] > LAT1: continue
+    d = json.load(open(os.path.join(ENC, c['n'] + '.json'))); q = d.get('q') or 0
+    x0 = max(0, int(px(bb[0], 0)[0]) - 1); x1 = min(W, int(px(bb[2], 0)[0]) + 2)
+    y0 = max(0, int(px(0, bb[3])[1]) - 1); y1 = min(H, int(px(0, bb[1])[1]) + 2)
+    if x1 <= x0 or y1 <= y0: continue
+    w, h = x1 - x0, y1 - y0
+    def loc(pts): return [(px(lo, la)[0] - x0, px(lo, la)[1] - y0) for lo, la in pts]
+    # dekking
+    mask = Image.new('L', (w, h), 0); md = ImageDraw.Draw(mask)
+    for poly in (d.get('cov') or []):
+        rings = poly if poly and isinstance(poly[0], list) else [poly]
+        for k, r in enumerate(rings):
+            pts = [(r[i], r[i + 1]) for i in range(0, len(r) - 1, 2)]
+            if len(pts) >= 3: md.polygon(loc(pts), fill=255 if k == 0 else 0)
+    m = np.array(mask) > 0
+    if not m.any(): continue
+    dimg = Image.new('L', (w, h), 0); dd = ImageDraw.Draw(dimg)
+    fimg = Image.new('L', (w, h), 0); fd = ImageDraw.Draw(fimg)
+    vlakken = []
+    for f in d['f']:
+        cl, t, co, p = f[0], f[1], f[2], f[3] or {}
+        if t != 2: continue
+        if cl in ('DEPARE', 'DRGARE'):
+            v = p.get('DRVAL1')
+            if v is None: continue
+            for r in co:
+                pts = dec(r, q)
+                if len(pts) >= 3: vlakken.append((0 if cl == 'DEPARE' else 1, -oppervlak(pts), code(float(v)), loc(pts), cl))
+        elif cl in ('FAIRWY', 'DWRTPT'):
+            for r in co[:1]:
+                pts = dec(r, q)
+                if len(pts) >= 3: fd.polygon(loc(pts), fill=1)
+    # groot eerst, klein later (gaten zijn meestal kleinere vlakken); gebaggerd na diepte
+    vlakken.sort(key=lambda x: (x[0], x[1]))
+    for _, _, v, pts, cl in vlakken:
+        dd.polygon(pts, fill=v)
+    da = np.array(dimg); fa = np.array(fimg)
+    for _, _, v, pts, cl in vlakken:
+        if cl == 'DRGARE':
+            g = Image.new('L', (w, h), 0); ImageDraw.Draw(g).polygon(pts, fill=1); fa |= (np.array(g) * 2).astype(np.uint8)
+    # land
+    limg = Image.new('L', (w, h), 0); ld = ImageDraw.Draw(limg)
+    for f in d['f']:
+        cl, t, co, p = f[0], f[1], f[2], f[3] or {}
+        if cl in ('LNDARE',) and t == 2:
+            for k, r in enumerate(co):
+                pts = dec(r, q)
+                if len(pts) >= 3: ld.polygon(loc(pts), fill=255 if k == 0 else 0)
+        elif cl == 'LNDARE' and t == 1:
+            pts = dec(co, q)
+            if len(pts) >= 2: ld.line(loc(pts), fill=255, width=1)
+    la = np.array(limg) > 0
+    # dammen, kades, golfbrekers (dunne lijnen): apart, zodat haveningangen bij start/eind te passeren blijven
+    simg = Image.new('L', (w, h), 0); sd = ImageDraw.Draw(simg)
+    for f in d['f']:
+        cl, t, co, p = f[0], f[1], f[2], f[3] or {}
+        if cl == 'SLCONS' and t in (1, 2):
+            rings = [co] if t == 1 else co
+            for r in rings:
+                pts = dec(r, q)
+                if len(pts) >= 2: sd.line(loc(pts), fill=255, width=1)
+    sl = (np.array(simg) > 0) & ~la
+    ba = np.where(sl, da, 0).astype(np.uint8)
+    da[la] = 0
+    da[sl] = 0
+    # obstakels (punten)
+    for f in d['f']:
+        cl, t, co, p = f[0], f[1], f[2], f[3] or {}
+        if t != 0 or cl not in ('OBSTRN', 'WRECKS', 'UWTROC'): continue
+        x, y = px(co[0], co[1]); x -= x0; y -= y0
+        xi, yi = int(x), int(y)
+        if not (0 <= xi < w and 0 <= yi < h): continue
+        vs = p.get('VALSOU'); wl = str(p.get('WATLEV', ''))
+        if vs is None and wl in ('1', '2'): v = 0          # droogvallend/altijd boven water
+        else: v = code(float(vs)) if vs is not None else code(0.0)
+        sl = (slice(max(0, yi - 1), yi + 2), slice(max(0, xi - 1), xi + 2))
+        cur = da[sl]; da[sl] = np.where(cur > 0, np.minimum(cur, v) if v else 0, cur)
+        fa[sl] |= 8
+    # boeien en bakens: vlag in straal ~150 m
+    for f in d['f']:
+        cl, t, co, p = f[0], f[1], f[2], f[3] or {}
+        if t != 0 or cl not in ('BOYLAT', 'BCNLAT', 'BOYSAW', 'BOYCAR', 'BCNCAR'): continue
+        x, y = px(co[0], co[1]); xi, yi = int(x - x0), int(y - y0)
+        if 0 <= xi < w and 0 <= yi < h:
+            fa[max(0, yi - 3):yi + 4, max(0, xi - 2):xi + 3] |= 4
+    # alleen binnen de dekking overschrijven
+    Dv = D[y0:y1, x0:x1]; Fv = F[y0:y1, x0:x1]; Bv = B[y0:y1, x0:x1]
+    Dv[m] = da[m]; Fv[m] = fa[m]; Bv[m] = ba[m]
+    print(c['n'], c['s'], 'klaar', flush=True)
+
+# sluis- en havenpassages: korte stukken vaarweg-hartlijn (binnenvaart-ENC) die twee wateren verbinden
+VN = os.path.join(os.path.dirname(UIT.rstrip('/')) or '.', 'vaarnet.json')
+if os.path.exists(VN):
+    vn = json.load(open(VN)); n = 0
+    def water(x, y, r=3):
+        x, y = int(x), int(y)
+        if not (0 <= x < W and 0 <= y < H): return False
+        return D[max(0, y - r):y + r + 1, max(0, x - r):x + r + 1].max() > 0
+    for e in vn['e']:
+        sluis = bool(e[6])
+        if e[2] > (6000 if sluis else 4000): continue
+        g = e[4]; pts = []; lo = la = 0
+        for i in range(0, len(g), 2): lo += g[i]; la += g[i + 1]; pts.append(px(lo / 1e5, la / 1e5))
+        r = 20 if sluis else 6
+        if not (water(*pts[0], r) or water(*pts[-1], r)): continue
+        if not sluis and not (water(*pts[0], r) and water(*pts[-1], r)): continue
+        cel = []
+        for (xa, ya), (xb, yb) in zip(pts, pts[1:]):
+            st = int(max(abs(xb - xa), abs(yb - ya))) + 1
+            for k in range(st + 1):
+                x = int(round(xa + (xb - xa) * k / st)); y = int(round(ya + (yb - ya) * k / st))
+                if 0 <= x < W and 0 <= y < H: cel.append((y, x))
+        # uiteinden in de lijnrichting doortrekken tot open water (haveningang)
+        for (pa, pb) in ((pts[1], pts[0]), (pts[-2], pts[-1])):
+            vx, vy = pb[0] - pa[0], pb[1] - pa[1]; L = math.hypot(vx, vy)
+            if L < 1e-6: continue
+            vx, vy = vx / L, vy / L
+            for k in range(1, 18):
+                xx, yy = int(round(pb[0] + vx * k)), int(round(pb[1] + vy * k))
+                if not (2 <= yy < H - 2 and 2 <= xx < W - 2): break
+                cel.append((yy, xx))
+                if D[yy - 2:yy + 3, xx - 2:xx + 3].min() > 0: break   # open water bereikt
+        droog = [c for c in cel if D[c] == 0]
+        if not droog or len(droog) > (220 if sluis else 120): continue
+        for (cy, cx) in cel:      # 3 cellen breed, zodat de doorgang niet door een hoek wordt afgesneden
+            for yy in range(cy - 1, cy + 2):
+                for xx in range(cx - 1, cx + 2):
+                    if 0 <= yy < H and 0 <= xx < W and D[yy, xx] < code(3.0):
+                        D[yy, xx] = code(3.0); F[yy, xx] |= 16; B[yy, xx] = 0
+        n += 1
+    print('passages ingebrand', n)
+
+# tegels wegschrijven
+os.makedirs(UIT, exist_ok=True)
+tw, th = int(round(TILE / DX)), int(round(TILE / DY))
+lijst = []; tot = 0
+for ty in range(0, H, th):
+    for tx in range(0, W, tw):
+        dsub = D[ty:ty + th, tx:tx + tw]
+        if not dsub.any(): continue
+        fsub = F[ty:ty + th, tx:tx + tw]
+        bsub = B[ty:ty + th, tx:tx + tw]
+        img = np.zeros((th, tw, 3), np.uint8); img[:dsub.shape[0], :dsub.shape[1], 0] = dsub; img[:dsub.shape[0], :dsub.shape[1], 1] = fsub; img[:dsub.shape[0], :dsub.shape[1], 2] = bsub
+        ix, iy = tx // tw, ty // th
+        fn = os.path.join(UIT, f'{ix}_{iy}.png')
+        Image.fromarray(img, 'RGB').save(fn, optimize=True)
+        tot += os.path.getsize(fn); lijst.append(f'{ix}_{iy}')
+# poorten: knopen van het vaarwegennet die in het dieptegrid op water liggen (overstap binnen <-> zee)
+if os.path.exists(VN):
+    poort = []
+    for i, (lo, la) in enumerate(vn['k']):
+        x, y = px(lo, la); x, y = int(x), int(y)
+        if 0 <= x < W and 0 <= y < H and D[max(0, y - 1):y + 2, max(0, x - 1):x + 2].max() >= code(1.5): poort.append(i)
+    json.dump(poort, open(os.path.join(UIT, 'poorten.json'), 'w'), separators=(',', ':'))
+    print('poorten', len(poort))
+json.dump({'v': 1, 'lon0': LON0, 'lat1': LAT1, 'dx': DX, 'dy': DY, 'tw': tw, 'th': th, 'tegels': lijst}, open(os.path.join(UIT, 'index.json'), 'w'), separators=(',', ':'))
+print('tegels', len(lijst), 'totaal', tot // 1024, 'kB')

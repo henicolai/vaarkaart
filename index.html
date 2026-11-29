@@ -2691,17 +2691,24 @@ function rpBerekenRoute() {
           .bindPopup(`<b>${b.naam}</b><br>${b.vaarweg||''}<br>${b.soort==='beweegbaar'?'Beweegbare brug, dicht':'Doorvaarthoogte'}: <b>${h}</b><br>${b.status==='open'?'Moet open voor jouw hoogte ('+r.boot.hoogte.toFixed(2)+' m)':b.status==='te laag'?'<span style="color:#e84545">TE LAAG voor jouw hoogte</span>':'Hoogte niet bekend in de ENC'}`);
       });
       document.getElementById('rp-afstand').textContent = `${formatAfstand(r.afstand)} ${eenheid}`;
-      document.getElementById('rp-koers').textContent = 'Route over vaarwegen (binnenvaart-ENC)';
+      document.getElementById('rp-koers').textContent = r.zee ? (r.namen.length > 1 ? 'Route over vaarwegen en open water (ENC)' : 'Route over open water (zeekaart-ENC)') : 'Route over vaarwegen (binnenvaart-ENC)';
       document.getElementById('rp-tijd').textContent = rpTijdTekst(r.afstand, r.boot.kn) + (r.sluizen.length ? ' + sluizen' : '');
       const open = r.bruggen.filter(b=>b.status==='open'), onb = r.bruggen.filter(b=>b.status==='onbekend'), laag = r.bruggen.filter(b=>b.status==='te laag');
       let h = '';
       r.waarsch.forEach(w => h += `<div style="color:var(--danger);margin-bottom:4px;">⚠ ${w}</div>`);
+      if (r.zee) {
+        const ond = r.ondiepst == null ? '' : ` Ondiepste punt op de route: ${r.ondiepst < 0 ? 'droogvallend ' + (-r.ondiepst).toFixed(1) + ' m' : r.ondiepst.toFixed(1) + ' m'} t.o.v. LAT.`;
+        h += r.getij > 0
+          ? `<div style="color:#f5a623;margin-bottom:4px;"><b>🌊 Getij nodig:</b> minstens <b>${r.getij.toFixed(1)} m</b> boven LAT voor ${r.boot.diepgang.toFixed(2)} m diepgang + 0,30 m kielspeling.${ond} Kijk bij Getij wanneer het water hoog genoeg staat. <span style="color:var(--muted)">(Voorzichtige schatting: de kaart geeft dieptezones en de route rekent met de ondiepste waarde van elke zone; vaak is het dieper.)</span></div>`
+          : `<div style="color:var(--teal);margin-bottom:4px;">🌊 Diep genoeg bij laagwater (LAT) voor ${r.boot.diepgang.toFixed(2)} m diepgang + 0,30 m kielspeling.${ond}</div>`;
+        if (r.ondiepP) L.circleMarker(r.ondiepP, {radius:6,color:'#fff',weight:2,fillColor:'#38bdf8',fillOpacity:1}).addTo(rpBrugLaag).bindPopup(`<b>Ondiepste punt op de route</b><br>${r.ondiepst < 0 ? 'Droogvallend ' + (-r.ondiepst).toFixed(1) + ' m' : r.ondiepst.toFixed(1) + ' m'} t.o.v. LAT`);
+      }
       if (r.namen.length) h += `<div style="margin-bottom:4px;"><b>Via:</b> ${r.namen.slice(0,14).join(' → ')}${r.namen.length>14?' …':''}</div>`;
       if (laag.length) h += `<div style="color:var(--danger)"><b>Te lage doorvaart (${laag.length}):</b> ${laag.map(b=>b.naam+' '+b.h.toFixed(2)+' m').join(', ')}</div>`;
       if (open.length) h += `<div><span style="color:#f5a623">●</span> <b>Bruggen die open moeten (${open.length}):</b> ${open.slice(0,12).map(b=>b.naam).join(', ')}${open.length>12?' …':''}</div>`;
       if (r.sluizen.length) h += `<div><b>Sluizen (${r.sluizen.length}):</b> ${r.sluizen.join(', ')}</div>`;
       if (onb.length) h += `<div style="color:var(--muted)"><span style="color:#9aa5b1">●</span> ${onb.length} vaste brug(gen) zonder bekende hoogte — controleer onderweg</div>`;
-      h += `<div style="color:var(--muted);margin-top:4px;font-size:10px;">Voorstel op basis van de ENC: diepte is niet meegenomen; controleer de route zelf.</div>`;
+      h += `<div style="color:var(--muted);margin-top:4px;font-size:10px;">Voorstel op basis van de ENC. Op open water is de kaartdiepte meegenomen, op binnenwater niet. Geulen en platen verschuiven: volg de betonning en controleer de route zelf.</div>`;
       det.innerHTML = h;
       document.getElementById('rp-extern').style.display = 'flex';
       map.fitBounds(L.latLngBounds(r.lijn), {padding:[40,40]});
@@ -5977,7 +5984,8 @@ function verwerkKaartBestand(file) {
 </script>
 <script src="enc.js?v=5"></script>
 <script src="ais.js?v=5"></script>
-<script src="route.js?v=1"></script>
+<script src="zee.js?v=10"></script>
+<script src="route.js?v=3"></script>
 <script>
 (function(){ try { const b = vrBoot(); document.getElementById('rp-diepgang').value=b.diepgang; document.getElementById('rp-hoogte').value=b.hoogte; document.getElementById('rp-kn').value=b.kn; } catch(e){} })();
 </script>
