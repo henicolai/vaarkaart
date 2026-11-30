@@ -18,6 +18,7 @@
     if (!(v > 0)) return;
     b[k] = v;
     try { localStorage.setItem('vaarkaart_boot', JSON.stringify(b)); } catch (e) {}
+    if (typeof rpBootSamenvatting === 'function') rpBootSamenvatting();
     if (typeof rpStart !== 'undefined' && rpStart && rpEind && typeof rpBerekenRoute === 'function') rpBerekenRoute();
   };
 

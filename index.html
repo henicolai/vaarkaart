@@ -608,6 +608,19 @@
       </label>
     </div>
 
+    <!-- Boot -->
+    <div class="setting-group">
+      <div class="setting-group-title">Mijn boot (voor de routeplanner)</div>
+      <div class="setting-option" style="display:grid;grid-template-columns:1fr auto;gap:8px 10px;align-items:center;">
+        <div><div class="setting-label">Diepgang</div><div class="setting-sublabel">Voor diepte en getij-advies</div></div>
+        <div><input id="rp-diepgang" type="number" step="0.05" min="0.2" style="width:70px;" onchange="vrZetBoot('diepgang',this.value)"> m</div>
+        <div><div class="setting-label">Doorvaarthoogte</div><div class="setting-sublabel">Hoogte boven water (mast/beugel omhoog)</div></div>
+        <div><input id="rp-hoogte" type="number" step="0.05" min="0.5" style="width:70px;" onchange="vrZetBoot('hoogte',this.value)"> m</div>
+        <div><div class="setting-label">Kruissnelheid</div><div class="setting-sublabel">Voor vaartijd en getij-advies</div></div>
+        <div><input id="rp-kn" type="number" step="0.5" min="1" style="width:70px;" onchange="vrZetBoot('kn',this.value)"> kn</div>
+      </div>
+    </div>
+
     <!-- Kaartrichting -->
     <div class="setting-group">
       <div class="setting-group-title">Kaartrichting tijdens varen</div>
@@ -764,13 +777,7 @@
           <label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin-top:4px;color:var(--muted);">
             <input type="checkbox" id="rp-rechts" onchange="try{localStorage.setItem('vaarkaart_rechts', this.checked?'1':'0')}catch(e){}; rpBerekenRouteAlsKlaar()"> SB houden in het vaarwater
           </label>
-          <div style="display:flex;gap:6px;margin-top:6px;align-items:center;color:var(--muted);">
-            <span>Diepgang</span><input id="rp-diepgang" type="number" step="0.05" min="0.2" style="width:52px;" onchange="vrZetBoot('diepgang',this.value)"> m
-            <span style="margin-left:4px;">Hoogte</span><input id="rp-hoogte" type="number" step="0.05" min="0.5" style="width:52px;" onchange="vrZetBoot('hoogte',this.value)"> m
-          </div>
-          <div style="display:flex;gap:6px;margin-top:4px;align-items:center;color:var(--muted);">
-            <span>Kruissnelheid</span><input id="rp-kn" type="number" step="0.5" min="1" style="width:52px;" onchange="vrZetBoot('kn',this.value)"> kn
-          </div>
+          <div id="rp-boot-samenvatting" style="margin-top:6px;color:var(--muted);cursor:pointer;" onclick="toggleInstellingen()" title="Wijzigen bij Instellingen"></div>
           <div style="display:flex;gap:6px;margin-top:4px;align-items:center;color:var(--muted);">
             <span>Vertrek</span><input id="rp-vertrek" type="datetime-local" style="flex:1;min-width:0;" onchange="rpToonGetijAdvies()">
             <button class="btn btn-ghost" style="padding:2px 6px;font-size:10px;" onclick="rpVertrekNu()">nu</button>
@@ -2727,6 +2734,11 @@ function rpBerekenRoute() {
     return;
   }
   rpTekenRecht(punten, '');
+}
+function rpBootSamenvatting() {
+  const el = document.getElementById('rp-boot-samenvatting'); if (!el || typeof vrBoot !== 'function') return;
+  const b = vrBoot(), f = v => String(v.toFixed(2)).replace('.', ',');
+  el.innerHTML = `⛵ Diepgang ${f(b.diepgang)} m · hoogte ${f(b.hoogte)} m · ${String(b.kn).replace('.', ',')} kn <span style="text-decoration:underline">wijzigen</span>`;
 }
 let rpLaatsteRoute = null;
 function rpVertrekWaarde() {
@@ -6040,9 +6052,9 @@ function verwerkKaartBestand(file) {
 <script src="enc.js?v=5"></script>
 <script src="ais.js?v=5"></script>
 <script src="zee.js?v=18"></script>
-<script src="route.js?v=6"></script>
+<script src="route.js?v=7"></script>
 <script>
-(function(){ try { const b = vrBoot(); document.getElementById('rp-diepgang').value=b.diepgang; document.getElementById('rp-hoogte').value=b.hoogte; document.getElementById('rp-kn').value=b.kn; document.getElementById('rp-rechts').checked = vrRechtsHouden(); rpVertrekNu(); } catch(e){} })();
+(function(){ try { const b = vrBoot(); document.getElementById('rp-diepgang').value=b.diepgang; document.getElementById('rp-hoogte').value=b.hoogte; document.getElementById('rp-kn').value=b.kn; rpBootSamenvatting(); document.getElementById('rp-rechts').checked = vrRechtsHouden(); rpVertrekNu(); } catch(e){} })();
 </script>
 <script>
 // Service worker: maakt de app installeerbaar en bruikbaar zonder verbinding
