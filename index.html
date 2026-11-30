@@ -2556,7 +2556,7 @@ function rpFilterHavens(q) {
     <div onclick="rpZetPunt('eind',${h.lat},${h.lon},'${h.naam.replace(/'/g,"\\'")}');document.getElementById('rp-haven-zoek').style.display='none';"
       style="padding:5px 8px;background:rgba(255,255,255,0.04);border:1px solid var(--border);
       border-radius:5px;cursor:pointer;font-size:12px;">
-      ⚓ ${h.naam} <span style="color:var(--muted);font-size:10px;">— ${h.diepgang}m</span>
+      ⚓ ${h.naam} <span style="color:var(--muted);font-size:10px;">${h.diepgang != null ? '— ' + h.diepgang + 'm' : (h.diepteENC ? '— ' + h.diepteENC : '')}</span>
     </div>`).join('');
 }
 
@@ -2986,7 +2986,7 @@ function openVaarweginformatie() {
 // ── HAVENS ────────────────────────────────────────────────
 
 // ── HAVENS ────────────────────────────────────────────────
-const HAVENS = [
+const HAVENS_EIGEN = [
   // Waddenzee - eilanden
   { naam:'West-Terschelling', lat:53.3630, lon:5.2190, type:'jachthaven', diepgang:2.5, ligplaatsen:250, vhf:31, telefoon:'+31 562 442342', info:'Grootste haven van Terschelling. Goede voorzieningen.' },
   { naam:'Oost-Vlieland', lat:53.2970, lon:5.0840, type:'jachthaven', diepgang:2.0, ligplaatsen:120, vhf:31, telefoon:'+31 562 451729', info:'Enige haven op Vlieland. Rustig en sfeervol.' },
@@ -3034,6 +3034,20 @@ const HAVENS = [
   { naam:'Scheveningen', lat:52.1050, lon:4.2720, type:'jachthaven', diepgang:3.5, ligplaatsen:1200, vhf:14, telefoon:'+31 70 3524053', info:'Grote zeejachthaven. Vlak bij Den Haag.' },
   { naam:'IJmuiden', lat:52.4630, lon:4.5560, type:'jachthaven', diepgang:3.5, ligplaatsen:400, vhf:12, telefoon:'+31 255 563500', info:'Ingang Noordzeekanaal/Amsterdam.' },
 ];
+// Havenlijst = eigen lijst (met VHF, telefoon, ligplaatsen) + jachthavens uit de ENC (data/havens.json)
+let HAVENS = HAVENS_EIGEN.map(h => Object.assign({ bron: 'eigen' }, h));
+fetch('data/havens.json?v=1').then(r => r.json()).then(d => {
+  const f = v => String(v).replace('.', ',');
+  d.forEach(e => {
+    const diep = e.d0 != null ? (e.d1 != null ? `${f(e.d0)}–${f(e.d1)} m` : `${f(e.d0)} m`) : '';
+    const eigen = HAVENS.find(h => h.bron === 'eigen' && haversine(h.lat, h.lon, e.lat, e.lon) < 600);
+    if (eigen) { if (diep) eigen.diepteENC = diep; return; }
+    HAVENS.push({ naam: e.n, lat: e.lat, lon: e.lon, type: e.s, diepgang: null, diepteENC: diep, ligplaatsen: null, vhf: null, vaarweg: e.v || '', info: (e.v ? e.v : ''), bron: 'ENC' });
+  });
+  if (havenActief) toggleHavens(true);
+  const el = document.getElementById('haven-lijst'); if (el && el.innerHTML) renderHavenLijst(HAVENS);
+}).catch(() => {});
+
 
 const havenLaag = L.layerGroup();
 let havenActief = false;
@@ -3057,21 +3071,24 @@ function maakHavenIcon(type) {
 }
 
 function havenPopup(h) {
-  const vhfTxt = h.vhf ? `VHF ${h.vhf}` : 'geen VHF';
-  const telTxt = h.telefoon ? `<br>📞 ${h.telefoon}` : '';
-  const ligTxt = h.ligplaatsen > 0 ? `${h.ligplaatsen} ligplaatsen` : 'ankerplaats';
+  const regels = [];
+  if (h.diepgang != null) regels.push(`📏 Max diepgang: <b>${String(h.diepgang).replace('.', ',')} m</b>`);
+  if (h.diepteENC) regels.push(`📐 Diepte volgens de kaart: <b>${h.diepteENC}</b>`);
+  if (h.ligplaatsen > 0) regels.push(`🛥 ${h.ligplaatsen} ligplaatsen`);
+  if (h.vhf) regels.push(`📻 VHF ${h.vhf}`);
+  if (h.telefoon) regels.push(`📞 ${h.telefoon}`);
+  const naamJs = h.naam.replace(/'/g, "\\'");
   return `
     <b>⚓ ${h.naam}</b><br>
-    <small style="color:#4fc3f7">${h.type}</small><br>
-    📏 Max diepgang: <b>${h.diepgang}m</b><br>
-    🛥 ${ligTxt}<br>
-    📻 ${vhfTxt}${telTxt}<br>
-    <small style="color:#aaa;margin-top:4px;display:block">${h.info}</small>
-    <button onclick="zoomNaarHaven('${h.naam}')" style="
-      margin-top:6px;padding:3px 10px;background:rgba(0,200,200,0.2);
-      border:1px solid var(--teal,#00c8c8);border-radius:4px;
-      color:#00c8c8;font-size:11px;cursor:pointer;">
-      🗺 Zoom in
+    <small style="color:#1d7fa8">${h.type}${h.vaarweg ? ' · ' + h.vaarweg : ''}</small><br>
+    ${regels.join('<br>')}
+    ${h.info && h.bron === 'eigen' ? `<small style="color:#5b6573;margin-top:4px;display:block">${h.info}</small>` : ''}
+    <small style="color:#888;display:block;margin-top:3px">Bron: ${h.bron === 'ENC' ? 'ENC Rijkswaterstaat / Dienst der Hydrografie' : 'eigen lijst VaarKaart'}</small>
+    <button onclick="rpZetPunt('eind',${h.lat},${h.lon},'${naamJs}')" style="
+      margin-top:6px;padding:3px 10px;background:rgba(0,200,200,0.15);
+      border:1px solid #00a0a0;border-radius:4px;
+      color:#007a7a;font-size:11px;cursor:pointer;">
+      🧭 Route hierheen
     </button>
   `;
 }
@@ -3099,8 +3116,12 @@ function renderHavenLijst(lijst) {
     el.innerHTML = '<div style="font-size:12px;color:var(--muted);">Geen havens gevonden</div>';
     return;
   }
-  el.innerHTML = lijst.map(h => `
-    <div onclick="zoomNaarHaven('${h.naam}')" style="
+  const c = (window._havenSorteerPunt) || map.getCenter();
+  const lat0 = c.lat, lon0 = c.lng != null ? c.lng : c.lon;
+  const gesorteerd = lijst.map(h => Object.assign(h, { _d: haversine(lat0, lon0, h.lat, h.lon) })).sort((a, b) => a._d - b._d);
+  const totaal = gesorteerd.length, eenheid = instellingen.afstand === 'nm' ? 'NM' : 'km';
+  el.innerHTML = `<div style="font-size:11px;color:var(--muted);padding:2px;">${totaal} havens${totaal > 60 ? ', de 60 dichtstbij' : ''} (op afstand gesorteerd)</div>` + gesorteerd.slice(0, 60).map(h => `
+    <div onclick="zoomNaarHaven('${h.naam.replace(/'/g, "\\'")}')" style="
       padding:8px 10px;background:rgba(255,255,255,0.04);
       border:1px solid var(--border);border-radius:6px;cursor:pointer;
       transition:border-color 0.2s;"
@@ -3108,10 +3129,10 @@ function renderHavenLijst(lijst) {
       onmouseout="this.style.borderColor='var(--border)'">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <div style="font-family:'Teko',sans-serif;font-size:15px;">⚓ ${h.naam}</div>
-        <div style="font-size:10px;color:var(--amber);">${h.diepgang}m</div>
+        <div style="font-size:10px;color:var(--muted);">${formatAfstand(h._d)} ${eenheid}</div>
       </div>
       <div style="font-size:10px;color:var(--muted);margin-top:1px;">
-        ${h.type} · VHF ${h.vhf || '—'} · ${h.ligplaatsen > 0 ? h.ligplaatsen + ' pl.' : 'anker'}
+        ${[h.type, h.diepgang != null ? 'diepgang ' + String(h.diepgang).replace('.', ',') + ' m' : (h.diepteENC ? 'diepte ' + h.diepteENC : ''), h.vhf ? 'VHF ' + h.vhf : '', h.ligplaatsen > 0 ? h.ligplaatsen + ' pl.' : '', h.vaarweg || ''].filter(Boolean).join(' · ')}
       </div>
     </div>
   `).join('');
@@ -3143,8 +3164,9 @@ function zoekHaven(zoekterm) {
   }
   const resultaten = HAVENS.filter(h =>
     h.naam.toLowerCase().includes(q) ||
-    h.type.toLowerCase().includes(q) ||
-    h.info.toLowerCase().includes(q)
+    (h.type || '').toLowerCase().includes(q) ||
+    (h.info || '').toLowerCase().includes(q) ||
+    (h.vaarweg || '').toLowerCase().includes(q)
   );
   renderHavenLijst(resultaten);
 }
@@ -3152,12 +3174,10 @@ function zoekHaven(zoekterm) {
 function dichtstbijzijndHaven() {
   const pos = window._laatsteGpsPositie;
   if (!pos) { notify('Wacht op GPS positie'); return; }
-  const gesorteerd = [...HAVENS].sort((a, b) => {
-    const dA = Math.hypot(a.lat - pos.lat, a.lon - pos.lon);
-    const dB = Math.hypot(b.lat - pos.lat, b.lon - pos.lon);
-    return dA - dB;
-  });
+  const gesorteerd = [...HAVENS].sort((a, b) => haversine(pos.lat, pos.lon, a.lat, a.lon) - haversine(pos.lat, pos.lon, b.lat, b.lon));
+  window._havenSorteerPunt = { lat: pos.lat, lng: pos.lon };
   renderHavenLijst(gesorteerd);
+  window._havenSorteerPunt = null;
   zoomNaarHaven(gesorteerd[0].naam);
   notify(`Dichtstbijzijnde haven: ${gesorteerd[0].naam}`);
 }
