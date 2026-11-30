@@ -531,6 +531,17 @@
     ::-webkit-scrollbar { width: 4px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* Informatievensters op de kaart: altijd ondoorzichtig en goed leesbaar (ook bij automatische donkere modus) */
+  :root { color-scheme: dark; }
+  .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+    background: #ffffff !important; color: #1a2433 !important; opacity: 1 !important;
+    box-shadow: 0 3px 14px rgba(0,0,0,0.45) !important; color-scheme: light;
+  }
+  .leaflet-popup-content { color: #1a2433 !important; font-size: 13px; line-height: 1.45; }
+  .leaflet-popup-content small { color: #5b6573 !important; }
+  .leaflet-popup-pane { z-index: 900 !important; }
+  .leaflet-popup-close-button { color: #333 !important; }
   </style>
 </head>
 <body>
