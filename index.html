@@ -1183,6 +1183,12 @@
     <!-- Stroom bovenaan, los van getijden -->
     <div class="sidebar-section" style="background:rgba(0,200,200,0.04);">
       <div class="sidebar-title">🌊 Stroom & Getijden</div>
+      <div style="display:flex;gap:6px;align-items:center;margin:2px 0 4px;">
+        <select id="sg-locatie" onchange="sgKies(this.value)" style="flex:1;min-width:0;font-size:12px;padding:4px 6px;background:rgba(255,255,255,0.06);color:var(--white);border:1px solid var(--border);border-radius:6px;">
+          <option value="auto">📍 Automatisch (mijn positie of kaartmidden)</option>
+        </select>
+      </div>
+      <div id="sg-bron" style="font-size:10px;color:var(--muted);margin-bottom:2px;"></div>
 
       <!-- Grote stroompijl -->
       <div style="display:flex;align-items:center;justify-content:center;gap:16px;padding:12px 0 8px;">
@@ -2019,9 +2025,8 @@ function onPosition(pos) {
   window._laatsteGpsPositie = { lat, lon };
   window._eigenBeweging = { heading, speed };
 
-  // Getijden en stroom laden op basis van positie
-  laadGetijden(lat, lon);
-  laadStroomsnelheid(lat, lon);
+  // Getijden en stroom laden op basis van positie (tenzij een vast station gekozen is)
+  if (sgKeuze() === 'auto') sgVerversen(false, 'gps');
 
   // Recording
   if (recording) {
@@ -3570,6 +3575,50 @@ function getijHoogteOp(reeks, t) {
   return null;
 }
 
+// ---- Locatie voor stroom & getij: automatisch (GPS, anders kaartmidden) of een gekozen station
+function sgKeuze() { try { return localStorage.getItem('vaarkaart_sg_station') || 'auto'; } catch (e) { return 'auto'; } }
+function sgPositie() {
+  const k = sgKeuze();
+  if (k !== 'auto') { const st = GETIJ_STATIONS.find(s => s.code === k); if (st) return { lat: st.lat, lon: st.lon, bron: 'station', naam: st.naam }; }
+  const g = window._laatsteGpsPositie;
+  if (g && window._gpsTijd && Date.now() - window._gpsTijd < 5 * 60000) return { lat: g.lat, lon: g.lon, bron: 'gps' };
+  if (typeof map !== 'undefined' && map) { const c = map.getCenter(); return { lat: c.lat, lon: c.lng, bron: 'kaart' }; }
+  return null;
+}
+let _sgLaatst = null;
+function sgVerversen(forceer, bron) {
+  if (bron === 'gps') window._gpsTijd = Date.now();
+  const p = sgPositie(); if (!p) return;
+  const sleutel = p.bron + ':' + p.lat.toFixed(2) + ',' + p.lon.toFixed(2);
+  if (!forceer && sleutel === _sgLaatst) return;
+  _sgLaatst = sleutel;
+  if (forceer) getijGeladen = false;
+  const el = document.getElementById('sg-bron');
+  if (el) el.textContent = p.bron === 'gps' ? 'Op basis van je GPS-positie' : p.bron === 'station' ? 'Vast gekozen station' : 'Op basis van het midden van de kaart (geen GPS)';
+  laadGetijden(p.lat, p.lon);
+  laadStroomsnelheid(p.lat, p.lon);
+}
+function sgKies(v) {
+  try { localStorage.setItem('vaarkaart_sg_station', v); } catch (e) {}
+  sgVerversen(true);
+}
+function sgInit() {
+  const sel = document.getElementById('sg-locatie');
+  if (sel && sel.options.length < 2) {
+    [...GETIJ_STATIONS].sort((a, b) => a.naam.localeCompare(b.naam)).forEach(st => { const o = document.createElement('option'); o.value = st.code; o.textContent = st.naam; sel.appendChild(o); });
+    sel.value = sgKeuze();
+    if (sel.value !== sgKeuze()) sel.value = 'auto';
+  }
+  let t = null;
+  map.on('moveend', () => {
+    if (sgKeuze() !== 'auto') return;
+    const p = sgPositie(); if (!p || p.bron !== 'kaart') return;
+    clearTimeout(t); t = setTimeout(() => sgVerversen(false), 900);
+  });
+  setTimeout(() => sgVerversen(true), 1500);
+}
+setTimeout(sgInit, 0);
+
 function dichtstbijzijndStation(lat, lon) {
   let best = null, bestDist = Infinity;
   for (const s of GETIJ_STATIONS) {
@@ -3874,7 +3923,7 @@ function stroomUurStap(stap) {
   updateStroomUurLabel();
   if (stroomActief) laadStroomPijlen();
   // Update grote pijl in sidebar
-  const positie = window._laatsteGpsPositie;
+  const positie = sgPositie();
   if (positie) laadStroomsnelheid(positie.lat, positie.lon);
 }
 
@@ -3882,7 +3931,7 @@ function stroomUurReset() {
   stroomUurOffset = 0;
   updateStroomUurLabel();
   if (stroomActief) laadStroomPijlen();
-  const positie = window._laatsteGpsPositie;
+  const positie = sgPositie();
   if (positie) laadStroomsnelheid(positie.lat, positie.lon);
 }
 
