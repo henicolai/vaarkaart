@@ -19,7 +19,7 @@ jobs:
         run: curl -sSL --retry 3 -o nl.osm.pbf https://download.geofabrik.de/europe/netherlands-latest.osm.pbf && ls -la nl.osm.pbf
       - name: Filteren
         run: |
-          osmium tags-filter nl.osm.pbf w/waterway=canal,river,fairway,tidal_channel nw/leisure=marina n/waterway=lock_gate w/lock=yes w/bridge -o filter.osm.pbf --overwrite
+          osmium tags-filter nl.osm.pbf w/waterway=canal,river,fairway,tidal_channel nw/leisure=marina n/waterway=lock_gate w/lock=yes w/bridge nwr/seamark:type=bridge nw/seamark:bridge:clearance_height nw/seamark:bridge:clearance_height_closed nw/seamark:bridge:clearance_height_open -o filter.osm.pbf --overwrite
           ls -la filter.osm.pbf
       - name: Uitpakken
         run: python3 scripts/osm_extract.py filter.osm.pbf data/osm

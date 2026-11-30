@@ -14,9 +14,17 @@ def r5(v): return round(v, 5)
 
 class H(osmium.SimpleHandler):
     def __init__(s):
-        super().__init__(); s.vw = []; s.br = []; s.sl = []; s.hv = []
+        super().__init__(); s.vw = []; s.br = []; s.sl = []; s.hv = []; s.hp = []
+    def hoogte(s, t, lon, lat):
+        """zeekaartpunt/vaarwegstuk met doorvaarthoogte -> hoogtepunt"""
+        h = t.get('seamark:bridge:clearance_height_closed') or t.get('seamark:bridge:clearance_height') or t.get('bridge:clearance_height') or ''
+        ho = t.get('seamark:bridge:clearance_height_open', '')
+        if not (h or ho): return
+        s.hp.append({'lat': r5(lat), 'lon': r5(lon), 'h': h, 'ho': ho, 'n': t.get('seamark:name', t.get('name', '')),
+                     'mv': t.get('seamark:bridge:category', ''), 'vhf': t.get('seamark:radio_station:channel', '')})
     def node(s, n):
         t = n.tags
+        if inbb(n.location.lon, n.location.lat): s.hoogte(t, n.location.lon, n.location.lat)
         if t.get('leisure') == 'marina' or t.get('seamark:type') == 'harbour' and t.get('seamark:harbour:category') == 'marina':
             s.hv.append({'n': t.get('name', ''), 'lat': r5(n.location.lat), 'lon': r5(n.location.lon), 'pl': t.get('capacity', ''), 'vhf': t.get('seamark:radio_station:channel', t.get('vhf', '')), 'tel': t.get('phone', t.get('contact:phone', '')), 'web': t.get('website', t.get('contact:website', ''))})
         if t.get('waterway') == 'lock_gate' and inbb(n.location.lon, n.location.lat):
@@ -27,6 +35,10 @@ class H(osmium.SimpleHandler):
         except osmium.InvalidLocationError: return
         if len(pts) < 2: return
         ww = t.get('waterway')
+        if any(inbb(*p) for p in pts) and not (t.get('highway') or t.get('railway')):
+            mid = pts[len(pts) // 2]; s.hoogte(t, mid[0], mid[1])
+        if ww in ('canal', 'river', 'fairway') and t.get('maxheight') and any(inbb(*p) for p in pts) and len(pts) <= 6:
+            mid = pts[len(pts) // 2]; s.hp.append({'lat': r5(mid[1]), 'lon': r5(mid[0]), 'h': t['maxheight'], 'n': t.get('name', ''), 'bron': 'maxheight'})
         if ww in ('canal', 'river', 'fairway', 'tidal_channel') and any(inbb(*p) for p in pts):
             boot = t.get('boat'), t.get('motorboat'), t.get('ship')
             cemt = t.get('CEMT')
@@ -48,7 +60,7 @@ class H(osmium.SimpleHandler):
 
 h = H(); h.apply_file(PBF, locations=True, idx='flex_mem')
 os.makedirs(UIT, exist_ok=True)
-for naam, data in (('vaarwegen', h.vw), ('bruggen', h.br), ('sluizen', h.sl), ('havens', h.hv)):
+for naam, data in (('vaarwegen', h.vw), ('bruggen', h.br), ('sluizen', h.sl), ('havens', h.hv), ('hoogtes', h.hp)):
     for d in data:
         for k in list(d):
             if d[k] in ('', None, 0) and k not in ('p',): del d[k]

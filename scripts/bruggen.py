@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Lijst van alle bruggen en sluizen uit de ENC-cellen (enc/) -> data/bruggen.json"""
 import json, glob, os, math, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import osm_hoogte
 from shapely.geometry import Polygon, LineString, Point
 from shapely.strtree import STRtree
 
@@ -76,7 +78,13 @@ if os.path.exists('data/osm/bruggen.json') and os.path.exists('data/osm/vaarwege
         for j in vb.query(lg):
             if vw[j].intersects(lg): x = vw[j].intersection(lg).representative_point(); break
         if x is None: continue
-        it = {'t': 'brug', 'n': b.get('n', ''), 'lat': round(x.y, 5), 'lon': round(x.x, 5), 'h': num(b.get('h')), 'ho': num(b.get('ho')), 'bw': 1 if b.get('mv') else 0,
+        hh, ho = num(b.get('h')), num(b.get('ho'))
+        if hh is None:
+            z = osm_hoogte.zoek(x.y, x.x)
+            if z:
+                hh = float(z[0]) if z[0] is not None else None
+                if ho is None and z[1] is not None: ho = float(z[1])
+        it = {'t': 'brug', 'n': b.get('n', ''), 'lat': round(x.y, 5), 'lon': round(x.x, 5), 'h': hh, 'ho': ho, 'bw': 1 if (b.get('mv') or ho) else 0,
               's': {'bascule': 'basculebrug', 'swing': 'draaibrug', 'lift': 'hefbrug', 'drawbridge': 'ophaalbrug'}.get(b.get('mv'), 'beweegbare brug' if b.get('mv') else 'vast'), 'bron': 'osm'}
         if b.get('vhf'): it['vhf'] = b['vhf']
         k = (round(it['lat'] / 0.001), round(it['lon'] / 0.0015))

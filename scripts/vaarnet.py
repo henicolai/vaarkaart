@@ -3,6 +3,8 @@
 Knopen = kruisingen en eindpunten van vaarweg-hartlijnen (WTWAXS); kanten = stukken hartlijn,
 met bruggen (doorvaarthoogte), hoogspanningskabels en sluizen erop."""
 import json, glob, math, sys, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import osm_hoogte
 from collections import defaultdict
 from shapely.geometry import LineString, Polygon, Point
 from shapely.strtree import STRtree
@@ -193,7 +195,12 @@ if os.path.exists('data/osm/bruggen.json'):
         try: return float(str(v).replace(',', '.').split()[0].rstrip('m'))
         except Exception: return None
     for b_ in json.load(open('data/osm/bruggen.json')):
-        if len(b_['p']) >= 2: osmbr.append((LineString([(p[0] * KM_LAT * COS, p[1] * KM_LAT) for p in b_['p']]), b_, num2(b_.get('h'))))
+        if len(b_['p']) < 2: continue
+        hh = num2(b_.get('h'))
+        if hh is None:
+            mid = b_['p'][len(b_['p']) // 2]; z = osm_hoogte.zoek(mid[1], mid[0])
+            if z and z[0] is not None: hh = float(z[0])
+        osmbr.append((LineString([(p[0] * KM_LAT * COS, p[1] * KM_LAT) for p in b_['p']]), b_, hh))
 osmbb = STRtree([x[0] for x in osmbr]) if osmbr else None
 print('OSM-bruggen', len(osmbr))
 print('oeverlijnen', len(og))
