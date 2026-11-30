@@ -152,8 +152,8 @@ for ka, kb, st, naam in kanten:
         if not bg[j].intersects(st): continue
         p = bruggen[j][1]; cat = str(p.get('CATBRG', '1')).split(',')[0]
         vast = p.get('VERCLR'); dicht = p.get('VERCCL'); open_ = p.get('VERCOP')
-        beweeg = cat in OPEN or dicht is not None
-        h = dicht if beweeg else vast
+        beweeg = cat in OPEN or dicht is not None or open_ is not None
+        h = dicht if dicht is not None else vast
         pos = st.project(bg[j].centroid)
         br.append([round(pos), 1 if beweeg else 0, None if h is None else round(float(h), 2), p.get('OBJNAM', '')])
     if kb_:

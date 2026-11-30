@@ -3197,66 +3197,106 @@ let _bruggenMarkers = [];
 let _bruggenLayerGroup = null;
 window._brugMarkersAan = false;
 
-function zoekBrug(term) {
-  renderBruggenLijst(term);
-}
+function zoekBrug(term) { renderBruggenLijst(term); }
 
+// Alle bruggen en sluizen uit de ENC (data/bruggen.json), aangevuld met marifoonkanalen uit de eigen lijst
+let BRUGGEN = null, _brugLaden = null;
+function laadBruggen() {
+  if (BRUGGEN) return Promise.resolve(BRUGGEN);
+  if (_brugLaden) return _brugLaden;
+  _brugLaden = fetch('data/bruggen.json?v=1').then(r => r.json()).then(d => {
+    d.forEach(b => {
+      b.type = b.t; b.naam = b.n;
+      // marifoonkanaal uit de handlijst als die vlakbij ligt (zelfde soort)
+      let best = null, bd = 400;
+      BRUGGEN_DATA.forEach(h => { if (!h.vhf || h.type !== b.t) return; const dd = haversine(h.lat, h.lon, b.lat, b.lon); if (dd < bd) { bd = dd; best = h; } });
+      if (best) b.vhf = best.vhf;
+    });
+    BRUGGEN = d; return d;
+  }).catch(e => { _brugLaden = null; throw e; });
+  return _brugLaden;
+}
+function brugTekst(b) {
+  const delen = [];
+  if (b.t === 'brug') {
+    delen.push(b.s ? b.s.charAt(0).toUpperCase() + b.s.slice(1) : 'Brug');
+    if (b.h != null) delen.push((b.bw ? 'dicht ' : 'doorvaarthoogte ') + String(b.h).replace('.', ',') + ' m');
+    else delen.push('hoogte onbekend');
+    if (b.ho != null) delen.push('open ' + String(b.ho).replace('.', ',') + ' m');
+    if (b.b) delen.push('breedte ' + String(b.b).replace('.', ',') + ' m');
+  } else delen.push('Sluis');
+  if (b.vhf) delen.push('VHF ' + b.vhf);
+  return delen.join(' · ');
+}
+function brugPopup(b) {
+  const boot = typeof vrBoot === 'function' ? vrBoot() : null;
+  let past = '';
+  if (boot && b.t === 'brug' && b.h != null) past = b.h >= boot.hoogte ? `<br><span style="color:#34d399">✓ Past voor jouw hoogte (${boot.hoogte.toFixed(2)} m)</span>` : (b.bw ? `<br><span style="color:#f5a623">Moet open voor jouw hoogte (${boot.hoogte.toFixed(2)} m)</span>` : `<br><span style="color:#e84545">Te laag voor jouw hoogte (${boot.hoogte.toFixed(2)} m)</span>`);
+  return `<b>${b.t === 'sluis' ? '🔒' : '🌉'} ${b.n}</b>${b.v ? '<br>' + b.v : ''}<br>${brugTekst(b)}${b.i ? '<br><small>Hoogte t.o.v.: ' + b.i + '</small>' : ''}${past}<br><small style="color:#888">Bron: ENC Rijkswaterstaat / Dienst der Hydrografie</small>`;
+}
 function renderBruggenLijst(zoekterm) {
   const lijst = document.getElementById('brug-lijst');
   if (!lijst) return;
-  const term = (zoekterm || document.getElementById('brug-zoek')?.value || '').toLowerCase();
-  const gefilterd = BRUGGEN_DATA.filter(b => {
-    if (_brugFilter !== 'alle' && b.type !== _brugFilter) return false;
-    if (term && !b.naam.toLowerCase().includes(term)) return false;
-    return true;
-  });
-  lijst.innerHTML = '';
-  if (gefilterd.length === 0) {
-    lijst.innerHTML = '<div style="font-size:12px;color:var(--muted);text-align:center;padding:8px;">Geen resultaten</div>';
+  if (!BRUGGEN) {
+    lijst.innerHTML = '<div style="font-size:12px;color:var(--muted);text-align:center;padding:8px;">Bruggen en sluizen laden…</div>';
+    laadBruggen().then(() => renderBruggenLijst(zoekterm)).catch(() => { lijst.innerHTML = '<div style="font-size:12px;color:var(--danger);padding:8px;">Kon de lijst niet laden.</div>'; });
     return;
   }
+  const term = (zoekterm != null ? zoekterm : (document.getElementById('brug-zoek')?.value || '')).toLowerCase().trim();
+  const c = map.getCenter();
+  let gefilterd = BRUGGEN.filter(b => {
+    if (_brugFilter !== 'alle' && b.t !== _brugFilter) return false;
+    if (term && !(b.n.toLowerCase().includes(term) || (b.v || '').toLowerCase().includes(term))) return false;
+    return true;
+  });
+  gefilterd.forEach(b => b._d = haversine(c.lat, c.lng, b.lat, b.lon));
+  gefilterd.sort((a, b) => a._d - b._d);
+  const totaal = gefilterd.length;
+  gefilterd = gefilterd.slice(0, 100);
+  lijst.innerHTML = `<div style="font-size:11px;color:var(--muted);padding:2px 2px 4px;">${totaal} gevonden${totaal > 100 ? ', de 100 dichtst bij het kaartmidden' : ', gesorteerd op afstand tot het kaartmidden'}</div>`;
+  if (!totaal) { lijst.innerHTML += '<div style="font-size:12px;color:var(--muted);text-align:center;padding:8px;">Geen resultaten</div>'; return; }
+  const eenheid = instellingen.afstand === 'nm' ? 'NM' : 'km';
   gefilterd.forEach(b => {
     const div = document.createElement('div');
     div.style.cssText = 'background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:6px;padding:8px 10px;cursor:pointer;';
     div.onmouseenter = () => div.style.background = 'rgba(0,200,200,0.08)';
     div.onmouseleave = () => div.style.background = 'rgba(255,255,255,0.04)';
-    div.onclick = () => map.flyTo([b.lat, b.lon], 15);
-    const icon = b.type === 'sluis' ? '🔒' : '🌉';
-    const extra = b.hoogte ? ` · ${b.hoogte}m` : b.vhf ? ` · VHF ${b.vhf}` : '';
+    div.onclick = () => { map.flyTo([b.lat, b.lon], 16); setTimeout(() => L.popup().setLatLng([b.lat, b.lon]).setContent(brugPopup(b)).openOn(map), 900); };
     div.innerHTML = `
-      <div style="font-size:13px;color:var(--white);font-weight:600;">${icon} ${b.naam}</div>
-      <div style="font-size:11px;color:var(--muted);margin-top:2px;">${b.info}${extra}</div>`;
+      <div style="font-size:13px;color:var(--white);font-weight:600;">${b.t === 'sluis' ? '🔒' : '🌉'} ${b.n} <span style="float:right;font-size:11px;color:var(--muted);font-weight:400;">${formatAfstand(b._d)} ${eenheid}</span></div>
+      <div style="font-size:11px;color:var(--muted);margin-top:2px;">${brugTekst(b)}${b.v && !b.nn ? ' · ' + b.v : ''}</div>`;
     lijst.appendChild(div);
   });
 }
 
+let _brugRenderer = null;
+function tekenBrugMarkers() {
+  if (!window._brugMarkersAan || !BRUGGEN) return;
+  if (!_bruggenLayerGroup) _bruggenLayerGroup = L.layerGroup().addTo(map);
+  _bruggenLayerGroup.clearLayers();
+  if (map.getZoom() < 11) return;
+  if (!_brugRenderer) _brugRenderer = L.canvas({ padding: 0.3 });
+  const bb = map.getBounds().pad(0.2), boot = typeof vrBoot === 'function' ? vrBoot() : { hoogte: 0 };
+  BRUGGEN.forEach(b => {
+    if (!bb.contains([b.lat, b.lon])) return;
+    const kleur = b.t === 'sluis' ? '#38bdf8' : b.h == null ? '#9aa5b1' : b.h >= boot.hoogte ? '#34d399' : b.bw ? '#f5a623' : '#e84545';
+    L.circleMarker([b.lat, b.lon], { renderer: _brugRenderer, radius: b.t === 'sluis' ? 7 : 6, color: '#fff', weight: 2, fillColor: kleur, fillOpacity: 1 })
+      .bindPopup(() => brugPopup(b)).addTo(_bruggenLayerGroup);
+  });
+}
 function toggleBrugMarkers() {
   const btn = document.getElementById('btn-brug-markers');
   if (window._brugMarkersAan) {
     window._brugMarkersAan = false;
     if (btn) btn.style.background = '';
-    if (_bruggenLayerGroup) map.removeLayer(_bruggenLayerGroup);
+    if (_bruggenLayerGroup) { map.removeLayer(_bruggenLayerGroup); _bruggenLayerGroup = null; }
   } else {
     window._brugMarkersAan = true;
     if (btn) btn.style.background = 'rgba(0,200,200,0.2)';
-    if (!_bruggenLayerGroup) {
-      _bruggenLayerGroup = L.layerGroup();
-      BRUGGEN_DATA.forEach(b => {
-        const icon = b.type === 'sluis' ? '🔒' : '🌉';
-        const marker = L.marker([b.lat, b.lon], {
-          icon: L.divIcon({
-            html: `<div style="font-size:18px;line-height:1;">${icon}</div>`,
-            className: '',
-            iconSize: [24, 24],
-            iconAnchor: [12, 12]
-          })
-        }).bindPopup(`<b>${b.naam}</b><br>${b.info}${b.hoogte ? '<br>Hoogte gesloten: '+b.hoogte+'m' : ''}${b.vhf ? '<br>VHF '+b.vhf : ''}`);
-        _bruggenLayerGroup.addLayer(marker);
-      });
-    }
-    _bruggenLayerGroup.addTo(map);
+    laadBruggen().then(() => { tekenBrugMarkers(); if (map.getZoom() < 11) notify('Zoom verder in om bruggen en sluizen te zien'); });
   }
 }
+map.on('moveend', () => { if (window._brugMarkersAan) tekenBrugMarkers(); });
 
 function filterBruggen(type) {
   _brugFilter = type;
@@ -3266,9 +3306,6 @@ function filterBruggen(type) {
   });
   renderBruggenLijst();
 }
-
-// Init bruggen lijst direct (script staat onderaan body)
-setTimeout(() => renderBruggenLijst(), 0);
 
 function toggleSeaMap(on) {
   on ? seaLayer.addTo(map) : map.removeLayer(seaLayer);
@@ -6052,7 +6089,7 @@ function verwerkKaartBestand(file) {
 <script src="enc.js?v=5"></script>
 <script src="ais.js?v=5"></script>
 <script src="zee.js?v=18"></script>
-<script src="route.js?v=7"></script>
+<script src="route.js?v=8"></script>
 <script>
 (function(){ try { const b = vrBoot(); document.getElementById('rp-diepgang').value=b.diepgang; document.getElementById('rp-hoogte').value=b.hoogte; document.getElementById('rp-kn').value=b.kn; rpBootSamenvatting(); document.getElementById('rp-rechts').checked = vrRechtsHouden(); rpVertrekNu(); } catch(e){} })();
 </script>

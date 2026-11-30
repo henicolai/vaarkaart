@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Lijst van alle bruggen en sluizen uit de ENC-cellen (enc/) -> data/bruggen.json"""
+import json, glob, os, math, sys
+from shapely.geometry import Polygon, LineString, Point
+from shapely.strtree import STRtree
+
+ENC = sys.argv[1] if len(sys.argv) > 1 else 'enc'
+UIT = sys.argv[2] if len(sys.argv) > 2 else 'data/bruggen.json'
+VN = 'route/vaarnet.json'
+
+def dec(co, q):
+    pts = []; lo = la = 0
+    for i in range(0, len(co) - 1, 2):
+        if q: lo += co[i]; la += co[i + 1]; pts.append((lo / q, la / q))
+        else: pts.append((co[i], co[i + 1]))
+    return pts
+SOORT = {'1': 'vast', '2': 'beweegbaar', '3': 'draaibrug', '4': 'hefbrug', '5': 'basculebrug', '6': 'pontonbrug', '7': 'ophaalbrug', '8': 'transportbrug', '9': 'loopbrug', '10': 'viaduct', '11': 'aquaduct', '12': 'hangbrug'}
+BEWEEG = {'2', '3', '4', '5', '7', '8'}
+
+items = []
+for f in sorted(glob.glob(os.path.join(ENC, '*.json'))):
+    if f.endswith('index.json'): continue
+    d = json.load(open(f)); q = d.get('q') or 0
+    for c, t, co, p in d['f']:
+        p = p or {}
+        if c not in ('BRIDGE', 'LOKBSN'): continue
+        if t == 0: pt = (co[0], co[1])
+        elif t == 1:
+            pts = dec(co, q)
+            if len(pts) < 2: continue
+            pt = LineString(pts).interpolate(0.5, normalized=True).coords[0]
+        else:
+            pts = dec(co[0], q) if co else []
+            if len(pts) < 3: continue
+            try: pt = Polygon(pts).representative_point().coords[0]
+            except Exception: continue
+        if c == 'BRIDGE':
+            cat = str(p.get('CATBRG', '1')).split(',')[0]
+            beweeg = cat in BEWEEG or p.get('VERCCL') is not None or p.get('VERCOP') is not None
+            hd = p.get('VERCCL') if p.get('VERCCL') is not None else p.get('VERCLR')
+            items.append({'t': 'brug', 'n': (p.get('OBJNAM') or '').strip(), 'lat': round(pt[1], 5), 'lon': round(pt[0], 5),
+                          'h': hd, 'ho': p.get('VERCOP'), 'b': p.get('HORCLR'),
+                          'bw': 1 if beweeg else 0, 's': SOORT.get(cat, 'brug') if not (beweeg and cat == '1') else 'beweegbare brug', 'i': (p.get('NINFOM') or '').strip()})
+        else:
+            items.append({'t': 'sluis', 'n': (p.get('OBJNAM') or '').strip(), 'lat': round(pt[1], 5), 'lon': round(pt[0], 5), 'i': (p.get('NINFOM') or '').strip()})
+print('ruw', len(items))
+
+# samenvoegen: zelfde soort binnen 60 m (bruggen in overlappende cellen of meerdere delen)
+def afst(a, b):
+    return math.hypot((a['lon'] - b['lon']) * 111320 * math.cos(math.radians(a['lat'])), (a['lat'] - b['lat']) * 111320)
+raster = {}; uit = []
+for it in items:
+    k = (round(it['lat'] / 0.001), round(it['lon'] / 0.0015)); dub = None
+    for dk in [(a, b) for a in (-1, 0, 1) for b in (-1, 0, 1)]:
+        for j in raster.get((k[0] + dk[0], k[1] + dk[1]), []):
+            o = uit[j]
+            if o['t'] == it['t'] and afst(o, it) < (150 if it['t'] == 'sluis' else 60) and (not it['n'] or not o['n'] or it['n'] == o['n']): dub = o; break
+        if dub: break
+    if dub:
+        for f in ('n', 'h', 'ho', 'b', 'i'):
+            if not dub.get(f) and it.get(f): dub[f] = it[f]
+        if it['t'] == 'brug' and it.get('h') is not None and dub.get('h') is not None: dub['h'] = min(dub['h'], it['h'])
+        continue
+    raster.setdefault(k, []).append(len(uit)); uit.append(dict(it))
+
+# vaarweg erbij (dichtstbijzijnde hartlijn uit het vaarwegennet)
+if os.path.exists(VN):
+    vn = json.load(open(VN)); lijnen = []; namen = []
+    for e in vn['e']:
+        g = e[4]; pts = []; lo = la = 0
+        for i in range(0, len(g), 2): lo += g[i]; la += g[i + 1]; pts.append((lo / 1e5, la / 1e5))
+        if len(pts) >= 2: lijnen.append(LineString(pts)); namen.append(vn['namen'][e[3]])
+    boom = STRtree(lijnen)
+    for it in uit:
+        p = Point(it['lon'], it['lat'])
+        j = boom.nearest(p)
+        if lijnen[j].distance(p) < 0.003 and namen[j]: it['v'] = namen[j]
+# zonder naam: beschrijvend
+for it in uit:
+    if not it['n']:
+        it['n'] = ('Sluis' if it['t'] == 'sluis' else ('Beweegbare brug' if it.get('bw') else 'Vaste brug')) + (' (' + it['v'] + ')' if it.get('v') else '')
+        it['nn'] = 1
+    for k in list(it):
+        if it[k] in (None, '', 0) and k not in ('bw',): del it[k]
+uit.sort(key=lambda x: (x.get('nn', 0), x['n']))
+os.makedirs(os.path.dirname(UIT), exist_ok=True)
+json.dump(uit, open(UIT, 'w'), separators=(',', ':'), ensure_ascii=False)
+print('bruggen', sum(1 for x in uit if x['t'] == 'brug'), 'sluizen', sum(1 for x in uit if x['t'] == 'sluis'), 'met naam', sum(1 for x in uit if not x.get('nn')), os.path.getsize(UIT) // 1024, 'kB')
