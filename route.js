@@ -26,7 +26,7 @@
   function laad() {
     if (NET) return Promise.resolve(NET);
     if (laden) return laden;
-    laden = fetch('route/vaarnet.json?v=5').then(function (r) { if (!r.ok) throw new Error('vaarnet ' + r.status); return r.json(); }).then(function (d) {
+    laden = fetch('route/vaarnet.json?v=6').then(function (r) { if (!r.ok) throw new Error('vaarnet ' + r.status); return r.json(); }).then(function (d) {
       var kn = d.k, e = d.e, adj = new Array(kn.length);
       for (var i = 0; i < kn.length; i++) adj[i] = [];
       var kanten = e.map(function (x, i) {

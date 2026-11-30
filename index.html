@@ -3238,7 +3238,7 @@ let BRUGGEN = null, _brugLaden = null;
 function laadBruggen() {
   if (BRUGGEN) return Promise.resolve(BRUGGEN);
   if (_brugLaden) return _brugLaden;
-  _brugLaden = fetch('data/bruggen.json?v=2').then(r => r.json()).then(d => {
+  _brugLaden = fetch('data/bruggen.json?v=3').then(r => r.json()).then(d => {
     d.forEach(b => {
       b.type = b.t; b.naam = b.n;
       // marifoonkanaal uit de handlijst als die vlakbij ligt (zelfde soort)
@@ -6123,7 +6123,7 @@ function verwerkKaartBestand(file) {
 <script src="enc.js?v=5"></script>
 <script src="ais.js?v=5"></script>
 <script src="zee.js?v=18"></script>
-<script src="route.js?v=10"></script>
+<script src="route.js?v=11"></script>
 <script>
 (function(){ try { const b = vrBoot(); document.getElementById('rp-diepgang').value=b.diepgang; document.getElementById('rp-hoogte').value=b.hoogte; document.getElementById('rp-kn').value=b.kn; rpBootSamenvatting(); document.getElementById('rp-rechts').checked = vrRechtsHouden(); rpVertrekNu(); } catch(e){} })();
 </script>
