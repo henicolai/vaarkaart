@@ -1,0 +1,32 @@
+name: OSM-vaarwegen en havens ophalen
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 3 * *'   # maandelijks
+permissions:
+  contents: write
+jobs:
+  osm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Gereedschap
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          pip install -q osmium
+      - name: Nederland downloaden (Geofabrik)
+        run: curl -sSL --retry 3 -o nl.osm.pbf https://download.geofabrik.de/europe/netherlands-latest.osm.pbf && ls -la nl.osm.pbf
+      - name: Filteren
+        run: |
+          osmium tags-filter nl.osm.pbf w/waterway=canal,river,fairway,tidal_channel nw/leisure=marina n/waterway=lock_gate w/lock=yes w/bridge -o filter.osm.pbf --overwrite
+          ls -la filter.osm.pbf
+      - name: Uitpakken
+        run: python3 scripts/osm_extract.py filter.osm.pbf data/osm
+      - name: Opslaan
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add data/osm
+          git diff --cached --quiet || git commit -m "OSM-vaarwegen, bruggen, sluizen en havens bijgewerkt"
+          git pull --rebase -q && git push -q
