@@ -64,6 +64,49 @@ for f in sorted(glob.glob(os.path.join(ENC, '1R*.json'))):
                     except Exception: pass
 print('hartlijnen', len(lijnen), 'bruggen', len(bruggen), 'kabels', len(kabels), 'sluizen', len(sluizen))
 
+# --- OpenStreetMap: vaarwegen die niet in de binnenvaart-ENC staan (o.a. Friesland)
+COS0 = math.cos(math.radians(52.5))
+def mm(pt): return (pt[0] * 111320.0 * COS0, pt[1] * 111320.0)
+info = [{} for _ in lijnen]          # per lijn: bron, maxdiepgang, maxhoogte, sluis, breedte
+OSMV = 'data/osm/vaarwegen.json'
+if os.path.exists(OSMV):
+    from shapely.ops import unary_union
+    encm = [LineString([mm(p) for p in pts]) for pts, _ in lijnen]
+    encbuf = unary_union([g.buffer(60) for g in encm])
+    def num(v):
+        try: return float(str(v).replace(',', '.').split()[0].rstrip('m'))
+        except Exception: return None
+    n_osm = 0
+    for w in json.load(open(OSMV)):
+        pts = [tuple(p) for p in w['p']]
+        g = LineString([mm(p) for p in pts])
+        if g.length < 1: continue
+        if g.intersection(encbuf).length / g.length > 0.6: continue          # ENC dekt dit al
+        lijnen.append((pts, w.get('n', '')))
+        cemt = str(w.get('c', '')).strip().upper()
+        fac = 1.05 if cemt and cemt not in ('0', 'NO') else (1.3 if cemt == '0' else 1.5)   # kleine vaarten/grachten minder gunstig
+        info.append({'osm': 1, 'md': num(w.get('md')), 'mh': num(w.get('mh')), 'sl': 1 if w.get('l') else 0, 'mb': num(w.get('mb')), 'f': fac})
+        n_osm += 1
+    print('OSM-vaarwegen toegevoegd', n_osm)
+    # losse OSM-uiteinden met een kort verbindingsstuk aan de dichtstbijzijnde ENC-hartlijn hangen (tot 120 m)
+    encboom = STRtree(encm); n_ver = 0
+    alle = [LineString([mm(p) for p in pts]) for pts, _ in lijnen]; alleboom = STRtree(alle)
+    for i in range(len(encm), len(lijnen)):
+        g = alle[i]
+        for eind in (Point(g.coords[0]), Point(g.coords[-1])):
+            buren = [j for j in alleboom.query(eind.buffer(30)) if j != i and alle[j].distance(eind) <= 30]
+            if buren: continue
+            best = None
+            for j in encboom.query(eind.buffer(120)):
+                d = encm[j].distance(eind)
+                if d <= 120 and (best is None or d < best[0]): best = (d, j)
+            if best:
+                q = encm[best[1]].interpolate(encm[best[1]].project(eind))
+                a_ = (eind.x / (111320.0 * COS0), eind.y / 111320.0); b_ = (q.x / (111320.0 * COS0), q.y / 111320.0)
+                lijnen.append(([a_, b_], lijnen[i][1])); info.append({'osm': 1}); n_ver += 1
+    print('verbindingsstukken', n_ver)
+
+
 # --- lokale meter-projectie (equirectangulair rond 52.5°)
 COS = math.cos(math.radians(52.5))
 def m(pt): return (pt[0] * KM_LAT * COS, pt[1] * KM_LAT)
@@ -131,7 +174,7 @@ for i, g in enumerate(geoms):
         st = stuk(g, a, b).simplify(4)
         ka = knoop(st.coords[0]); kb = knoop(st.coords[-1])
         if ka == kb and st.length < 2 * SNAP: continue
-        kanten.append([ka, kb, st, lijnen[i][1]])
+        kanten.append([ka, kb, st, lijnen[i][1], info[i] if i < len(info) else {}])
 print('knopen', len(knopen), 'kanten', len(kanten))
 
 # --- bruggen, kabels, sluizen op kanten zetten
@@ -143,10 +186,20 @@ kg = [pm(k) for k, _ in kabels]; kb_ = STRtree(kg) if kg else None
 sg = [pm(s) for s, _ in sluizen]; sb = STRtree(sg) if sg else None
 OPEN = {'2', '3', '4', '5', '7', '8'}   # beweegbaar: draai, hef, bascule, ophaal, ...
 og = [pm(o) for o in oevers]; ob = STRtree(og)
+# OSM-bruggen (alleen gebruikt op OSM-vaarwegen)
+osmbr = []
+if os.path.exists('data/osm/bruggen.json'):
+    def num2(v):
+        try: return float(str(v).replace(',', '.').split()[0].rstrip('m'))
+        except Exception: return None
+    for b_ in json.load(open('data/osm/bruggen.json')):
+        if len(b_['p']) >= 2: osmbr.append((LineString([(p[0] * KM_LAT * COS, p[1] * KM_LAT) for p in b_['p']]), b_, num2(b_.get('h'))))
+osmbb = STRtree([x[0] for x in osmbr]) if osmbr else None
+print('OSM-bruggen', len(osmbr))
 print('oeverlijnen', len(og))
 namen = {}; naamlijst = []
 uit_k = []
-for ka, kb, st, naam in kanten:
+for ka, kb, st, naam, inf in kanten:
     br = []
     for j in bb.query(st):
         if not bg[j].intersects(st): continue
@@ -156,12 +209,22 @@ for ka, kb, st, naam in kanten:
         h = dicht if dicht is not None else vast
         pos = st.project(bg[j].centroid)
         br.append([round(pos), 1 if beweeg else 0, None if h is None else round(float(h), 2), p.get('OBJNAM', '')])
+    if inf.get('osm') and osmbb is not None:
+        for j in osmbb.query(st):
+            lg, bt, hh = osmbr[j]
+            if not lg.intersects(st): continue
+            x = st.intersection(lg)
+            pos = st.project(x.representative_point() if not x.is_empty else lg.centroid)
+            beweeg = bool(bt.get('mv'))
+            br.append([round(pos), 1 if beweeg else 0, hh, bt.get('n', '')])
+    if inf.get('mh'):
+        br.append([round(st.length / 2), 0, inf['mh'], 'Maximale doorvaarthoogte (OSM)'])
     if kb_:
         for j in kb_.query(st):
             if kg[j].intersects(st):
                 pos = st.project(st.intersection(kg[j]).representative_point())
                 br.append([round(pos), 2, round(float(kabels[j][1]['VERCLR']), 2), 'hoogspanningskabel'])
-    sl = []
+    sl = ['Sluis' + (' ' + naam if naam else '')] if inf.get('sl') else []
     if sb:
         for j in sb.query(st):
             if sg[j].intersects(st): sl.append(sluizen[j][1].get('OBJNAM', 'sluis'))
@@ -189,12 +252,13 @@ for ka, kb, st, naam in kanten:
         if hw < 6: schuif = 0
     else:
         schuif = 0                                       # geen oevers in de buurt (meer, open water)
+    if inf.get('osm') and not schuif and inf.get('mb'): schuif = int(max(0, min(45, inf['mb'] / 4)))
     if naam not in namen: namen[naam] = len(naamlijst); naamlijst.append(naam)
     # geometrie als gehele verschillen (×1e5, ~1 m)
     pts = [ll(c) for c in st.coords]; g = []; px = py = 0
     for lo, la in pts:
         x = round(lo * 1e5); y = round(la * 1e5); g += [x - px, y - py]; px, py = x, y
-    uit_k.append([ka, kb, round(st.length), namen[naam], g, bs, sorted(set(sl)), schuif])
+    uit_k.append([ka, kb, round(st.length), namen[naam], g, bs, sorted(set(sl)), schuif, round(inf['md'], 2) if inf.get('md') else 0, 1 if inf.get('osm') else 0, inf.get('f', 1)])
 uit = {'v': 1, 'snap': SNAP, 'k': [[round(ll(n)[0], 6), round(ll(n)[1], 6)] for n in knopen], 'e': uit_k, 'namen': naamlijst}
 os.makedirs(os.path.dirname(UIT) or '.', exist_ok=True)
 json.dump(uit, open(UIT, 'w'), separators=(',', ':'))

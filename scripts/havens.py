@@ -51,6 +51,22 @@ for it in items:
             if dub.get(k) in (None, '') and it.get(k): dub[k] = it[k]
         continue
     uit.append(it)
+# OpenStreetMap-jachthavens aanvullen (met telefoon, website, ligplaatsen, VHF waar bekend)
+OSMH = 'data/osm/havens.json'
+if os.path.exists(OSMH):
+    n0 = len(uit)
+    for h in json.load(open(OSMH)):
+        if not h.get('n'): continue
+        it = {'n': h['n'], 'lat': h['lat'], 'lon': h['lon'], 's': 'jachthaven', 'b': 'osm'}
+        for k in ('pl', 'vhf', 'tel', 'web'):
+            if h.get(k): it[k] = h[k]
+        dub = next((o for o in uit if afst(o, it) < 300 or (o['n'].lower() == it['n'].lower() and afst(o, it) < 1000)), None)
+        if dub:
+            for k in ('pl', 'vhf', 'tel', 'web'):
+                if it.get(k) and not dub.get(k): dub[k] = it[k]
+            continue
+        uit.append(it)
+    print('OSM-havens toegevoegd', len(uit) - n0)
 VN = 'route/vaarnet.json'
 if os.path.exists(VN):
     vn = json.load(open(VN)); lijnen = []; namen = []

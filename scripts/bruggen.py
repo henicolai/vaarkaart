@@ -63,6 +63,34 @@ for it in items:
         continue
     raster.setdefault(k, []).append(len(uit)); uit.append(dict(it))
 
+# OSM-bruggen over OSM-vaarwegen (Friesland e.d.) aanvullen
+if os.path.exists('data/osm/bruggen.json') and os.path.exists('data/osm/vaarwegen.json'):
+    vw = [LineString(w['p']) for w in json.load(open('data/osm/vaarwegen.json')) if len(w['p']) >= 2]
+    vb = STRtree(vw); n0 = len(uit)
+    def num(v):
+        try: return float(str(v).replace(',', '.').split()[0].rstrip('m'))
+        except Exception: return None
+    for b in json.load(open('data/osm/bruggen.json')):
+        if len(b['p']) < 2: continue
+        lg = LineString(b['p']); x = None
+        for j in vb.query(lg):
+            if vw[j].intersects(lg): x = vw[j].intersection(lg).representative_point(); break
+        if x is None: continue
+        it = {'t': 'brug', 'n': b.get('n', ''), 'lat': round(x.y, 5), 'lon': round(x.x, 5), 'h': num(b.get('h')), 'ho': num(b.get('ho')), 'bw': 1 if b.get('mv') else 0,
+              's': {'bascule': 'basculebrug', 'swing': 'draaibrug', 'lift': 'hefbrug', 'drawbridge': 'ophaalbrug'}.get(b.get('mv'), 'beweegbare brug' if b.get('mv') else 'vast'), 'bron': 'osm'}
+        if b.get('vhf'): it['vhf'] = b['vhf']
+        k = (round(it['lat'] / 0.001), round(it['lon'] / 0.0015))
+        if any(afst(uit[j], it) < 80 for dk in [(a, c) for a in (-1, 0, 1) for c in (-1, 0, 1)] for j in raster.get((k[0] + dk[0], k[1] + dk[1]), []) if uit[j]['t'] == 'brug'): continue
+        raster.setdefault(k, []).append(len(uit)); uit.append(it)
+    print('OSM-bruggen toegevoegd', len(uit) - n0)
+    n1 = len(uit)
+    for s_ in json.load(open('data/osm/sluizen.json')) if os.path.exists('data/osm/sluizen.json') else []:
+        it = {'t': 'sluis', 'n': s_.get('n', ''), 'lat': s_['lat'], 'lon': s_['lon'], 'bron': 'osm'}
+        k = (round(it['lat'] / 0.001), round(it['lon'] / 0.0015))
+        if any(afst(uit[j], it) < 200 for dk in [(a, c) for a in (-1, 0, 1) for c in (-1, 0, 1)] for j in raster.get((k[0] + dk[0], k[1] + dk[1]), []) if uit[j]['t'] == 'sluis'): continue
+        raster.setdefault(k, []).append(len(uit)); uit.append(it)
+    print('OSM-sluizen toegevoegd', len(uit) - n1)
+
 # vaarweg erbij (dichtstbijzijnde hartlijn uit het vaarwegennet)
 if os.path.exists(VN):
     vn = json.load(open(VN)); lijnen = []; namen = []

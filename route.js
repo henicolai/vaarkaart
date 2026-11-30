@@ -26,7 +26,7 @@
   function laad() {
     if (NET) return Promise.resolve(NET);
     if (laden) return laden;
-    laden = fetch('route/vaarnet.json?v=3').then(function (r) { if (!r.ok) throw new Error('vaarnet ' + r.status); return r.json(); }).then(function (d) {
+    laden = fetch('route/vaarnet.json?v=5').then(function (r) { if (!r.ok) throw new Error('vaarnet ' + r.status); return r.json(); }).then(function (d) {
       var kn = d.k, e = d.e, adj = new Array(kn.length);
       for (var i = 0; i < kn.length; i++) adj[i] = [];
       var kanten = e.map(function (x, i) {
@@ -36,7 +36,7 @@
         pts[0] = [kn[x[0]][1], kn[x[0]][0]]; pts[pts.length - 1] = [kn[x[1]][1], kn[x[1]][0]];
         var b0 = 1e9, b1 = 1e9, b2 = -1e9, b3 = -1e9;
         pts.forEach(function (p) { if (p[0] < b0) b0 = p[0]; if (p[1] < b1) b1 = p[1]; if (p[0] > b2) b2 = p[0]; if (p[1] > b3) b3 = p[1]; });
-        var k = { i: i, a: x[0], b: x[1], len: x[2], naam: d.namen[x[3]], pts: pts, br: x[5] || [], sl: x[6] || [], rechts: x[7] || 0, bb: [b0, b1, b2, b3] };
+        var k = { i: i, a: x[0], b: x[1], len: x[2], naam: d.namen[x[3]], pts: pts, br: x[5] || [], sl: x[6] || [], rechts: x[7] || 0, md: x[8] || 0, osm: x[9] || 0, fac: x[10] || 1, bb: [b0, b1, b2, b3] };
         adj[x[0]].push(k); adj[x[1]].push(k);
         return k;
       });
@@ -76,14 +76,16 @@
 
   // kosten van een kant, of Infinity als hij niet kan
   function kosten(k, b, vanF, totF, negeerHoogte) {
-    var van = Math.min(vanF, totF), tot = Math.max(vanF, totF), c = (tot - van) * k.len;
+    var van = Math.min(vanF, totF), tot = Math.max(vanF, totF), c = (tot - van) * k.len * (k.fac || 1);
     for (var i = 0; i < k.br.length; i++) {
       var br = k.br[i], pos = br[0] / k.len;
       if (pos < van - 1e-6 || pos > tot + 1e-6) continue;
       var h = br[2];
       if (br[1] === 1) { if (h == null || h < b.hoogte) c += STRAF_BRUG; }          // beweegbaar
       else if (h != null && h < b.hoogte && !negeerHoogte) return Infinity;          // vaste brug/kabel te laag
+      else if (h == null && k.osm) c += 300;                                          // vaste brug met onbekende hoogte (OSM): liever niet
     }
+    if (k.md && k.md < b.diepgang && !negeerHoogte) return Infinity;            // te ondiep volgens OSM (maxdiepgang)
     if (k.sl.length && van <= 0.01 && tot >= 0.99) c += STRAF_SLUIS;
     return c;
   }

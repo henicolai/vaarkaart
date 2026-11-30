@@ -3036,13 +3036,13 @@ const HAVENS_EIGEN = [
 ];
 // Havenlijst = eigen lijst (met VHF, telefoon, ligplaatsen) + jachthavens uit de ENC (data/havens.json)
 let HAVENS = HAVENS_EIGEN.map(h => Object.assign({ bron: 'eigen' }, h));
-fetch('data/havens.json?v=1').then(r => r.json()).then(d => {
+fetch('data/havens.json?v=2').then(r => r.json()).then(d => {
   const f = v => String(v).replace('.', ',');
   d.forEach(e => {
     const diep = e.d0 != null ? (e.d1 != null ? `${f(e.d0)}–${f(e.d1)} m` : `${f(e.d0)} m`) : '';
     const eigen = HAVENS.find(h => h.bron === 'eigen' && haversine(h.lat, h.lon, e.lat, e.lon) < 600);
-    if (eigen) { if (diep) eigen.diepteENC = diep; return; }
-    HAVENS.push({ naam: e.n, lat: e.lat, lon: e.lon, type: e.s, diepgang: null, diepteENC: diep, ligplaatsen: null, vhf: null, vaarweg: e.v || '', info: (e.v ? e.v : ''), bron: 'ENC' });
+    if (eigen) { if (diep) eigen.diepteENC = diep; if (e.web && !eigen.web) eigen.web = e.web; return; }
+    HAVENS.push({ naam: e.n, lat: e.lat, lon: e.lon, type: e.s, diepgang: null, diepteENC: diep, ligplaatsen: e.pl ? parseInt(e.pl) || null : null, vhf: e.vhf || null, telefoon: e.tel || '', web: e.web || '', vaarweg: e.v || '', info: (e.v ? e.v : ''), bron: e.b === 'osm' ? 'OSM' : 'ENC' });
   });
   if (havenActief) toggleHavens(true);
   const el = document.getElementById('haven-lijst'); if (el && el.innerHTML) renderHavenLijst(HAVENS);
@@ -3077,13 +3077,14 @@ function havenPopup(h) {
   if (h.ligplaatsen > 0) regels.push(`🛥 ${h.ligplaatsen} ligplaatsen`);
   if (h.vhf) regels.push(`📻 VHF ${h.vhf}`);
   if (h.telefoon) regels.push(`📞 ${h.telefoon}`);
+  if (h.web) regels.push(`🌐 <a href="${h.web.startsWith('http') ? h.web : 'https://' + h.web}" target="_blank" rel="noopener">website</a>`);
   const naamJs = h.naam.replace(/'/g, "\\'");
   return `
     <b>⚓ ${h.naam}</b><br>
     <small style="color:#1d7fa8">${h.type}${h.vaarweg ? ' · ' + h.vaarweg : ''}</small><br>
     ${regels.join('<br>')}
     ${h.info && h.bron === 'eigen' ? `<small style="color:#5b6573;margin-top:4px;display:block">${h.info}</small>` : ''}
-    <small style="color:#888;display:block;margin-top:3px">Bron: ${h.bron === 'ENC' ? 'ENC Rijkswaterstaat / Dienst der Hydrografie' : 'eigen lijst VaarKaart'}</small>
+    <small style="color:#888;display:block;margin-top:3px">Bron: ${h.bron === 'ENC' ? 'ENC Rijkswaterstaat / Dienst der Hydrografie' : h.bron === 'OSM' ? '© OpenStreetMap-bijdragers' : 'eigen lijst VaarKaart'}</small>
     <button onclick="rpZetPunt('eind',${h.lat},${h.lon},'${naamJs}')" style="
       margin-top:6px;padding:3px 10px;background:rgba(0,200,200,0.15);
       border:1px solid #00a0a0;border-radius:4px;
@@ -3237,7 +3238,7 @@ let BRUGGEN = null, _brugLaden = null;
 function laadBruggen() {
   if (BRUGGEN) return Promise.resolve(BRUGGEN);
   if (_brugLaden) return _brugLaden;
-  _brugLaden = fetch('data/bruggen.json?v=1').then(r => r.json()).then(d => {
+  _brugLaden = fetch('data/bruggen.json?v=2').then(r => r.json()).then(d => {
     d.forEach(b => {
       b.type = b.t; b.naam = b.n;
       // marifoonkanaal uit de handlijst als die vlakbij ligt (zelfde soort)
@@ -3265,7 +3266,7 @@ function brugPopup(b) {
   const boot = typeof vrBoot === 'function' ? vrBoot() : null;
   let past = '';
   if (boot && b.t === 'brug' && b.h != null) past = b.h >= boot.hoogte ? `<br><span style="color:#34d399">✓ Past voor jouw hoogte (${boot.hoogte.toFixed(2)} m)</span>` : (b.bw ? `<br><span style="color:#f5a623">Moet open voor jouw hoogte (${boot.hoogte.toFixed(2)} m)</span>` : `<br><span style="color:#e84545">Te laag voor jouw hoogte (${boot.hoogte.toFixed(2)} m)</span>`);
-  return `<b>${b.t === 'sluis' ? '🔒' : '🌉'} ${b.n}</b>${b.v ? '<br>' + b.v : ''}<br>${brugTekst(b)}${b.i ? '<br><small>Hoogte t.o.v.: ' + b.i + '</small>' : ''}${past}<br><small style="color:#888">Bron: ENC Rijkswaterstaat / Dienst der Hydrografie</small>`;
+  return `<b>${b.t === 'sluis' ? '🔒' : '🌉'} ${b.n}</b>${b.v ? '<br>' + b.v : ''}<br>${brugTekst(b)}${b.i ? '<br><small>Hoogte t.o.v.: ' + b.i + '</small>' : ''}${past}<br><small style="color:#888">Bron: ${b.bron === 'osm' ? '© OpenStreetMap-bijdragers' : 'ENC Rijkswaterstaat / Dienst der Hydrografie'}</small>`;
 }
 function renderBruggenLijst(zoekterm) {
   const lijst = document.getElementById('brug-lijst');
@@ -6122,7 +6123,7 @@ function verwerkKaartBestand(file) {
 <script src="enc.js?v=5"></script>
 <script src="ais.js?v=5"></script>
 <script src="zee.js?v=18"></script>
-<script src="route.js?v=8"></script>
+<script src="route.js?v=10"></script>
 <script>
 (function(){ try { const b = vrBoot(); document.getElementById('rp-diepgang').value=b.diepgang; document.getElementById('rp-hoogte').value=b.hoogte; document.getElementById('rp-kn').value=b.kn; rpBootSamenvatting(); document.getElementById('rp-rechts').checked = vrRechtsHouden(); rpVertrekNu(); } catch(e){} })();
 </script>
