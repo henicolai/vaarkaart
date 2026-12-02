@@ -40,6 +40,12 @@ def main():
             except Exception as e:  # noqa
                 print('  geen', code, meta.get('Grootheid', {}).get('Code'), meta.get('ProcesType', ''), e); continue
             pts = []
+            if code in ('NES', 'HOLWD', 'HARVT'):
+                for w in d.get('WaarnemingenLijst', []):
+                    am = w.get('AquoMetadata', {}); ml = w.get('MetingenLijst', [])
+                    print('LIJST', code, json.dumps({k: (v.get('Code') if isinstance(v, dict) else v) for k, v in am.items()})[:600], len(ml),
+                          ml[0]['Tijdstip'] if ml else '', ml[-1]['Tijdstip'] if ml else '', json.dumps({k: v for k, v in w.items() if k not in ('MetingenLijst', 'AquoMetadata')})[:400])
+                    if ml: print('   meting0', json.dumps(ml[0])[:400])
             for w in d.get('WaarnemingenLijst', []):
                 am = w.get('AquoMetadata', {})
                 if am.get('Hoedanigheid', {}).get('Code') not in (None, 'NAP'): continue
