@@ -22,6 +22,7 @@ jobs:
           grep -oE '"(https?:)?[^" ]*\.pdf[^" ]*"' pagina.html | tr -d '"' | sort -u > links.txt
           echo "pdf-links:"; cat links.txt | head -10
           grep -oE '.{0,120}\.pdf.{0,40}' pagina.html | head -5
+          echo "---open"; for q in "https://open.overheid.nl/zoekresultaten?text=dieptestaat" "https://open.overheid.nl/overheid/openbaarmakingen/api/v0/zoek?zoektekst=dieptestaat" "https://www.hydro.nl" "https://www.hydro.nl/dieptestaat" ; do echo "== $q"; curl -s -L --max-time 30 -A "$UA" -o t.html -w '%{http_code} %{url_effective}\n' "$q"; sed 's/&quot;/"/g' t.html | grep -oiE '.{0,150}dieptestaat.{0,200}' | head -8; done
           echo "---ctx"; grep -oiE '.{0,250}(dieptestaat|download|bestand|asset|file)[^a-z].{0,250}' pagina.html | grep -vi 'feedback\|datepicker\|location' | head -25
           echo "---urls"; grep -oE '"(https?://[^"]+|/[a-z0-9/_\-]+)"' pagina.html | sort -u | grep -vi '\.css\|\.js\|\.svg\|\.png\|\.woff' | head -60
           for l in $(head -5 links.txt); do
