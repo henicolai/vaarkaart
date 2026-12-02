@@ -2815,7 +2815,10 @@ async function rpToonGetijAdvies() {
     });
   }
   if (a.nietGetij.length) h += `<div style="color:var(--danger);font-size:10px;margin-top:3px;">Let op: ${a.nietGetij.length} ondiep stuk op het IJsselmeer/Markermeer, daar helpt getij niet.</div>`;
-  h += '<div style="color:var(--muted);font-size:10px;margin-top:3px;">Astronomisch getij van Rijkswaterstaat, zonder windeffect. Harde wind kan het water meters lager of hoger zetten. De laagste voorspelde stand van het jaar geldt als nulpunt; de echte kaartnul (LAT) ligt iets lager, dus het advies is voorzichtig.</div>';
+  h += '<div style="color:var(--muted);font-size:10px;margin-top:3px;">' + (a.metWind
+    ? `Waterstandsverwachting van Rijkswaterstaat inclusief wind${a.verwTot ? ' (tot ' + rpTijd(a.verwTot) + '), daarna astronomisch getij zonder wind' : ''}. Verwachtingen kunnen nog veranderen: kijk vlak voor vertrek opnieuw.`
+    : 'Astronomisch getij van Rijkswaterstaat, zonder windeffect. Harde wind kan het water veel lager of hoger zetten.') +
+    ' Bij geulen uit de dieptestaat rekent de app met de LAT van Nautin; elders geldt de laagste voorspelde stand van het jaar als nulpunt (voorzichtig).</div>';
   h += '</div>';
   el.innerHTML = h;
 }
@@ -6192,7 +6195,7 @@ function verwerkKaartBestand(file) {
 <script src="enc.js?v=5"></script>
 <script src="ais.js?v=5"></script>
 <script src="zee.js?v=19"></script>
-<script src="route.js?v=13"></script>
+<script src="route.js?v=14"></script>
 <script>
 // ---- Wantijen: ondiepste doorgang tussen twee getijdegeulen (bepaald uit de zeekaart-ENC, data/wantijen.json)
 let _wantijLaag = null, _wantijData = null;
@@ -6221,7 +6224,7 @@ async function wantijPopup(w) {
     if (a && a.vensters.length) extra = `<br>Genoeg water (passeren): ${a.vensters.slice(0, 3).map(v => `<b>${rpTijd(v[0])}–${rpUur(v[1])}</b>`).join(', ')}`;
     else if (a) extra = '<br><span style="color:#e84545">De komende 36 uur niet genoeg water.</span>';
   } catch (e) {}
-  return html + extra + `<br><small style="color:#5b6573">Voorzichtige schatting uit de dieptecijfers van de zeekaart en het astronomisch getij (zonder wind). Volg de steekbakens.</small>`;
+  return html + extra + `<br><small style="color:#5b6573">Schatting uit de dieptegegevens en de waterstandsverwachting van Rijkswaterstaat (met wind, ca. 2 dagen vooruit; daarna astronomisch getij). Volg de steekbakens.</small>`;
 }
 function toggleWantijen(aan) {
   if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-wantijen', aan);
@@ -6256,7 +6259,7 @@ async function dsPopup(g) {
       else if (a) h += '<br><span style="color:#e84545">De komende 36 uur niet genoeg water.</span>';
     } catch (e) {}
   } else h += `<br><span style="color:#1aa37a">Ook bij laagwater (LAT) diep genoeg voor ${b.diepgang.toFixed(2).replace('.', ',')} m + 0,30 m.</span>`;
-  return h + `<br><small style="color:#5b6573">Bron: De Wadvaarders dieptestaat (Nautin). Plaats geschat uit de boeinamen. Geen verantwoordelijkheid voor onjuistheid of onvolledigheid.</small>`;
+  return h + `<br><small style="color:#5b6573">Bron: De Wadvaarders dieptestaat (Nautin); waterstand: verwachting van Rijkswaterstaat met wind (ca. 2 dagen), daarna astronomisch getij. Plaats geschat uit de boeinamen. Geen verantwoordelijkheid voor onjuistheid of onvolledigheid.</small>`;
 }
 async function toggleDieptestaat(aan) {
   if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-dieptestaat', aan);

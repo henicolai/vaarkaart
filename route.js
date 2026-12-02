@@ -346,10 +346,36 @@
     return c;
   }
   var GETIJ_GEBRUIK = ['IJMDBTHVN', 'DENHDR', 'OUDSD', 'WESTTSLG', 'HARVT', 'KORNWDZBTN', 'LAUWOG', 'HUIBGT', 'DELFZL', 'VLIELHVN', 'HOLWD', 'NES', 'SCHIERMNOG'];
+  // waterstandsverwachting van RWS (incl. wind), ~2 dagen vooruit, elke 3 uur bijgewerkt
+  var VERW = null, verwLaden = null;
+  function laadVerw() {
+    if (VERW && Date.now() - VERW._geladen < 30 * 60000) return Promise.resolve(VERW);
+    if (verwLaden) return verwLaden;
+    verwLaden = fetch('data/verwachting.json?u=' + Math.floor(Date.now() / 1800000)).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      var uit = { _geladen: Date.now(), _tot: null };
+      if (d && d.stations) Object.keys(d.stations).forEach(function (c) {
+        var rk = d.stations[c].reeks; if (!rk || rk.length < 2) return;
+        uit[c] = rk; var eind = new Date(rk[rk.length - 1][0] * 60000); if (!uit._tot || eind < uit._tot) uit._tot = eind;
+      });
+      VERW = uit; verwLaden = null; return uit;
+    }).catch(function () { verwLaden = null; return null; });
+    return verwLaden;
+  }
+  function verwOp(rk, t) {
+    var m = t.getTime() / 60000;
+    if (m < rk[0][0] || m > rk[rk.length - 1][0]) return null;
+    var lo = 0, hi = rk.length - 1;
+    while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (rk[mid][0] <= m) lo = mid; else hi = mid; }
+    var a = rk[lo], b = rk[hi];
+    if (b[0] - a[0] > 60) return null;                     // gat in de reeks: dan astronomisch
+    return a[1] + (b[1] - a[1]) * (m - a[0]) / Math.max(1, b[0] - a[0]);
+  }
+  window.vrVerwachting = laadVerw;
   window.vrGetijAdvies = function (r, vertrek) {
     if (!r || !r.kritiek || !r.kritiek.length || typeof getijReeks !== 'function' || typeof GETIJ_STATIONS === 'undefined') return Promise.resolve(null);
     var stations = GETIJ_STATIONS.filter(function (s) { return GETIJ_GEBRUIK.indexOf(s.code) >= 0; });
-    return Promise.all(stations.map(function (s) { return getijReeks(s.code); })).then(function (reeksen) {
+    return Promise.all([laadVerw()].concat(stations.map(function (s) { return getijReeks(s.code); }))).then(function (alles) {
+      var verw = alles[0], reeksen = alles.slice(1);
       var st = [];
       stations.forEach(function (s, i) {
         var rk = reeksen[i]; if (!rk || !rk.length) return;
@@ -365,9 +391,15 @@
         var w = afst.map(function (a) { return 1 / Math.max(500, a.d) / Math.max(500, a.d); }), ws = w[0] + (w[1] || 0);
         getij.push({ k: k, st: afst.map(function (a, i) { return { x: a.x, w: w[i] / ws }; }), stNamen: afst[0].x.s.naam });
       });
+      var metWind = false;
+      function stand(x, t) {   // cm NAP: verwachting met wind als die er is, anders astronomisch getij
+        var vr = verw && verw[x.s.code];
+        if (vr) { var v = verwOp(vr, t); if (v != null) { metWind = true; return v; } }
+        return getijHoogteOp(x.rk, t);
+      }
       function niveau(g, t) {   // m boven LAT
         var h = 0, nap = 0;
-        for (var i = 0; i < g.st.length; i++) { var v = getijHoogteOp(g.st[i].x.rk, t); if (v == null) return null; h += g.st[i].w * (v - g.st[i].x.lat) / 100; nap += g.st[i].w * v / 100; }
+        for (var i = 0; i < g.st.length; i++) { var v = stand(g.st[i].x, t); if (v == null) return null; h += g.st[i].w * (v - g.st[i].x.lat) / 100; nap += g.st[i].w * v / 100; }
         // met de ALAT-NAP van de dieptestaat zelf (zelfde referentie als de gelode diepte); anders de laagste voorspelde stand van het jaar
         return g.k.alat != null ? nap + g.k.alat : h;
       }
@@ -391,7 +423,7 @@
         var t = new Date(vertrek.getTime() + g.k.s / vMs * 1000), n = niveau(g, t);
         return { p: g.k.p, diepte: g.k.diepte, nodig: g.k.tekort, tijd: t, water: n, ok: n != null && n >= g.k.tekort, station: g.stNamen };
       }).sort(function (a, b) { return (a.water - a.nodig) - (b.water - b.nodig); });
-      return { vensters: vensters, detail: detail, nietGetij: nietGetij, okNu: getij.length ? kan(vertrek) : true };
+      return { vensters: vensters, detail: detail, nietGetij: nietGetij, okNu: getij.length ? kan(vertrek) : true, metWind: metWind, verwTot: verw && verw._tot };
     });
   };
 
