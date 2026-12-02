@@ -18,13 +18,13 @@ jobs:
           set +e
           UA="Mozilla/5.0 (VaarKaart; github.com/henicolai/vaarkaart)"
           P="https://www.defensie.nl/documenten/baz/periodieke-lijsten/dieptestaat-overzicht"
-          curl -s -L -A "$UA" "$P" > pagina.html
-          grep -oiE '(https?://[^" ]+|/[^" ]+)\.pdf[^" ]*' pagina.html | sed 's/&amp;/\&/g' | sort -u > links.txt
-          grep -oiE '"[^"]*(binaries|download)[^"]*"' pagina.html | tr -d '"' | sed 's/&amp;/\&/g' | sort -u >> links.txt
-          cat links.txt | head -20
-          for l in $(cat links.txt); do
-            case "$l" in /*) l="https://www.defensie.nl$l";; esac
-            code=$(curl -s -L -A "$UA" -o ds.pdf -w '%{http_code}' "$l")
+          curl -s -L --max-time 30 -A "$UA" "$P" | sed 's/&quot;/"/g; s/&amp;/\&/g; s/\\\//\//g' > pagina.html
+          grep -oE '"(https?:)?[^" ]*\.pdf[^" ]*"' pagina.html | tr -d '"' | sort -u > links.txt
+          echo "pdf-links:"; cat links.txt | head -10
+          grep -oE '.{0,120}\.pdf.{0,40}' pagina.html | head -5
+          for l in $(head -5 links.txt); do
+            case "$l" in //*) l="https:$l";; /*) l="https://www.defensie.nl$l";; esac
+            code=$(curl -s -L --max-time 60 -A "$UA" -o ds.pdf -w '%{http_code}' "$l")
             if [ "$code" = "200" ] && head -c 4 ds.pdf | grep -q '%PDF'; then echo "BRON=$l" >> $GITHUB_ENV; echo "gevonden: $l"; break; fi
           done
           head -c 4 ds.pdf | grep -q '%PDF'
