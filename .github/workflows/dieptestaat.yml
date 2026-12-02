@@ -1,0 +1,38 @@
+name: Dieptestaat ophalen
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 6 * * 1,4'   # maandag en donderdag
+permissions:
+  contents: write
+jobs:
+  dieptestaat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Gereedschap
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+      - name: Nieuwste Dieptestaat zoeken en downloaden
+        run: |
+          set +e
+          for i in $(seq 0 10); do
+            d=$(date -d "-$((i*7)) days" +%G-%V); y=${d%-*}; w=$((10#${d#*-}))
+            for u in "https://www.defensie.nl/site/binaries/site-content/collections/documents/baz/periodieke-lijsten/dieptestaat-overzicht/dieptestaat-y${y}-w${w}.pdf" \
+                     "https://www.defensie.nl/site/binaries/site-content/collections/documents/baz/periodieke-lijsten/dieptestaat-overzicht/dieptestaat-y${y}-w$(printf %02d $w).pdf"; do
+              code=$(curl -s -L -o ds.pdf -w '%{http_code}' "$u")
+              if [ "$code" = "200" ] && head -c 4 ds.pdf | grep -q '%PDF'; then echo "BRON=$u" >> $GITHUB_ENV; echo "gevonden: $u"; break 2; fi
+            done
+          done
+          test -s ds.pdf
+      - name: Omzetten naar tekst
+        run: pdftotext -layout ds.pdf ds.txt && wc -l ds.txt && ${{ github.event_name == 'workflow_dispatch' && 'cat ds.txt' || 'true' }}
+      - name: Verwerken
+        run: |
+          if [ -f scripts/dieptestaat.py ]; then pip install -q shapely; python3 scripts/dieptestaat.py ds.txt "$BRON"; fi
+      - name: Opslaan
+        run: |
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git add data/dieptestaat.json 2>/dev/null || true
+          git diff --cached --quiet || git commit -m "Dieptestaat bijgewerkt"
+          git pull --rebase -q && git push -q
