@@ -1,0 +1,553 @@
+{
+"bron": "De Wadvaarders dieptestaat (Nautin)",
+"bijgewerkt": "02-12-2026",
+"noot": "Diepte in m t.o.v. LAT (negatief = droogvallend); nap = waterdiepte bij NAP (ongeveer halftij). Voor schade en/of ongemak door onjuistheid of onvolledigheid van deze informatie wordt geen verantwoordelijkheid aanvaard.",
+"geulen": [
+{
+"n": "Binnen Breesem",
+"regio": "Westelijk Wad",
+"loc": "BR24 <--> FD-BR",
+"d": -0.6,
+"nap": 0.6,
+"datum": "11-02-2026",
+"lat": 53.1323,
+"lon": 5.02623
+},
+{
+"n": "Blauwe Balg",
+"regio": "Westelijk Wad",
+"loc": "BB1 <--> BB3",
+"d": 1.8,
+"nap": 3.5,
+"datum": "18-03-2026",
+"lat": 53.41849,
+"lon": 5.59762
+},
+{
+"n": "Boontjes",
+"regio": "Westelijk Wad",
+"loc": "BO25 <--> BO27",
+"d": 2.1,
+"nap": 3.4,
+"datum": "22-06-2026",
+"lat": 53.13255,
+"lon": 5.37743
+},
+{
+"n": "Boschgat bij Ameland",
+"regio": "Westelijk Wad",
+"loc": "Dieptes onbetrouwbaar. Betonning opgenomen",
+"d": -1.5,
+"nap": 0.1,
+"datum": "17-12-2025"
+},
+{
+"n": "Eierlandsche Gat-Dam",
+"regio": "Westelijk Wad",
+"loc": "ED-B <--> RG1",
+"d": 2.2,
+"nap": 3.6,
+"datum": "24-03-2022",
+"lat": 53.18792,
+"lon": 4.84806
+},
+{
+"n": "Fransche Gaatje",
+"regio": "Westelijk Wad",
+"loc": "FG1 <--> FG3",
+"d": -0.6,
+"nap": 0.9,
+"datum": "02-03-2026",
+"lat": 53.27144,
+"lon": 5.14251
+},
+{
+"n": "Inschot",
+"regio": "Westelijk Wad",
+"loc": "IN17",
+"d": 1.5,
+"nap": 2.8,
+"datum": "17-05-2026",
+"lat": 53.1686,
+"lon": 5.19027
+},
+{
+"n": "Kimstergat",
+"regio": "Westelijk Wad",
+"loc": "K32 <--> K36",
+"d": -1.6,
+"nap": 0.1,
+"datum": "24-02-2026",
+"lat": 53.27866,
+"lon": 5.51726
+},
+{
+"n": "Kromme Balg",
+"regio": "Westelijk Wad",
+"loc": "KB1-VH18 tot KB3",
+"d": -0.2,
+"nap": 1.5,
+"datum": "24-03-2026",
+"lat": 53.36335,
+"lon": 5.62364
+},
+{
+"n": "Molengat onder Ameland",
+"regio": "Westelijk Wad",
+"loc": "MG6 <--> MG8",
+"d": 0.7,
+"nap": 2.4,
+"datum": "25-03-2026",
+"lat": 53.40769,
+"lon": 5.70748
+},
+{
+"n": "Molenrak",
+"regio": "Westelijk Wad",
+"loc": "MR2",
+"d": -0.2,
+"nap": 1.1,
+"datum": "23-02-2026",
+"lat": 53.13832,
+"lon": 5.24933
+},
+{
+"n": "Oosterom bij O20",
+"regio": "Westelijk Wad",
+"loc": "O18 <--> O22",
+"d": -0.2,
+"nap": 1.3,
+"datum": "02-03-2026",
+"lat": 53.36003,
+"lon": 5.36062
+},
+{
+"n": "Oosterom (wantij)",
+"regio": "Westelijk Wad",
+"loc": "O48 <--> O54",
+"d": -0.5,
+"nap": 1.0,
+"datum": "02-03-2026",
+"lat": 53.38743,
+"lon": 5.47107
+},
+{
+"n": "Riepel",
+"regio": "Westelijk Wad",
+"loc": "R4 <--> R6",
+"d": -0.4,
+"nap": 1.1,
+"datum": "02-03-2026",
+"lat": 53.34758,
+"lon": 5.32403
+},
+{
+"n": "Scheurrak/Omdraai",
+"regio": "Westelijk Wad",
+"loc": "SO40 <--> SO42 rand vaarwater",
+"d": 0.7,
+"nap": 2.0,
+"datum": "17-02-2026",
+"lat": 53.14719,
+"lon": 5.17462
+},
+{
+"n": "Schuitengat",
+"regio": "Westelijk Wad",
+"loc": "SG6 <--> SG8",
+"d": 2.1,
+"nap": 3.6,
+"datum": "14-09-2026",
+"lat": 53.32484,
+"lon": 5.17176
+},
+{
+"n": "Vaarwater langs Afsluitdijk",
+"regio": "Westelijk Wad",
+"loc": "AD5 <--> AD7",
+"d": 0.3,
+"nap": 1.5,
+"datum": "12-02-2026",
+"lat": 52.96055,
+"lon": 5.08451
+},
+{
+"n": "Vaarwater naar de Cocksdorp",
+"regio": "Westelijk Wad",
+"loc": "VC9 <--> VC11",
+"d": 0.4,
+"nap": 1.6,
+"datum": "11-02-2026",
+"lat": 53.08956,
+"lon": 4.92022
+},
+{
+"n": "Vaarwater over de Bollen",
+"regio": "Westelijk Wad",
+"loc": "B3 <--> B5",
+"d": 0.8,
+"nap": 2.0,
+"datum": "13-01-2026",
+"lat": 53.02796,
+"lon": 4.92688
+},
+{
+"n": "Vaarwater v.d. Zwarte Haan",
+"regio": "Westelijk Wad",
+"loc": "VH22 <--> VH26",
+"d": -0.9,
+"nap": 0.8,
+"datum": "24-03-2026",
+"lat": 53.3582,
+"lon": 5.64727
+},
+{
+"n": "Verversgat",
+"regio": "Westelijk Wad",
+"loc": "VVG14/15 richting molenrak",
+"d": 0.2,
+"nap": 1.5,
+"datum": "18-02-2026",
+"lat": 53.13838,
+"lon": 5.27003
+},
+{
+"n": "Vingegat",
+"regio": "Westelijk Wad",
+"loc": "V13 <--> V11A-K40 wantij",
+"d": -1.65,
+"nap": 0.05,
+"datum": "24-03-2026",
+"lat": 53.29317,
+"lon": 5.51944
+},
+{
+"n": "Vlielanderbalg",
+"regio": "Westelijk Wad",
+"loc": "VB14 <--> VB16",
+"d": -0.9,
+"nap": 0.6,
+"datum": "02-03-2026",
+"lat": 53.26837,
+"lon": 5.12513
+},
+{
+"n": "Vliesloot",
+"regio": "Westelijk Wad",
+"loc": "VS32 <--> VS34",
+"d": 1.0,
+"nap": 2.5,
+"datum": "02-03-2026",
+"lat": 53.26816,
+"lon": 5.06797
+},
+{
+"n": "Vlieter",
+"regio": "Westelijk Wad",
+"loc": "VL7 <--> AD8-VL9",
+"d": 0.9,
+"nap": 2.1,
+"datum": "28-01-2026",
+"lat": 52.97798,
+"lon": 5.09771
+},
+{
+"n": "Wierbalg",
+"regio": "Westelijk Wad",
+"loc": "W4",
+"d": 0.8,
+"nap": 2.0,
+"datum": "13-01-2026",
+"lat": 52.97717,
+"lon": 4.93194
+},
+{
+"n": "Zuidoostrak",
+"regio": "Westelijk Wad",
+"loc": "ZR19A <--> ZR21",
+"d": -0.3,
+"nap": 1.0,
+"datum": "18-02-2026",
+"lat": 53.13474,
+"lon": 5.25046
+},
+{
+"n": "Zuidoostrak tot Molenrak",
+"regio": "Westelijk Wad",
+"loc": "ZR19A",
+"d": -0.3,
+"nap": 1.0,
+"datum": "01-02-2024",
+"lat": 53.13533,
+"lon": 5.24886
+},
+{
+"n": "Ballumerbocht",
+"regio": "Oostelijk Wad",
+"loc": "BB10",
+"d": 0.8,
+"nap": 2.5,
+"datum": "15-10-2025",
+"lat": 53.4339,
+"lon": 5.72412
+},
+{
+"n": "Boschwad",
+"regio": "Oostelijk Wad",
+"loc": "BW8 <--> S2",
+"d": -1.7,
+"nap": 0.1,
+"datum": "03-04-2026",
+"lat": 53.48426,
+"lon": 6.50027
+},
+{
+"n": "Dollard",
+"regio": "Oostelijk Wad",
+"loc": "D71 <--> D73",
+"d": -1.2,
+"nap": 1.4,
+"datum": "22-04-2026",
+"lat": 53.23768,
+"lon": 7.20298
+},
+{
+"n": "Eilanderbalg",
+"regio": "Oostelijk Wad",
+"loc": "EB10",
+"d": -0.7,
+"nap": 1.1,
+"datum": "02-04-2026",
+"lat": 53.44672,
+"lon": 6.33489
+},
+{
+"n": "Frieschewad",
+"regio": "Oostelijk Wad",
+"loc": "FW10 <--> HB1 en FW5, drempel",
+"d": -0.6,
+"nap": 1.2,
+"datum": "31-03-2026",
+"lat": 53.43132,
+"lon": 5.96869
+},
+{
+"n": "Geul van Brakzand",
+"regio": "Oostelijk Wad",
+"loc": "BZ7 <--> BZ9",
+"d": -1.5,
+"nap": 0.3,
+"datum": "04-10-2026",
+"lat": 53.43708,
+"lon": 6.19402
+},
+{
+"n": "Gat van Schiermonnikoog",
+"regio": "Oostelijk Wad",
+"loc": "GVS6 tot GVS8",
+"d": 2.0,
+"nap": 3.8,
+"datum": "04-09-2026",
+"lat": 53.44532,
+"lon": 6.15985
+},
+{
+"n": "Glinder",
+"regio": "Oostelijk Wad",
+"loc": "GL5 <--> GL7, rand vaarwater",
+"d": 1.7,
+"nap": 3.5,
+"datum": "04-09-2026",
+"lat": 53.43771,
+"lon": 6.14314
+},
+{
+"n": "Groote Siege (rode zijde)",
+"regio": "Oostelijk Wad",
+"loc": "GS12 <--> GS14, rand vaarwater",
+"d": 1.8,
+"nap": 3.5,
+"datum": "18-05-2026",
+"lat": 53.4672,
+"lon": 6.19962
+},
+{
+"n": "Groningerbalg",
+"regio": "Oostelijk Wad",
+"loc": "GB12 <--> GB-LW",
+"d": -1.0,
+"nap": 0.8,
+"datum": "09-04-2026",
+"lat": 53.4303,
+"lon": 6.31207
+},
+{
+"n": "Holwerderbalg",
+"regio": "Oostelijk Wad",
+"loc": "HB11A <--> HB 13",
+"d": -1.3,
+"nap": 0.5,
+"datum": "10-04-2026",
+"lat": 53.44248,
+"lon": 5.98903
+},
+{
+"n": "Kikkertgat",
+"regio": "Oostelijk Wad",
+"loc": "KG12",
+"d": -0.4,
+"nap": 1.3,
+"datum": "25-03-2026",
+"lat": 53.42637,
+"lon": 5.7526
+},
+{
+"n": "Lutjewad (Hornhuizerwad)",
+"regio": "Oostelijk Wad",
+"loc": "LW20 <-->LW22",
+"d": -1.0,
+"nap": 0.8,
+"datum": "09-04-2026",
+"lat": 53.43471,
+"lon": 6.34403
+},
+{
+"n": "Oort",
+"regio": "Oostelijk Wad",
+"loc": "O19 <--> LW2",
+"d": -1.45,
+"nap": 0.35,
+"datum": "09-04-2026",
+"lat": 53.4344,
+"lon": 6.28526
+},
+{
+"n": "Paesensrede",
+"regio": "Oostelijk Wad",
+"loc": "PR5",
+"d": -0.1,
+"nap": 1.7,
+"datum": "07-04-2026",
+"lat": 53.42846,
+"lon": 6.06421
+},
+{
+"n": "Pieterburenwad",
+"regio": "Oostelijk Wad",
+"loc": "Geen betond vaarwater",
+"d": -1.4,
+"nap": 0.3,
+"datum": "03-04-2023"
+},
+{
+"n": "Ra (Eemswadje)",
+"regio": "Oostelijk Wad",
+"loc": "R2",
+"d": -1.0,
+"nap": 0.9,
+"datum": "20-04-2026",
+"lat": 53.47945,
+"lon": 6.65092
+},
+{
+"n": "Pinkegat",
+"regio": "Oostelijk Wad",
+"loc": "PG6",
+"d": -0.3,
+"nap": 1.4,
+"datum": "30-03-2026",
+"lat": 53.42403,
+"lon": 5.94128
+},
+{
+"n": "Reegeul Ameland t/m jachthaven",
+"regio": "Oostelijk Wad",
+"loc": "R17 tot R19",
+"d": 0.5,
+"nap": 2.2,
+"datum": "11-11-2025",
+"lat": 53.43335,
+"lon": 5.77624
+},
+{
+"n": "Reegeul Schiermonnikoog",
+"regio": "Oostelijk Wad",
+"loc": "R30",
+"d": -1.2,
+"nap": 0.5,
+"datum": "20-04-2026",
+"lat": 53.46754,
+"lon": 6.16714
+},
+{
+"n": "Smeriggat",
+"regio": "Oostelijk Wad",
+"loc": "SG3 <--> SG5",
+"d": -0.6,
+"nap": 1.2,
+"datum": "10-04-2026",
+"lat": 53.45372,
+"lon": 6.02333
+},
+{
+"n": "Spruit (SP1-SP12)",
+"regio": "Oostelijk Wad",
+"loc": "SP 7 <--> SP 9",
+"d": -1.0,
+"nap": 0.8,
+"datum": "31-03-2026",
+"lat": 53.46197,
+"lon": 6.41191
+},
+{
+"n": "Spruit (SP12-ZOL)",
+"regio": "Oostelijk Wad",
+"loc": "SP12 <--> ZOL7-SP14",
+"d": -1.1,
+"nap": 0.7,
+"datum": "08-04-2024",
+"lat": 53.47332,
+"lon": 6.43914
+},
+{
+"n": "Wierumerwad (van SG naar FW)",
+"regio": "Oostelijk Wad",
+"loc": "WW7",
+"d": -1.3,
+"nap": 0.5,
+"datum": "07-04-2026",
+"lat": 53.4171,
+"lon": 6.0055
+},
+{
+"n": "Wierumerwad (van PR naar SG)",
+"regio": "Oostelijk Wad",
+"loc": "WW21",
+"d": -1.2,
+"nap": 0.6,
+"datum": "07-04-2026",
+"lat": 53.42281,
+"lon": 6.04807
+},
+{
+"n": "Zuid Oost Lauwers (Uithuizerwad)",
+"regio": "Oostelijk Wad",
+"loc": "ZOL50 <--> ZOL52 Wantij",
+"d": -1.5,
+"nap": 0.4,
+"datum": "02-04-2026",
+"lat": 53.47938,
+"lon": 6.64253
+},
+{
+"n": "Zuider Spruit",
+"regio": "Oostelijk Wad",
+"loc": "ZS22 <--> ZS24",
+"d": -0.9,
+"nap": 0.8,
+"datum": "27-05-2026",
+"lat": 53.4188,
+"lon": 5.90282
+}
+]
+}

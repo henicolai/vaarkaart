@@ -1,42 +1,28 @@
 name: Dieptestaat ophalen
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '41 6 * * *'   # dagelijks
 permissions:
   contents: write
 jobs:
   dieptestaat:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Gereedschap
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
-      - name: Nieuwste Dieptestaat zoeken en downloaden
+        run: pip install -q openpyxl
+      - name: Wadvaarders dieptestaat downloaden (Nautin)
         run: |
-          set +e
-          UA="Mozilla/5.0 (VaarKaart; github.com/henicolai/vaarkaart)"
-          P="https://www.defensie.nl/documenten/baz/periodieke-lijsten/dieptestaat-overzicht"
-          curl -s -L --max-time 30 -A "$UA" "$P" | sed 's/&quot;/"/g; s/&amp;/\&/g; s/\\\//\//g' > pagina.html
-          grep -oE '"(https?:)?[^" ]*\.pdf[^" ]*"' pagina.html | tr -d '"' | sort -u > links.txt
-          echo "pdf-links:"; cat links.txt | head -10
-          grep -oE '.{0,120}\.pdf.{0,40}' pagina.html | head -5
-          echo "---open"; for q in "https://open.overheid.nl/zoekresultaten?text=dieptestaat" "https://open.overheid.nl/overheid/openbaarmakingen/api/v0/zoek?zoektekst=dieptestaat" "https://www.hydro.nl" "https://www.hydro.nl/dieptestaat" ; do echo "== $q"; curl -s -L --max-time 30 -A "$UA" -o t.html -w '%{http_code} %{url_effective}\n' "$q"; sed 's/&quot;/"/g' t.html | grep -oiE '.{0,150}dieptestaat.{0,200}' | head -8; done
-          echo "---ctx"; grep -oiE '.{0,250}(dieptestaat|download|bestand|asset|file)[^a-z].{0,250}' pagina.html | grep -vi 'feedback\|datepicker\|location' | head -25
-          echo "---urls"; grep -oE '"(https?://[^"]+|/[a-z0-9/_\-]+)"' pagina.html | sort -u | grep -vi '\.css\|\.js\|\.svg\|\.png\|\.woff' | head -60
-          for l in $(head -5 links.txt); do
-            case "$l" in //*) l="https:$l";; /*) l="https://www.defensie.nl$l";; esac
-            code=$(curl -s -L --max-time 60 -A "$UA" -o ds.pdf -w '%{http_code}' "$l")
-            if [ "$code" = "200" ] && head -c 4 ds.pdf | grep -q '%PDF'; then echo "BRON=$l" >> $GITHUB_ENV; echo "gevonden: $l"; break; fi
-          done
-          head -c 4 ds.pdf | grep -q '%PDF'
-      - name: Omzetten naar tekst
-        run: pdftotext -layout ds.pdf ds.txt && wc -l ds.txt && ${{ github.event_name == 'workflow_dispatch' && 'cat ds.txt' || 'true' }}
+          mkdir -p /tmp/ds
+          curl -sfL --max-time 60 -A "VaarKaart (github.com/henicolai/vaarkaart)" -o /tmp/ds/ds.xlsx \
+            "https://www.nautin.nl/wb/media/download_gallery/getij/dieptestaat/Wadvaarders_dieptestaat.xlsx"
+          file /tmp/ds/ds.xlsx
       - name: Verwerken
-        run: |
-          if [ -f scripts/dieptestaat.py ]; then pip install -q shapely; python3 scripts/dieptestaat.py ds.txt "$BRON"; fi
+        run: python3 scripts/dieptestaat.py /tmp/ds/ds.xlsx
       - name: Opslaan
         run: |
           git config user.name "github-actions"; git config user.email "actions@github.com"
-          git add data/dieptestaat.json 2>/dev/null || true
-          git diff --cached --quiet || git commit -m "Dieptestaat bijgewerkt"
-          git pull --rebase -q && git push -q
+          git add data/dieptestaat.json
+          git diff --cached --quiet || (git commit -m "Dieptestaat bijgewerkt" && git push)

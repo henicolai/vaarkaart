@@ -928,6 +928,13 @@
           <span class="slider"></span>
         </label>
       </div>
+      <div class="toggle-row">
+        <span class="toggle-label">Dieptestaat (Wadvaarders)</span>
+        <label class="toggle">
+          <input type="checkbox" id="toggle-dieptestaat" onchange="toggleDieptestaat(this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
 
       <div class="toggle-row">
         <span class="toggle-label">AIS scheepvaart <button class="btn btn-ghost" onclick="openAIS()" style="padding:2px 8px;font-size:11px;margin-left:6px;">↗ VesselFinder</button></span>
@@ -2742,6 +2749,7 @@ function rpBerekenRoute() {
         h += nodigG > 0
           ? `<div style="color:#f5a623;margin-bottom:4px;"><b>🌊 Getij nodig:</b> minstens <b>${nodigG.toFixed(1)} m</b> boven LAT voor ${r.boot.diepgang.toFixed(2)} m diepgang + 0,30 m kielspeling.${ond} Zie het getij-advies hieronder. <span style="color:var(--muted)">(Voorzichtige schatting: de kaart geeft dieptezones en de route rekent met de ondiepste waarde van elke zone; vaak is het dieper.)</span></div>`
           : `<div style="color:var(--teal);margin-bottom:4px;">🌊 Diep genoeg bij laagwater (LAT) voor ${r.boot.diepgang.toFixed(2)} m diepgang + 0,30 m kielspeling.${ond}</div>`;
+        if (r.dieptestaat && r.dieptestaat.length) h += `<div style="margin-bottom:4px;"><b>📏 Dieptestaat</b> <span style="color:var(--muted)">(Wadvaarders, bijgewerkt ${r.dsDatum || '?'})</span>: ${r.dieptestaat.map(g => `${g.n.trim()} <b>${g.d < 0 ? 'droog ' + (-g.d).toFixed(1).replace('.', ',') : g.d.toFixed(1).replace('.', ',')} m</b>`).join(', ')} <span style="color:var(--muted)">t.o.v. LAT; meegenomen in het getij-advies.</span></div>`;
         if (r.zeeM > 2000 && r.betondM > 0) h += `<div style="color:var(--muted);margin-bottom:4px;">⛵ ${Math.round(100 * r.betondM / r.zeeM)}% van het stuk over open water ligt binnen de betonning (tussen rode en groene boeien).</div>`;
         if (r.ondiepP) L.circleMarker(r.ondiepP, {radius:6,color:'#fff',weight:2,fillColor:'#38bdf8',fillOpacity:1}).addTo(rpBrugLaag).bindPopup(`<b>Ondiepste punt op de route</b><br>${r.ondiepst < 0 ? 'Droogvallend ' + (-r.ondiepst).toFixed(1) + ' m' : r.ondiepst.toFixed(1) + ' m'} t.o.v. LAT`);
       }
@@ -6180,7 +6188,7 @@ function verwerkKaartBestand(file) {
 <script src="enc.js?v=5"></script>
 <script src="ais.js?v=5"></script>
 <script src="zee.js?v=19"></script>
-<script src="route.js?v=11"></script>
+<script src="route.js?v=12"></script>
 <script>
 // ---- Wantijen: ondiepste doorgang tussen twee getijdegeulen (bepaald uit de zeekaart-ENC, data/wantijen.json)
 let _wantijLaag = null, _wantijData = null;
@@ -6191,9 +6199,19 @@ function wantijPopupBasis(w) {
     Droogvallend <b>${(-w.d).toFixed(1).replace('.', ',')} m</b> boven LAT<br>
     Nodig voor ${b.diepgang.toFixed(2).replace('.', ',')} m diepgang + 0,30 m: <b>${nodig.toFixed(1).replace('.', ',')} m</b> water boven LAT` };
 }
+function dsAfstand(a, b) { const m = 111320 * Math.cos(a[0] * Math.PI / 180); return Math.hypot((a[1] - b[1]) * m, (a[0] - b[0]) * 111320); }
 async function wantijPopup(w) {
+  let dsRegel = '';
+  try {
+    const ds = await vrDieptestaat();
+    const g = ds.geulen.filter(g => g.lat != null).map(g => [dsAfstand([w.lat, w.lon], [g.lat, g.lon]), g]).sort((a, b) => a[0] - b[0])[0];
+    if (g && g[0] < 2500) {
+      dsRegel = `<br>📏 Dieptestaat ${g[1].n.trim()} (${g[1].loc}): <b>${g[1].d < 0 ? 'droogvallend ' + (-g[1].d).toFixed(1).replace('.', ',') : g[1].d.toFixed(1).replace('.', ',')} m</b> t.o.v. LAT, gelood ${g[1].datum}`;
+      w = Object.assign({}, w, { d: g[1].d });
+    }
+  } catch (e) {}
   const { b, nodig, html } = wantijPopupBasis(w);
-  let extra = '';
+  let extra = dsRegel;
   try {
     const a = await vrGetijAdvies({ kritiek: [{ s: 0, tekort: nodig, diepte: w.d, p: [w.lat, w.lon] }], boot: { kn: b.kn, diepgang: b.diepgang } }, new Date());
     if (a && a.vensters.length) extra = `<br>Genoeg water (passeren): ${a.vensters.slice(0, 3).map(v => `<b>${rpTijd(v[0])}–${rpUur(v[1])}</b>`).join(', ')}`;
@@ -6218,6 +6236,43 @@ function toggleWantijen(aan) {
   if (_wantijData) teken(_wantijData);
   else fetch('data/wantijen.json?v=1').then(r => r.json()).then(d => { _wantijData = d; teken(d); }).catch(() => notify('Wantijen konden niet geladen worden'));
 }
+// ---- Wadvaarders dieptestaat als laag
+let _dsLaag = null;
+async function dsPopup(g) {
+  const b = typeof vrBoot === 'function' ? vrBoot() : { diepgang: 1.1, kn: 5 };
+  const nodig = b.diepgang + 0.3 - g.d;
+  const f = v => v.toFixed(1).replace('.', ',');
+  let h = `<b>📏 ${g.n.trim()}</b><br><small style="color:#1d7fa8">${g.loc} · ${g.regio}</small><br>
+    Minste diepte: <b>${g.d < 0 ? 'droogvallend ' + f(-g.d) : f(g.d)} m</b> t.o.v. LAT${g.nap != null ? ` (bij NAP ≈ halftij: ${f(g.nap)} m water)` : ''}<br>Gelood: ${g.datum}`;
+  if (nodig > 0) {
+    h += `<br>Nodig voor ${b.diepgang.toFixed(2).replace('.', ',')} m diepgang + 0,30 m: <b>${f(nodig)} m</b> boven LAT`;
+    try {
+      const a = await vrGetijAdvies({ kritiek: [{ s: 0, tekort: nodig, diepte: g.d, p: [g.lat, g.lon] }], boot: { kn: b.kn, diepgang: b.diepgang } }, new Date());
+      if (a && a.vensters.length) h += `<br>Genoeg water: ${a.vensters.slice(0, 3).map(v => `<b>${rpTijd(v[0])}–${rpUur(v[1])}</b>`).join(', ')}`;
+      else if (a) h += '<br><span style="color:#e84545">De komende 36 uur niet genoeg water.</span>';
+    } catch (e) {}
+  } else h += `<br><span style="color:#1aa37a">Ook bij laagwater (LAT) diep genoeg voor ${b.diepgang.toFixed(2).replace('.', ',')} m + 0,30 m.</span>`;
+  return h + `<br><small style="color:#5b6573">Bron: De Wadvaarders dieptestaat (Nautin). Plaats geschat uit de boeinamen. Geen verantwoordelijkheid voor onjuistheid of onvolledigheid.</small>`;
+}
+async function toggleDieptestaat(aan) {
+  if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-dieptestaat', aan);
+  if (_dsLaag) { map.removeLayer(_dsLaag); _dsLaag = null; }
+  if (!aan) return;
+  let ds; try { ds = await vrDieptestaat(); } catch (e) { notify('Dieptestaat kon niet geladen worden'); return; }
+  _dsLaag = L.layerGroup().addTo(map);
+  ds.geulen.filter(g => g.lat != null).forEach(g => {
+    const kl = g.d < 0 ? '#f5a623' : g.d < 1.5 ? '#38bdf8' : '#1d7fa8';
+    const t = (g.d < 0 ? '−' : '') + Math.abs(g.d).toFixed(1).replace('.', ',');
+    const m = L.marker([g.lat, g.lon], { zIndexOffset: 640, icon: L.divIcon({ className: '', iconSize: [44, 20], iconAnchor: [22, 10], popupAnchor: [0, -10],
+      html: `<div style="background:${kl};color:#fff;border:2px solid #fff;border-radius:10px;font:600 11px sans-serif;padding:1px 5px;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.6);white-space:nowrap;">${t}</div>` }) });
+    m.bindTooltip(g.n.trim(), { direction: 'right', offset: [14, 0] });
+    m.bindPopup('<b>📏 ' + g.n.trim() + '</b>', { maxWidth: 270 });
+    m.on('popupopen', async () => m.setPopupContent(await dsPopup(g)));
+    m.addTo(_dsLaag);
+  });
+  if (ds.bijgewerkt) notify('Dieptestaat bijgewerkt tot ' + ds.bijgewerkt);
+}
+try { if (typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-dieptestaat']) { document.getElementById('toggle-dieptestaat').checked = true; setTimeout(() => toggleDieptestaat(true), 1600); } } catch (e) {}
 try { if (typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-wantijen']) { document.getElementById('toggle-wantijen').checked = true; setTimeout(() => toggleWantijen(true), 1500); } } catch (e) {}
 </script>
 <script>

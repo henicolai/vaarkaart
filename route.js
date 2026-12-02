@@ -286,6 +286,42 @@
     });
   }
 
+  // ---- Wadvaarders dieptestaat: actuele minste diepten in geulen langs de route
+  var DS = null;
+  function laadDS() {
+    if (DS) return Promise.resolve(DS);
+    return fetch('data/dieptestaat.json?d=' + new Date().toISOString().slice(0, 10)).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { DS = d || { geulen: [] }; return DS; }).catch(function () { DS = { geulen: [] }; return DS; });
+  }
+  window.vrDieptestaat = laadDS;
+  function dieptestaatLangs(uit, b) {
+    if (!uit.zee || uit.lijn.length < 2) return Promise.resolve();
+    return laadDS().then(function (ds) {
+      var L_ = uit.lijn, cum = [0];
+      for (var i = 1; i < L_.length; i++) cum.push(cum[i - 1] + dist(L_[i - 1], L_[i]));
+      var schaal = cum[cum.length - 1] ? uit.afstand / cum[cum.length - 1] : 1;
+      uit.dieptestaat = [];
+      ds.geulen.forEach(function (g) {
+        if (g.lat == null) return;
+        var q = [g.lat, g.lon], best = 1e9, bs = 0;
+        for (var i = 1; i < L_.length; i++) {
+          var a = L_[i - 1], c = L_[i], m = mpl((a[0] + c[0]) / 2);
+          var ax = (c[1] - a[1]) * m, ay = (c[0] - a[0]) * 111320, px = (q[1] - a[1]) * m, py = (q[0] - a[0]) * 111320;
+          var l2 = ax * ax + ay * ay, t = l2 ? Math.max(0, Math.min(1, (px * ax + py * ay) / l2)) : 0;
+          var d = Math.hypot(px - t * ax, py - t * ay);
+          if (d < best) { best = d; bs = cum[i - 1] + t * Math.sqrt(l2); }
+        }
+        if (best > 600) return;                                   // geul ligt niet op de route
+        var tekort = b.diepgang + 0.3 - g.d;
+        uit.dieptestaat.push({ n: g.n, d: g.d, datum: g.datum, loc: g.loc, p: q, s: bs * schaal });
+        if (tekort > 0) uit.kritiek.push({ s: bs * schaal, tekort: tekort, diepte: g.d, p: q, naam: g.n });
+        if (uit.ondiepst == null || g.d < uit.ondiepst) { uit.ondiepst = g.d; uit.ondiepP = q; }
+      });
+      uit.dieptestaat.sort(function (x, y) { return x.s - y.s; });
+      uit.dsBron = ds.bron; uit.dsDatum = ds.bijgewerkt;
+    });
+  }
+
   // ---- route langs alle punten (start, tussenpunten, eind)
   window.vaarRoute = function (punten) {
     return laad().then(function () {
@@ -294,7 +330,7 @@
       for (var i = 0; i < n - 1; i++) (function (i) {
         p = p.then(function () { return deel(punten[i], punten[i + 1], b, uit, i, n); }).then(function (l) { uit.lijn = uit.lijn.concat(i ? l.slice(1) : l); });
       })(i);
-      return p.then(function () {
+      return p.then(function () { return dieptestaatLangs(uit, b); }).then(function () {
         if (uit.geblokkeerd) uit.waarsch.unshift('Er is geen route zonder te lage vaste brug of kabel. Deze route gaat onder een doorvaart door die lager is dan ' + b.hoogte.toFixed(2) + ' m!');
         return uit;
       }, function (e) { return { fout: e.message }; });
