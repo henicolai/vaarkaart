@@ -27,6 +27,7 @@ for kol, regio in ((0, 'Westelijk Wad'), (6, 'Oostelijk Wad')):
         items.append({'n': naam.strip(), 'regio': regio, 'loc': (loc or '').strip(),
                       'd': round(num(d) / 10, 2),                         # m t.o.v. LAT (negatief = droogvallend)
                       'nap': round(num(dnap) / 10, 2) if num(dnap) is not None else None,   # m water bij NAP (~halftij)
+                      'a': round(num(alat) / 10, 2) if num(alat) is not None else None,     # ALAT t.o.v. NAP (m, LAT ligt zoveel onder NAP)
                       'datum': str(datum).strip()})
 
 # boeien: naam -> posities (alleen Waddengebied)

@@ -314,7 +314,7 @@
         if (best > 600) return;                                   // geul ligt niet op de route
         var tekort = b.diepgang + 0.3 - g.d;
         uit.dieptestaat.push({ n: g.n, d: g.d, datum: g.datum, loc: g.loc, p: q, s: bs * schaal });
-        if (tekort > 0) uit.kritiek.push({ s: bs * schaal, tekort: tekort, diepte: g.d, p: q, naam: g.n });
+        if (tekort > 0) uit.kritiek.push({ s: bs * schaal, tekort: tekort, diepte: g.d, p: q, naam: g.n, alat: g.a });
         if (uit.ondiepst == null || g.d < uit.ondiepst) { uit.ondiepst = g.d; uit.ondiepP = q; }
       });
       uit.dieptestaat.sort(function (x, y) { return x.s - y.s; });
@@ -345,7 +345,7 @@
     }
     return c;
   }
-  var GETIJ_GEBRUIK = ['IJMDBTHVN', 'DENHDR', 'OUDSD', 'WESTTSLG', 'HARVT', 'KORNWDZBTN', 'LAUWOG', 'HUIBGT', 'DELFZL'];
+  var GETIJ_GEBRUIK = ['IJMDBTHVN', 'DENHDR', 'OUDSD', 'WESTTSLG', 'HARVT', 'KORNWDZBTN', 'LAUWOG', 'HUIBGT', 'DELFZL', 'VLIELHVN', 'HOLWD', 'NES', 'SCHIERMNOG'];
   window.vrGetijAdvies = function (r, vertrek) {
     if (!r || !r.kritiek || !r.kritiek.length || typeof getijReeks !== 'function' || typeof GETIJ_STATIONS === 'undefined') return Promise.resolve(null);
     var stations = GETIJ_STATIONS.filter(function (s) { return GETIJ_GEBRUIK.indexOf(s.code) >= 0; });
@@ -365,10 +365,11 @@
         var w = afst.map(function (a) { return 1 / Math.max(500, a.d) / Math.max(500, a.d); }), ws = w[0] + (w[1] || 0);
         getij.push({ k: k, st: afst.map(function (a, i) { return { x: a.x, w: w[i] / ws }; }), stNamen: afst[0].x.s.naam });
       });
-      function niveau(g, t) {   // m boven (benaderd) LAT
-        var h = 0;
-        for (var i = 0; i < g.st.length; i++) { var v = getijHoogteOp(g.st[i].x.rk, t); if (v == null) return null; h += g.st[i].w * (v - g.st[i].x.lat) / 100; }
-        return h;
+      function niveau(g, t) {   // m boven LAT
+        var h = 0, nap = 0;
+        for (var i = 0; i < g.st.length; i++) { var v = getijHoogteOp(g.st[i].x.rk, t); if (v == null) return null; h += g.st[i].w * (v - g.st[i].x.lat) / 100; nap += g.st[i].w * v / 100; }
+        // met de ALAT-NAP van de dieptestaat zelf (zelfde referentie als de gelode diepte); anders de laagste voorspelde stand van het jaar
+        return g.k.alat != null ? nap + g.k.alat : h;
       }
       function kan(v0) {
         for (var i = 0; i < getij.length; i++) {
