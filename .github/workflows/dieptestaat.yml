@@ -17,24 +17,15 @@ jobs:
         run: |
           set +e
           UA="Mozilla/5.0 (VaarKaart; github.com/henicolai/vaarkaart)"
-          : > links.txt
-          for p in "https://www.defensie.nl/zoekresultaten?q=dieptestaat" "https://www.defensie.nl/zoekresultaten?trefwoord=dieptestaat" \
-                   "https://www.defensie.nl/onderwerpen/h/hydrografie/berichten-aan-zeevarenden" "https://www.defensie.nl/onderwerpen/hydrografie/berichten-aan-zeevarenden" \
-                   "https://www.defensie.nl/onderwerpen/h/hydrografie/distributie-zeekaarten-en-publicaties" "https://www.defensie.nl/documenten?trefwoord=dieptestaat"; do
-            curl -s -L -A "$UA" "$p" | grep -oiE '(https://www\.defensie\.nl)?/[^" ]*dieptestaat[^" ]*' >> links.txt
-            echo "pagina $p -> $(grep -c . links.txt)"
-          done
-          sort -u links.txt | head -40
-          echo "test bekende url:"; curl -s -L -A "$UA" -o t.pdf -w '%{http_code} %{content_type} %{size_download}\n' "https://www.defensie.nl/site/binaries/site-content/collections/documents/baz/periodieke-lijsten/dieptestaat-overzicht/dieptestaat-y2026-w18.pdf"
-          for w in 50 49 48 47 46 45 44; do echo "w$w $(curl -s -L -A "$UA" -o /dev/null -w '%{http_code} %{content_type}' "https://www.defensie.nl/site/binaries/site-content/collections/documents/baz/periodieke-lijsten/dieptestaat-overzicht/dieptestaat-y2026-w$w.pdf")"; done
-          curl -s -L -A "$UA" "https://www.defensie.nl/zoekresultaten?q=dieptestaat" | head -c 600; echo
-          # directe pdf-links of documentpagina's met de pdf
-          for l in $(sort -u links.txt | grep -i 'y20[0-9][0-9]' | sort -t y -k2 -r); do
+          P="https://www.defensie.nl/documenten/baz/periodieke-lijsten/dieptestaat-overzicht"
+          curl -s -L -A "$UA" "$P" > pagina.html
+          grep -oiE '(https?://[^" ]+|/[^" ]+)\.pdf[^" ]*' pagina.html | sed 's/&amp;/\&/g' | sort -u > links.txt
+          grep -oiE '"[^"]*(binaries|download)[^"]*"' pagina.html | tr -d '"' | sed 's/&amp;/\&/g' | sort -u >> links.txt
+          cat links.txt | head -20
+          for l in $(cat links.txt); do
             case "$l" in /*) l="https://www.defensie.nl$l";; esac
-            if echo "$l" | grep -qi '\.pdf'; then u="$l"; else u=$(curl -s -L -A "$UA" "$l" | grep -oiE '(https://www\.defensie\.nl)?/[^" ]*dieptestaat[^" ]*\.pdf' | head -1); case "$u" in /*) u="https://www.defensie.nl$u";; esac; fi
-            [ -z "$u" ] && continue
-            code=$(curl -s -L -A "$UA" -o ds.pdf -w '%{http_code}' "$u")
-            if [ "$code" = "200" ] && head -c 4 ds.pdf | grep -q '%PDF'; then echo "BRON=$u" >> $GITHUB_ENV; echo "gevonden: $u"; break; fi
+            code=$(curl -s -L -A "$UA" -o ds.pdf -w '%{http_code}' "$l")
+            if [ "$code" = "200" ] && head -c 4 ds.pdf | grep -q '%PDF'; then echo "BRON=$l" >> $GITHUB_ENV; echo "gevonden: $l"; break; fi
           done
           head -c 4 ds.pdf | grep -q '%PDF'
       - name: Omzetten naar tekst
