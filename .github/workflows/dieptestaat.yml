@@ -1,8 +1,6 @@
 name: Dieptestaat ophalen
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '41 6 * * 1,4'   # maandag en donderdag
 permissions:
   contents: write
 jobs:
