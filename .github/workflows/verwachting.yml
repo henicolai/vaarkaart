@@ -1,0 +1,24 @@
+name: Waterstandsverwachting ophalen
+on:
+  schedule:
+    - cron: '23 */3 * * *'   # elke 3 uur
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/verwachting.py', '.github/workflows/verwachting.yml']
+permissions:
+  contents: write
+jobs:
+  verwachting:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/verwachting.py
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/verwachting.json
+          git diff --cached --quiet || git commit -m "Waterstandsverwachting bijgewerkt"
+          git pull --rebase origin main
+          git push
