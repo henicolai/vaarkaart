@@ -16,15 +16,24 @@ jobs:
       - name: Nieuwste Dieptestaat zoeken en downloaden
         run: |
           set +e
-          for i in $(seq 0 10); do
-            d=$(date -d "-$((i*7)) days" +%G-%V); y=${d%-*}; w=$((10#${d#*-}))
-            for u in "https://www.defensie.nl/site/binaries/site-content/collections/documents/baz/periodieke-lijsten/dieptestaat-overzicht/dieptestaat-y${y}-w${w}.pdf" \
-                     "https://www.defensie.nl/site/binaries/site-content/collections/documents/baz/periodieke-lijsten/dieptestaat-overzicht/dieptestaat-y${y}-w$(printf %02d $w).pdf"; do
-              code=$(curl -s -L -o ds.pdf -w '%{http_code}' "$u")
-              if [ "$code" = "200" ] && head -c 4 ds.pdf | grep -q '%PDF'; then echo "BRON=$u" >> $GITHUB_ENV; echo "gevonden: $u"; break 2; fi
-            done
+          UA="Mozilla/5.0 (VaarKaart; github.com/henicolai/vaarkaart)"
+          : > links.txt
+          for p in "https://www.defensie.nl/zoekresultaten?q=dieptestaat" "https://www.defensie.nl/zoekresultaten?trefwoord=dieptestaat" \
+                   "https://www.defensie.nl/onderwerpen/h/hydrografie/berichten-aan-zeevarenden" "https://www.defensie.nl/onderwerpen/hydrografie/berichten-aan-zeevarenden" \
+                   "https://www.defensie.nl/onderwerpen/h/hydrografie/distributie-zeekaarten-en-publicaties" "https://www.defensie.nl/documenten?trefwoord=dieptestaat"; do
+            curl -s -L -A "$UA" "$p" | grep -oiE '(https://www\.defensie\.nl)?/[^" ]*dieptestaat[^" ]*' >> links.txt
+            echo "pagina $p -> $(grep -c . links.txt)"
           done
-          test -s ds.pdf
+          sort -u links.txt | head -40
+          # directe pdf-links of documentpagina's met de pdf
+          for l in $(sort -u links.txt | grep -i 'y20[0-9][0-9]' | sort -t y -k2 -r); do
+            case "$l" in /*) l="https://www.defensie.nl$l";; esac
+            if echo "$l" | grep -qi '\.pdf'; then u="$l"; else u=$(curl -s -L -A "$UA" "$l" | grep -oiE '(https://www\.defensie\.nl)?/[^" ]*dieptestaat[^" ]*\.pdf' | head -1); case "$u" in /*) u="https://www.defensie.nl$u";; esac; fi
+            [ -z "$u" ] && continue
+            code=$(curl -s -L -A "$UA" -o ds.pdf -w '%{http_code}' "$u")
+            if [ "$code" = "200" ] && head -c 4 ds.pdf | grep -q '%PDF'; then echo "BRON=$u" >> $GITHUB_ENV; echo "gevonden: $u"; break; fi
+          done
+          head -c 4 ds.pdf | grep -q '%PDF'
       - name: Omzetten naar tekst
         run: pdftotext -layout ds.pdf ds.txt && wc -l ds.txt && ${{ github.event_name == 'workflow_dispatch' && 'cat ds.txt' || 'true' }}
       - name: Verwerken
