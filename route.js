@@ -345,7 +345,7 @@
     }
     return c;
   }
-  var GETIJ_GEBRUIK = ['IJMDBTHVN', 'DENHDR', 'OUDSD', 'WESTTSLG', 'HARVT', 'KORNWDZBTN', 'LAUWOG', 'HUIBGT', 'DELFZL', 'VLIELHVN', 'HOLWD', 'NES', 'SCHIERMNOG'];
+  var GETIJ_GEBRUIK = ['IJMDBTHVN', 'DENHDR', 'OUDSD', 'WESTTSLG', 'HARVT', 'KORNWDZBTN', 'LAUWOG', 'HUIBGT', 'DELFZL', 'VLIELHVN', 'NES', 'SCHIERMNOG'];
   // waterstandsverwachting van RWS (incl. wind), ~2 dagen vooruit, elke 3 uur bijgewerkt
   var VERW = null, verwLaden = null;
   function laadVerw() {
