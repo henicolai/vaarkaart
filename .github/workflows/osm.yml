@@ -28,12 +28,13 @@ jobs:
           pip install -q shapely numpy pillow scipy
           python3 scripts/vaarnet.py
           rm -rf route/zee && python3 scripts/zeegrid.py enc route/zee
+          python3 scripts/wantijen.py
           python3 scripts/havens.py
           python3 scripts/bruggen.py
       - name: Opslaan
         run: |
           git config user.name "github-actions"
           git config user.email "actions@github.com"
-          git add data/osm data/havens.json data/bruggen.json route
+          git add data/osm data/havens.json data/bruggen.json data/wantijen.json route
           git diff --cached --quiet || git commit -m "OSM-vaarwegen, bruggen, sluizen en havens bijgewerkt"
           git pull --rebase -q && git push -q

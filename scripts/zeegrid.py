@@ -127,6 +127,29 @@ for c in cellen:
     Dv[m] = da[m]; Fv[m] = fa[m]; Bv[m] = ba[m]
     print(c['n'], c['s'], 'klaar', flush=True)
 
+# droogvallende platen verfijnen met de losse dieptecijfers (SOUNDG): de zone "0 tot 5 m droogvallend" is te grof
+from scipy.spatial import cKDTree
+sx, sy, sd = [], [], []
+COSG = math.cos(math.radians(53))
+for c in cellen:
+    d = json.load(open(os.path.join(ENC, c['n'] + '.json')))
+    s_ = d.get('snd') or []
+    for i in range(0, len(s_) - 2, 3):
+        if s_[i + 2] is None: continue
+        sx.append(s_[i] * 111320 * COSG); sy.append(s_[i + 1] * 111320); sd.append(float(s_[i + 2]))
+if sd:
+    boom = cKDTree(np.c_[sx, sy]); sd = np.array(sd)
+    ys, xs = np.nonzero(D == code(-5.0))               # cellen in de droogvalzone (-5 .. 0 m)
+    mx = (LON0 + (xs + 0.5) * DX) * 111320 * COSG; my = (LAT1 - (ys + 0.5) * DY) * 111320
+    buren = boom.query_ball_point(np.c_[mx, my], r=700)
+    n = 0
+    for k, b_ in enumerate(buren):
+        if not b_: continue
+        v = sd[b_].min()                                # voorzichtig: de hoogste plaat in de buurt
+        v = max(-5.0, min(0.0, v))
+        D[ys[k], xs[k]] = code(v); n += 1
+    print('droogvalcellen verfijnd met dieptecijfers', n, 'van', len(ys))
+
 # betonde geulen: driehoeken tussen rode (bakboord) en groene (stuurboord) lateraalboeien/-bakens -> vlag 32
 from scipy.spatial import Delaunay
 merk = {}

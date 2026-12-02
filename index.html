@@ -1038,6 +1038,13 @@
       <div class="sidebar-title">⚠️ Stremmingen</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Actuele scheepvaartberichten via Rijkswaterstaat FIS</div>
       <div class="toggle-row">
+        <span class="toggle-label">Wantijen (Wadden)</span>
+        <label class="toggle">
+          <input type="checkbox" id="toggle-wantijen" onchange="toggleWantijen(this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="toggle-row">
         <span class="toggle-label">Stremmingen op kaart</span>
         <label class="toggle">
           <input type="checkbox" id="toggle-stremmingen" onchange="toggleStremmingen(this.checked)">
@@ -6171,8 +6178,47 @@ function verwerkKaartBestand(file) {
 </script>
 <script src="enc.js?v=5"></script>
 <script src="ais.js?v=5"></script>
-<script src="zee.js?v=18"></script>
+<script src="zee.js?v=19"></script>
 <script src="route.js?v=11"></script>
+<script>
+// ---- Wantijen: ondiepste doorgang tussen twee getijdegeulen (bepaald uit de zeekaart-ENC, data/wantijen.json)
+let _wantijLaag = null, _wantijData = null;
+function wantijPopupBasis(w) {
+  const b = typeof vrBoot === 'function' ? vrBoot() : { diepgang: 1.1, kn: 5 };
+  const nodig = b.diepgang + 0.3 - w.d;
+  return { b, nodig, html: `<b>〰 Wantij bij ${w.b}</b><br><small style="color:#1d7fa8">${w.n}</small><br>
+    Droogvallend <b>${(-w.d).toFixed(1).replace('.', ',')} m</b> boven LAT<br>
+    Nodig voor ${b.diepgang.toFixed(2).replace('.', ',')} m diepgang + 0,30 m: <b>${nodig.toFixed(1).replace('.', ',')} m</b> water boven LAT` };
+}
+async function wantijPopup(w) {
+  const { b, nodig, html } = wantijPopupBasis(w);
+  let extra = '';
+  try {
+    const a = await vrGetijAdvies({ kritiek: [{ s: 0, tekort: nodig, diepte: w.d, p: [w.lat, w.lon] }], boot: { kn: b.kn, diepgang: b.diepgang } }, new Date());
+    if (a && a.vensters.length) extra = `<br>Genoeg water (passeren): ${a.vensters.slice(0, 3).map(v => `<b>${rpTijd(v[0])}–${rpUur(v[1])}</b>`).join(', ')}`;
+    else if (a) extra = '<br><span style="color:#e84545">De komende 36 uur niet genoeg water.</span>';
+  } catch (e) {}
+  return html + extra + `<br><small style="color:#5b6573">Voorzichtige schatting uit de dieptecijfers van de zeekaart en het astronomisch getij (zonder wind). Volg de steekbakens.</small>`;
+}
+function toggleWantijen(aan) {
+  if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-wantijen', aan);
+  if (!aan) { if (_wantijLaag) { map.removeLayer(_wantijLaag); _wantijLaag = null; } return; }
+  const teken = d => {
+    _wantijLaag = L.layerGroup().addTo(map);
+    d.forEach(w => {
+      const m = L.marker([w.lat, w.lon], { zIndexOffset: 650, icon: L.divIcon({ className: '', iconSize: [30, 30], iconAnchor: [15, 15], popupAnchor: [0, -14],
+        html: '<div style="width:30px;height:30px;display:flex;align-items:center;justify-content:center;"><div style="width:18px;height:18px;transform:rotate(45deg);background:#f5a623;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.6);"></div></div>' }) });
+      m.bindTooltip('Wantij ' + w.b, { direction: 'right', offset: [12, 0], permanent: false });
+      m.bindPopup(wantijPopupBasis(w).html, { maxWidth: 260 });
+      m.on('popupopen', async () => { m.setPopupContent(await wantijPopup(w)); });
+      m.addTo(_wantijLaag);
+    });
+  };
+  if (_wantijData) teken(_wantijData);
+  else fetch('data/wantijen.json?v=1').then(r => r.json()).then(d => { _wantijData = d; teken(d); }).catch(() => notify('Wantijen konden niet geladen worden'));
+}
+try { if (typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-wantijen']) { document.getElementById('toggle-wantijen').checked = true; setTimeout(() => toggleWantijen(true), 1500); } } catch (e) {}
+</script>
 <script>
 (function(){ try { const b = vrBoot(); document.getElementById('rp-diepgang').value=b.diepgang; document.getElementById('rp-hoogte').value=b.hoogte; document.getElementById('rp-kn').value=b.kn; rpBootSamenvatting(); document.getElementById('rp-rechts').checked = vrRechtsHouden(); rpVertrekNu(); } catch(e){} })();
 </script>
