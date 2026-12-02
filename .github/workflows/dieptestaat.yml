@@ -22,6 +22,8 @@ jobs:
           grep -oE '"(https?:)?[^" ]*\.pdf[^" ]*"' pagina.html | tr -d '"' | sort -u > links.txt
           echo "pdf-links:"; cat links.txt | head -10
           grep -oE '.{0,120}\.pdf.{0,40}' pagina.html | head -5
+          echo "---ctx"; grep -oiE '.{0,250}(dieptestaat|download|bestand|asset|file)[^a-z].{0,250}' pagina.html | grep -vi 'feedback\|datepicker\|location' | head -25
+          echo "---urls"; grep -oE '"(https?://[^"]+|/[a-z0-9/_\-]+)"' pagina.html | sort -u | grep -vi '\.css\|\.js\|\.svg\|\.png\|\.woff' | head -60
           for l in $(head -5 links.txt); do
             case "$l" in //*) l="https:$l";; /*) l="https://www.defensie.nl$l";; esac
             code=$(curl -s -L --max-time 60 -A "$UA" -o ds.pdf -w '%{http_code}' "$l")
