@@ -22,6 +22,13 @@ STATIONS = {  # code in VaarKaart -> (RWS-locatiecode, naam)
     'KORNWDZBTN': ('kornwerderzand.waddenzee.buitenhaven', 'Kornwerderzand'),
     'OUDSD':      ('texel.oudeschild', 'Oudeschild'),
     'LAUWOG':     ('lauwersoog.waddenzee', 'Lauwersoog'),
+    # extra Waddenstations (meerdere mogelijke RWS-codes; de eerste die werkt telt)
+    'VLIELHVN':   (['vlieland.haven', 'vlieland'], 'Vlieland haven'),
+    'DENOVBTN':   (['denoever.buitenhaven', 'denoever.waddenzee', 'denoever'], 'Den Oever'),
+    'HOLWD':      (['holwerd', 'holwerd.veersteiger', 'holwerd.waddenzee'], 'Holwerd'),
+    'NES':        (['nes', 'nes.ameland', 'ameland.nes'], 'Nes (Ameland)'),
+    'SCHIERMNOG': (['schiermonnikoog', 'schiermonnikoog.waddenzee', 'schiermonnikoog.veersteiger'], 'Schiermonnikoog'),
+    'EEMSHVN':    (['eemshaven'], 'Eemshaven'),
 }
 
 def iso(d):
@@ -52,9 +59,17 @@ def main():
            'bron': 'Rijkswaterstaat, astronomisch getij t.o.v. NAP (cm)',
            'uitleg': 'extremen: [minuten sinds 1970 UTC, hoogte in cm NAP, 1=hoogwater 0=laagwater]',
            'stations': {}}
-    for code, (loc, naam) in STATIONS.items():
+    for code, (locs, naam) in STATIONS.items():
         try:
-            d = haal(loc, van, tot)
+            d, loc = None, None
+            for l in (locs if isinstance(locs, list) else [locs]):
+                try:
+                    d = haal(l, van, tot)
+                    if any(w.get('MetingenLijst') for w in d.get('WaarnemingenLijst', [])): loc = l; break
+                except Exception as e:  # noqa
+                    print('  geen', code, l, e)
+                d = None
+            if d is None: raise RuntimeError('geen werkende RWS-code')
             punten = []
             for w in d.get('WaarnemingenLijst', []):
                 if w.get('AquoMetadata', {}).get('Hoedanigheid', {}).get('Code') != 'NAP':
