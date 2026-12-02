@@ -27,42 +27,53 @@ def haal(loc, meta, van, tot):
     req = urllib.request.Request(BASIS, data=json.dumps(body).encode(), headers={'Content-Type': 'application/json'})
     with urllib.request.urlopen(req, timeout=60) as r: return json.load(r)
 
+def reeks(w, nu):
+    pts = []
+    for m in w.get('MetingenLijst', []):
+        v = m.get('Meetwaarde', {}).get('Waarde_Numeriek')
+        if v is None or abs(v) > 900: continue
+        t = datetime.fromisoformat(m['Tijdstip'])
+        pts.append((int(t.timestamp() // 60), int(round(v))))
+    return sorted(dict(pts).items())
+
 def main():
     nu = datetime.now(timezone.utc).replace(second=0, microsecond=0)
     van, tot = nu - timedelta(hours=3), nu + timedelta(hours=60)
     uit = {'gemaakt': nu.strftime('%Y-%m-%dT%H:%M:%SZ'), 'bron': 'Rijkswaterstaat, waterstandsverwachting t.o.v. NAP (cm), inclusief wind',
-           'uitleg': 'reeks: [[minuten sinds 1970 UTC, cm NAP], ...]', 'stations': {}}
-    goed = None
+           'uitleg': 'reeks: [[minuten sinds 1970 UTC, cm NAP], ...]; opzet_van: station zonder eigen verwachting, opzet (verwachting - astronomisch) overgenomen',
+           'stations': {}}
+    meta = {'Compartiment': {'Code': 'OW'}, 'Grootheid': {'Code': 'WATHTE'}}
+    ruw = {}
     for code, loc in STATIONS.items():
-        for meta in ([goed] if goed else VARIANTEN):
-            try:
-                d = haal(loc, meta, van, tot)
-            except Exception as e:  # noqa
-                print('  geen', code, meta.get('Grootheid', {}).get('Code'), meta.get('ProcesType', ''), e); continue
-            pts = []
-            if code in ('NES', 'HOLWD', 'HARVT'):
-                for w in d.get('WaarnemingenLijst', []):
-                    am = w.get('AquoMetadata', {}); ml = w.get('MetingenLijst', [])
-                    print('LIJST', code, json.dumps({k: (v.get('Code') if isinstance(v, dict) else v) for k, v in am.items()})[:600], len(ml),
-                          ml[0]['Tijdstip'] if ml else '', ml[-1]['Tijdstip'] if ml else '', json.dumps({k: v for k, v in w.items() if k not in ('MetingenLijst', 'AquoMetadata')})[:400])
-                    if ml: print('   meting0', json.dumps(ml[0])[:400])
-            for w in d.get('WaarnemingenLijst', []):
-                am = w.get('AquoMetadata', {})
-                if am.get('Hoedanigheid', {}).get('Code') not in (None, 'NAP'): continue
-                if am.get('Groepering', {}).get('Code') not in (None, '', 'NVT'): continue      # geen HW/LW-extremen
-                for m in w.get('MetingenLijst', []):
-                    v = m.get('Meetwaarde', {}).get('Waarde_Numeriek')
-                    if v is None or abs(v) > 900: continue
-                    t = datetime.fromisoformat(m['Tijdstip'])
-                    if t < nu - timedelta(hours=1): continue
-                    pts.append((int(t.timestamp() // 60), int(round(v))))
-            pts = sorted(set(pts))
-            if len(pts) >= 24 and pts[-1][0] - pts[0][0] > 12 * 60:
-                uit['stations'][code] = {'rws': loc, 'reeks': pts}
-                goed = meta
-                print(code, len(pts), datetime.fromtimestamp(pts[-1][0] * 60, timezone.utc).isoformat()); break
-            else:
-                print('  te weinig', code, len(pts), meta.get('Grootheid', {}).get('Code'), meta.get('ProcesType', ''))
+        try:
+            d = haal(loc, meta, van, tot)
+        except Exception as e:  # noqa
+            print('  geen', code, e); continue
+        st = {'lat': None, 'lon': None}
+        for w in d.get('WaarnemingenLijst', []):
+            am = w.get('AquoMetadata', {})
+            if am.get('Hoedanigheid', {}).get('Code') != 'NAP': continue
+            if (am.get('Groepering', {}) or {}).get('Code') not in (None, '', 'NVT'): continue
+            pt = am.get('ProcesType')
+            if pt in ('verwachting', 'astronomisch', 'meting'):
+                st[pt] = reeks(w, nu)
+            lc = w.get('Locatie', {}); st['lat'], st['lon'] = lc.get('Lat'), lc.get('Lon')
+        ruw[code] = st
+        print(code, {k: len(v) for k, v in st.items() if isinstance(v, list)})
+    met = {c: s for c, s in ruw.items() if len(s.get('verwachting', [])) > 24 and len(s.get('astronomisch', [])) > 24}
+    for code, st in ruw.items():
+        if code in met:
+            pts = [p for p in st['verwachting'] if p[0] >= nu.timestamp() // 60 - 60]
+            uit['stations'][code] = {'rws': STATIONS[code], 'reeks': pts}
+        elif len(st.get('astronomisch', [])) > 24 and met and st['lat'] is not None:
+            # geen eigen verwachting: opzet van het dichtstbijzijnde station erbij optellen
+            b = min(met, key=lambda c: (met[c]['lat'] - st['lat']) ** 2 + ((met[c]['lon'] - st['lon']) * 0.6) ** 2)
+            astro_b = dict(met[b]['astronomisch']); verw_b = met[b]['verwachting']
+            opzet = {t: v - astro_b[t] for t, v in verw_b if t in astro_b}
+            pts = [(t, v + opzet[t]) for t, v in st['astronomisch'] if t in opzet and t >= nu.timestamp() // 60 - 60]
+            if len(pts) > 24:
+                uit['stations'][code] = {'rws': STATIONS[code], 'reeks': pts, 'opzet_van': b}
+                print('  ', code, 'opzet van', b)
     if not uit['stations']:
         sys.exit('Geen verwachtingen opgehaald; bestaand bestand blijft staan.')
     json.dump(uit, open('data/verwachting.json', 'w'), separators=(',', ':'))
