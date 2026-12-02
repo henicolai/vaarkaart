@@ -33,41 +33,56 @@ EIL = [(4.70, 52.95), (4.75, 52.99), (4.85, 53.10), (4.90, 53.18), (5.05, 53.29)
        (5.75, 53.46), (5.95, 53.47), (6.15, 53.49), (6.35, 53.50), (6.55, 53.53), (6.75, 53.50), (6.95, 53.45), (7.25, 53.42)]
 grens = np.interp(lon[0], [p[0] for p in EIL], [p[1] for p in EIL])
 net &= lat <= grens[None, :]
-idx = np.flatnonzero(net)
-# volgorde: dieper eerst; bij gelijke diepte gaan bebakende cellen voor (de route over het wantij)
-sleutel = diep.ravel()[idx] + 0.05 * ((F.ravel()[idx] & (4 | 32)) > 0)
-order = idx[np.argsort(-sleutel, kind='stable')]
-par = np.full(H * W, -1, np.int64); maxd = np.zeros(H * W, np.float32); grootte = np.zeros(H * W, np.int64)
-def vind(a):
-    r = a
-    while par[r] != r: r = par[r]
-    while par[a] != r: par[a], a = r, par[a]
-    return r
-zadels = []
-DIEP = 4.0      # beide kanten minstens zo diep (echte getijdegeulen)
-for c in order:
-    par[c] = c; maxd[c] = diep.flat[c]; grootte[c] = 1
-    cy, cx = divmod(int(c), W)
-    for ny in (cy - 1, cy, cy + 1):
-        for nx in (cx - 1, cx, cx + 1):
-            if (ny == cy and nx == cx) or ny < 0 or nx < 0 or ny >= H or nx >= W: continue
-            n = ny * W + nx
-            if par[n] < 0: continue
-            a, b = vind(c), vind(n)
-            if a == b: continue
-            if maxd[a] >= DIEP and maxd[b] >= DIEP and grootte[a] > 3000 and grootte[b] > 3000 and diep.flat[c] <= 1.0:
-                zadels.append((float(diep.flat[c]), cy, cx))
-            if maxd[a] < maxd[b]: a, b = b, a
-            par[b] = a; maxd[a] = max(maxd[a], maxd[b]); grootte[a] += grootte[b]
-print('zadels', len(zadels))
-# samenvoegen binnen 3 km: de ondiepste per plek houden (dat is het wantij)
-zadels.sort()
+bet = ndimage_bet = None
+from scipy import ndimage
+betond = ndimage.binary_dilation((F & (4 | 32)) > 0, iterations=5)   # in of vlak bij (~300 m) de betonning
+DIEP = 2.0       # beide kanten minstens zo diep (getijdegeulen)
+GROOT = 800      # en minstens zo veel cellen (~2,5 km2)
+
+def zoek_zadels(netw):
+    idx = np.flatnonzero(netw)
+    # volgorde: dieper eerst; bij gelijke diepte gaan bebakende cellen voor (de route over het wantij)
+    sleutel = diep.ravel()[idx] + 0.05 * ((F.ravel()[idx] & (4 | 32)) > 0)
+    order = idx[np.argsort(-sleutel, kind='stable')]
+    par = np.full(H * W, -1, np.int64); maxd = np.zeros(H * W, np.float32); grootte = np.zeros(H * W, np.int64)
+    def vind(a):
+        r = a
+        while par[r] != r: r = par[r]
+        while par[a] != r: par[a], a = r, par[a]
+        return r
+    z = []
+    for c in order:
+        par[c] = c; maxd[c] = diep.flat[c]; grootte[c] = 1
+        cy, cx = divmod(int(c), W)
+        for ny in (cy - 1, cy, cy + 1):
+            for nx in (cx - 1, cx, cx + 1):
+                if (ny == cy and nx == cx) or ny < 0 or nx < 0 or ny >= H or nx >= W: continue
+                n = ny * W + nx
+                if par[n] < 0: continue
+                a, b = vind(c), vind(n)
+                if a == b: continue
+                if maxd[a] >= DIEP and maxd[b] >= DIEP and grootte[a] > GROOT and grootte[b] > GROOT and diep.flat[c] <= 1.0:
+                    z.append((float(diep.flat[c]), cy, cx))
+                if maxd[a] < maxd[b]: a, b = b, a
+                par[b] = a; maxd[a] = max(maxd[a], maxd[b]); grootte[a] += grootte[b]
+    return z
+
+def m(cy, cx): return (cx * dx * 111320 * math.cos(math.radians(53.2)), cy * dy * 111320)
 uit = []
-def m(cy, cx): return ((xx_ := cx) * dx * 111320 * math.cos(math.radians(53.2)), cy * dy * 111320)
-for d_, cy, cx in zadels:
-    p = m(cy, cx)
-    if any(math.hypot(p[0] - q[0], p[1] - q[1]) < 3000 for q in [m(u[1], u[2]) for u in uit]): continue
-    uit.append((d_, cy, cx))
+netw = net.copy()
+for ronde in range(8):
+    nieuw = 0
+    for d_, cy, cx in sorted(zoek_zadels(netw)):
+        if d_ >= 0: continue                                  # een wantij valt droog
+        if ronde > 0 and (not betond[cy, cx] or d_ < -2.5): continue   # alternatieve doorgangen alleen langs de betonning
+        p = m(cy, cx)
+        if any(math.hypot(p[0] - q[0], p[1] - q[1]) < 3000 for q in [m(u[1], u[2]) for u in uit]): continue
+        uit.append((d_, cy, cx)); nieuw += 1
+    print('ronde', ronde, 'nieuw', nieuw, 'totaal', len(uit))
+    if not nieuw: break
+    # gevonden doorgangen afsluiten (straal ~3 km) en opnieuw zoeken: dan komt de volgende doorgang tussen dezelfde geulen boven
+    for d_, cy, cx in uit:
+        netw[max(0, cy - 56):cy + 57, max(0, cx - 58):cx + 59] = False
 # namen: zeegebied uit de ENC waarin het punt ligt
 from shapely.geometry import Polygon, Point
 gebieden = []
