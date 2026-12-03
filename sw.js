@@ -1,6 +1,6 @@
 // VaarKaart Service Worker
 // Altijd eerst het netwerk (zodat updates meteen zichtbaar zijn); alleen zonder verbinding uit de cache.
-const CACHE = 'vaarkaart-v2';
+const CACHE = 'vaarkaart-v3';
 const SCHIL = ['./', './index.html', './enc.js', './ais.js', './handleiding.html', './icon-192.png', './icon-512.png', './app.webmanifest'];
 const CDN = ['cdnjs.cloudflare.com', 'cdn.jsdelivr.net'];
 
@@ -31,7 +31,9 @@ self.addEventListener('fetch', e => {
   const appBestand = req.mode === 'navigate' || /\.(html|js|webmanifest|png)$/.test(url.pathname) || /\/(data|route)\/.*\.json$/.test(url.pathname);
   if (!appBestand) return;
   const sleutel = req.mode === 'navigate' ? './index.html' : url.origin + url.pathname;
-  e.respondWith(fetch(req).then(res => {
+  // altijd bij de server navragen (ETag), zodat een nieuwe versie meteen zichtbaar is en niet pas na de browsercache
+  const vers = req.mode === 'navigate' ? new Request(req.url, { cache: 'no-cache', credentials: 'same-origin' }) : new Request(req, { cache: 'no-cache' });
+  e.respondWith(fetch(vers).then(res => {
     if (res.ok) { const k = res.clone(); caches.open(CACHE).then(c => c.put(sleutel, k)); }
     return res;
   }).catch(() => caches.match(sleutel).then(r => r || caches.match(req))));
