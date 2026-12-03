@@ -2557,6 +2557,27 @@ function rpSetModus(modus) {
   document.getElementById('rp-btn-eind').style.background  = modus === 'eind'  ? 'rgba(232,69,69,0.2)'  : '';
 }
 
+// "Route hierheen" uit een popup: bestemming zetten, routeplanner openen, en zo mogelijk vanaf de GPS-positie rekenen
+function rpRouteHierheen(lat, lon, naam) {
+  map.closePopup();
+  rpZetPunt('eind', lat, lon, naam);
+  const sb = document.querySelector('.sidebar');
+  if (sb && sb.classList.contains('collapsed') && typeof toggleSidebar === 'function') toggleSidebar();
+  const inh = document.getElementById('routeplanner-inhoud');
+  if (inh) {
+    inh.style.display = 'block';
+    const p = document.getElementById('routeplanner-pijl'); if (p) p.textContent = '▼';
+    setTimeout(() => inh.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
+  }
+  if (!rpStart && window._laatsteGpsPositie) {
+    rpZetPunt('start', window._laatsteGpsPositie.lat, window._laatsteGpsPositie.lon, 'Mijn positie (GPS)');
+    notify('🧭 Route naar ' + naam + ' wordt berekend vanaf je GPS-positie');
+  } else if (!rpStart) {
+    notify('🧭 Bestemming: ' + naam + '. Kies nu een startpunt (GPS, haven of tik op de kaart).');
+    rpSetModus('start');
+  } else notify('🧭 Route naar ' + naam + ' wordt berekend');
+}
+
 function rpGebruikGPS(modus) {
   const pos = window._laatsteGpsPositie;
   if (!pos) { notify('Wacht op GPS positie'); return; }
@@ -3111,7 +3132,7 @@ function havenPopup(h) {
     ${regels.join('<br>')}
     ${h.info && h.bron === 'eigen' ? `<small style="color:#5b6573;margin-top:4px;display:block">${h.info}</small>` : ''}
     <small style="color:#888;display:block;margin-top:3px">Bron: ${h.bron === 'ENC' ? 'ENC Rijkswaterstaat / Dienst der Hydrografie' : h.bron === 'OSM' ? '© OpenStreetMap-bijdragers' : 'eigen lijst VaarKaart'}</small>
-    <button onclick="rpZetPunt('eind',${h.lat},${h.lon},'${naamJs}')" style="
+    <button onclick="rpRouteHierheen(${h.lat},${h.lon},'${naamJs}')" style="
       margin-top:6px;padding:3px 10px;background:rgba(0,200,200,0.15);
       border:1px solid #00a0a0;border-radius:4px;
       color:#007a7a;font-size:11px;cursor:pointer;">
