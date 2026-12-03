@@ -5,7 +5,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          B=https://noos.matroos.rws.nl
-          echo "=== direct php"; curl -s -L --max-time 60 "$B/direct/index.html" | sed 's/<[^>]*>/ /g' | tr -s ' \n' | grep -v '^ *$' | sed -n '/Direct/,$p' | head -c 9000; echo
-          echo "=== maps2d"; curl -s -L --max-time 60 "$B/maps2d/index.html" | grep -oiE '(src|href|action)="[^"]+"' | sort -u | head -30
-          echo "=== series help"; curl -s -L --max-time 60 "$B/direct/get_series.php" | sed 's/<[^>]*>/ /g' | tr -s ' \n' | head -c 4000
+          B=https://noos.matroos.rws.nl/direct
+          echo "=== m2s help"; curl -s -L --max-time 60 "$B/get_map2series.php" | sed 's/<[^>]*>/ /g' | head -c 5000; echo
+          echo "=== m2s list"; curl -s -L --max-time 120 "$B/get_map2series.php?list=1" | sed 's/<[^>]*>/ /g' | head -c 6000; echo
+          echo "=== series list wadden"; curl -s -L --max-time 120 "$B/get_series.php?list=1" | sed 's/<[^>]*>/ /g' > l.txt; wc -l l.txt; grep -iE "lauwers|harlingen|terschel|nes|holwerd|schiermon|vlieland|wierum|frieschewad" l.txt | head -40
