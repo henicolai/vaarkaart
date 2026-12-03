@@ -947,7 +947,7 @@
           <div style="flex:1;background:rgb(230,80,60)"></div><div style="flex:1;background:rgb(245,166,35)"></div><div style="flex:1;background:rgb(250,225,110)"></div><div style="flex:1;background:rgb(150,210,235)"></div><div style="flex:1;background:rgb(80,160,220)"></div><div style="flex:1;background:rgb(30,90,170)"></div>
         </div>
         <div style="display:flex;justify-content:space-between;"><span>&lt;1</span><span>1,5</span><span>2</span><span>3</span><span>5 m</span><span>dieper</span></div>
-        Waterdiepte t.o.v. het waterpeil uit de dieptemetingen van de provincie Fryslân (vaarwegen en meren, raaien om de 250 m; laatste 8 jaar). Stippen vanaf zoom 13, cijfers vanaf zoom 16; tik op een stip voor details. Niet geschikt voor navigatie.
+        Waterdiepte t.o.v. het waterpeil uit de dieptemetingen van de provincie Fryslân (vaarwegen en meren, raaien om de 250 m; laatste 8 jaar). Stippen vanaf zoom 13 (gelijke diepten samengevoegd), cijfers vanaf zoom 15; tik op een stip voor details. Niet geschikt voor navigatie.
       </div>
 
       <div class="toggle-row">
@@ -6310,14 +6310,26 @@ async function frDiepteTeken() {
   if (!_frLaag) return;
   _frLaag.clearLayers();
   const f = v => v.toFixed(1).replace('.', ',');
-  let n = 0;
-  for (const naam of nodig) for (const [la, lo, med, min, jaar] of (_frBlok[naam] || [])) {
+  const klasse = d => d < 1 ? 0 : d < 1.5 ? 1 : d < 2 ? 2 : d < 3 ? 3 : d < 5 ? 4 : 5;
+  // samenvoegen: vakken die dicht bij elkaar liggen en in dezelfde dieptekleur vallen worden één stip (met de minste diepte)
+  const cel = z >= 17 ? 0 : z >= 16 ? 90 : z >= 15 ? 160 : z >= 14 ? 280 : 450;   // meter
+  const groep = new Map();
+  for (const naam of nodig) for (const r of (_frBlok[naam] || [])) {
+    const [la, lo, med] = r;
     if (!b.contains([la, lo])) continue;
-    if (++n > 6000) break;
-    L.circleMarker([la, lo], { renderer: _frRenderer, radius: z >= 16 ? 6 : z >= 15 ? 4 : 2.5, stroke: false, fillColor: frKleur(med), fillOpacity: 0.85 })
-      .bindPopup(`<b>Dieptemeting provincie Fryslân</b><br>Diepte: <b>${f(med)} m</b> (minste ${f(min)} m) t.o.v. het waterpeil<br>Vak van 40 × 40 m${jaar ? ', gemeten ' + jaar : ''}<br><small style="color:#5b6573">Niet bedoeld voor navigatie.</small>`)
+    const k = cel ? Math.floor(la * 111320 / cel) + ':' + Math.floor(lo * 66900 / cel) + ':' + klasse(med) : la + ':' + lo;
+    const g = groep.get(k);
+    if (!g) groep.set(k, { la, lo, n: 1, med, min: r[3], jaar: r[4], r });
+    else { g.la += la; g.lo += lo; g.n++; if (med < g.med) { g.med = med; g.jaar = r[4]; } if (r[3] < g.min) g.min = r[3]; }
+  }
+  let n = 0;
+  for (const g of groep.values()) {
+    if (++n > 5000) break;
+    const p = [g.la / g.n, g.lo / g.n], med = g.med;
+    L.circleMarker(p, { renderer: _frRenderer, radius: z >= 16 ? 6 : z >= 15 ? 5 : 4, stroke: true, color: '#fff', weight: 0.8, fillColor: frKleur(med), fillOpacity: 0.9 })
+      .bindPopup(`<b>Dieptemeting provincie Fryslân</b><br>Diepte: <b>${f(med)} m</b> (minste ${f(g.min)} m) t.o.v. het waterpeil<br>${g.n > 1 ? g.n + ' vakken van 40 m samengenomen (de ondiepste waarde telt)' : 'Vak van 40 × 40 m'}${g.jaar ? ', gemeten ' + g.jaar : ''}<br><small style="color:#5b6573">Niet bedoeld voor navigatie.</small>`)
       .addTo(_frLaag);
-    if (z >= 16) L.marker([la, lo], { interactive: false, icon: L.divIcon({ className: '', iconSize: [30, 14], iconAnchor: [15, -4],
+    if (z >= 15) L.marker(p, { interactive: false, icon: L.divIcon({ className: '', iconSize: [30, 14], iconAnchor: [15, -5],
       html: `<div style="font:600 10px sans-serif;color:${med < 1.5 ? '#b3261e' : '#0b3d6e'};text-align:center;text-shadow:0 0 3px #fff,0 0 3px #fff;">${f(med)}</div>` }) }).addTo(_frLaag);
   }
 }
