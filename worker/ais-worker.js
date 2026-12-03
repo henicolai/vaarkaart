@@ -1,6 +1,6 @@
 // VaarKaart AIS-doorgever (Cloudflare Worker)
 // Bewaart de aisstream.io-sleutel (geheim AIS_KEY) en geeft alleen schepen in het gevraagde vak door.
-const TOEGESTAAN = ['https://henicolai.github.io', 'http://localhost:8765'];
+const TOEGESTAAN = ['https://henicolai.github.io', 'https://vaarkaart.wpgps.com', 'http://localhost:8765'];
 const TYPES = ['PositionReport', 'StandardClassBPositionReport', 'ExtendedClassBPositionReport', 'ShipStaticData', 'StaticDataReport'];
 const MAX_GRADEN = 2; // grootste vak dat een gebruiker mag opvragen
 
