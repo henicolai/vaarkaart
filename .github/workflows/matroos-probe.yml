@@ -1,0 +1,12 @@
+name: Matroos verkennen
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          B=https://noos.matroos.rws.nl
+          for u in "/direct/get_anyinfo.php?database=maps2d&what=source" "/direct/get_anyinfo.php?database=series&what=source" "/direct/get_anyinfo.php?database=maps2d&what=unit" ; do
+            echo "=== $u"; curl -s -L --max-time 60 "$B$u" | head -c 6000; echo; done
+          echo "=== series units"; curl -s --max-time 60 "$B/direct/get_anyinfo.php?database=series&what=unit" | head -c 3000; echo
+          echo "=== loc"; curl -s --max-time 60 "$B/direct/get_anyinfo.php?database=series&what=location" | grep -iE "lauw|harl|nes|holw|terschel|vlie|schierm|frie|wad" | head -60
