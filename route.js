@@ -371,27 +371,11 @@
     return a[1] + (b[1] - a[1]) * (m - a[0]) / Math.max(1, b[0] - a[0]);
   }
   window.vrVerwachting = laadVerw;
-  // Matroos: modelwaterstand (DCSM7, incl. wind) op de dieptestaat-geulen en wantijen
-  var MAT = null, matLaden = null;
-  function laadMatroos() {
-    if (MAT && Date.now() - MAT._geladen < 30 * 60000) return Promise.resolve(MAT);
-    if (matLaden) return matLaden;
-    matLaden = fetch('data/matroos.json?u=' + Math.floor(Date.now() / 1800000)).then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) { MAT = { _geladen: Date.now(), punten: (d && d.punten) || [] }; matLaden = null; return MAT; })
-      .catch(function () { matLaden = null; return null; });
-    return matLaden;
-  }
-  function matroosBij(mat, p) {
-    if (!mat || !mat.punten || !p) return null;
-    var best = null, bd = 1500;   // binnen 1,5 km
-    mat.punten.forEach(function (q) { var d = dist(p, [q.lat, q.lon]); if (d < bd) { bd = d; best = q; } });
-    return best;
-  }
   window.vrGetijAdvies = function (r, vertrek) {
     if (!r || !r.kritiek || !r.kritiek.length || typeof getijReeks !== 'function' || typeof GETIJ_STATIONS === 'undefined') return Promise.resolve(null);
     var stations = GETIJ_STATIONS.filter(function (s) { return GETIJ_GEBRUIK.indexOf(s.code) >= 0; });
-    return Promise.all([laadVerw(), laadMatroos()].concat(stations.map(function (s) { return getijReeks(s.code); }))).then(function (alles) {
-      var verw = alles[0], mat = alles[1], reeksen = alles.slice(2);
+    return Promise.all([laadVerw()].concat(stations.map(function (s) { return getijReeks(s.code); }))).then(function (alles) {
+      var verw = alles[0], reeksen = alles.slice(1);
       var st = [];
       stations.forEach(function (s, i) {
         var rk = reeksen[i]; if (!rk || !rk.length) return;
@@ -414,9 +398,6 @@
         return getijHoogteOp(x.rk, t);
       }
       function niveau(g, t) {   // m boven LAT
-        // modelwaterstand (Matroos, met wind) precies op deze plek, als die er is en we de LAT van de dieptestaat kennen
-        if (g.mat === undefined) g.mat = matroosBij(mat, g.k.p);
-        if (g.mat && g.k.alat != null) { var vm = verwOp(g.mat.reeks, t); if (vm != null) { metWind = true; metModel = true; return vm / 100 + g.k.alat; } }
         var h = 0, nap = 0;
         for (var i = 0; i < g.st.length; i++) { var v = stand(g.st[i].x, t); if (v == null) return null; h += g.st[i].w * (v - g.st[i].x.lat) / 100; nap += g.st[i].w * v / 100; }
         // met de ALAT-NAP van de dieptestaat zelf (zelfde referentie als de gelode diepte); anders de laagste voorspelde stand van het jaar
