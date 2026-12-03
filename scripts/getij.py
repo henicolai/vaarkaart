@@ -24,6 +24,8 @@ STATIONS = {  # code in VaarKaart -> (RWS-locatiecode, naam)
     'LAUWOG':     ('lauwersoog.waddenzee', 'Lauwersoog'),
     # extra Waddenstations (meerdere mogelijke RWS-codes; de eerste die werkt telt)
     'VLIELHVN':   (['vlieland.haven', 'vlieland'], 'Vlieland haven'),
+    'DENOVBTN':   (['denoever.waddenzee.voorhaven', 'denoever'], 'Den Oever'),
+    'EEMSHVN':    (['eemshaven.waddenzee', 'eemshaven.haven'], 'Eemshaven'),
     'HOLWD':      (['holwerd', 'holwerd.veersteiger', 'holwerd.waddenzee'], 'Holwerd'),
     'NES':        (['nes', 'nes.ameland', 'ameland.nes'], 'Nes (Ameland)'),
     'SCHIERMNOG': (['schiermonnikoog', 'schiermonnikoog.waddenzee', 'schiermonnikoog.veersteiger'], 'Schiermonnikoog'),

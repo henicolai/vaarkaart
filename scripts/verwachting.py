@@ -10,7 +10,7 @@ STATIONS = {   # zelfde codes als data/getij.json
     'HARVT': 'harlingen.waddenzee', 'VLIELHVN': 'vlieland.haven', 'WESTTSLG': 'terschelling.west',
     'NES': 'ameland.nes', 'HOLWD': 'holwerd.veersteiger', 'LAUWOG': 'lauwersoog.waddenzee',
     'SCHIERMNOG': 'schiermonnikoog.waddenzee', 'HUIBGT': 'huibertgat', 'DELFZL': 'delfzijl',
-    'IJMDBTHVN': 'ijmuiden.buitenhaven',
+    'IJMDBTHVN': 'ijmuiden.buitenhaven', 'DENOVBTN': 'denoever.waddenzee.voorhaven', 'EEMSHVN': 'eemshaven.waddenzee',
 }
 VARIANTEN = [  # mogelijke metadata voor de verwachting
     {'Compartiment': {'Code': 'OW'}, 'Grootheid': {'Code': 'WATHTEVERWACHT'}},
