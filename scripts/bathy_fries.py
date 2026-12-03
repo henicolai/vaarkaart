@@ -37,7 +37,7 @@ def haal(x0, x1, y0, y1, uit):
         if f.read(2) not in (b'II', b'MM'):
             f.seek(0); sys.exit('Geen GeoTIFF: ' + f.read(600).decode('utf-8', 'replace'))
 
-os.makedirs('/tmp/bathy', exist_ok=True)
+os.makedirs('/tmp/bathy', exist_ok=True); os.makedirs('data/bathy', exist_ok=True)
 src_f = '/tmp/bathy/rd.tif'
 haal(X0, X1, Y0, Y1, src_f)
 with rasterio.open(src_f) as src:
