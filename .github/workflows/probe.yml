@@ -1,0 +1,13 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -s --max-time 120 -X POST -H 'Content-Type: application/json' -d '{"CatalogusFilter":{"Grootheden":true}}' https://ddapi20-waterwebservices.rijkswaterstaat.nl/METADATASERVICES/OphalenCatalogus > c.json
+          python3 -c "
+          import json;d=json.load(open('c.json'))
+          for l in d.get('LocatieLijst',[]):
+            if any(k in (l.get('Code','')+l.get('Naam','')).lower() for k in ('oever','eemshaven','west-terschelling','wierum')): print(l.get('Code'),'|',l.get('Naam'),l.get('Lat'),l.get('Lon'))
+          "
