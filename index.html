@@ -6310,24 +6310,38 @@ async function frDiepteTeken() {
   if (!_frLaag) return;
   _frLaag.clearLayers();
   const f = v => v.toFixed(1).replace('.', ',');
-  const klasse = d => d < 1 ? 0 : d < 1.5 ? 1 : d < 2 ? 2 : d < 3 ? 3 : d < 5 ? 4 : 5;
-  // samenvoegen: vakken die dicht bij elkaar liggen en in dezelfde dieptekleur vallen worden één stip (met de minste diepte)
-  const cel = z >= 17 ? 0 : z >= 16 ? 90 : z >= 15 ? 160 : z >= 14 ? 280 : 450;   // meter
-  const groep = new Map();
+  // uitdunnen op het scherm: begin bij de ondiepste meting; binnen ~90 px verdwijnen metingen die
+  // hooguit 0,3 m dieper zijn (bijna hetzelfde), en nooit twee stippen binnen ~28 px van elkaar
+  const kand = [];
   for (const naam of nodig) for (const r of (_frBlok[naam] || [])) {
-    const [la, lo, med] = r;
-    if (!b.contains([la, lo])) continue;
-    const k = cel ? Math.floor(la * 111320 / cel) + ':' + Math.floor(lo * 66900 / cel) + ':' + klasse(med) : la + ':' + lo;
-    const g = groep.get(k);
-    if (!g) groep.set(k, { la, lo, n: 1, med, min: r[3], jaar: r[4], r });
-    else { g.la += la; g.lo += lo; g.n++; if (med < g.med) { g.med = med; g.jaar = r[4]; } if (r[3] < g.min) g.min = r[3]; }
+    if (!b.contains([r[0], r[1]])) continue;
+    const pt = map.latLngToContainerPoint([r[0], r[1]]);
+    kand.push({ x: pt.x, y: pt.y, la: r[0], lo: r[1], med: r[2], min: r[3], jaar: r[4], n: 1 });
   }
+  kand.sort((p, q) => p.med - q.med);
+  const GELIJK = 0.3, R = z >= 17 ? 45 : 90, RMIN = 28, C = 90;
+  const raster = new Map(), sleutel = (x, y) => Math.floor(x / C) + ':' + Math.floor(y / C);
+  const gekozen = [];
+  for (const p of kand) {
+    const cx = Math.floor(p.x / C), cy = Math.floor(p.y / C);
+    let weg = null;
+    for (let i = -1; i <= 1 && !weg; i++) for (let j = -1; j <= 1 && !weg; j++) {
+      for (const q of (raster.get((cx + i) + ':' + (cy + j)) || [])) {
+        const d = Math.hypot(p.x - q.x, p.y - q.y);
+        if (d < RMIN || (d < R && p.med - q.med <= GELIJK)) { weg = q; break; }
+      }
+    }
+    if (weg) { weg.n++; if (p.min < weg.min) weg.min = p.min; continue; }
+    gekozen.push(p);
+    const k = sleutel(p.x, p.y); if (!raster.has(k)) raster.set(k, []); raster.get(k).push(p);
+  }
+  const groep = { values: () => gekozen };
   let n = 0;
   for (const g of groep.values()) {
     if (++n > 5000) break;
-    const p = [g.la / g.n, g.lo / g.n], med = g.med;
+    const p = [g.la, g.lo], med = g.med;
     L.circleMarker(p, { renderer: _frRenderer, radius: z >= 16 ? 6 : z >= 15 ? 5 : 4, stroke: true, color: '#fff', weight: 0.8, fillColor: frKleur(med), fillOpacity: 0.9 })
-      .bindPopup(`<b>Dieptemeting provincie Fryslân</b><br>Diepte: <b>${f(med)} m</b> (minste ${f(g.min)} m) t.o.v. het waterpeil<br>${g.n > 1 ? g.n + ' vakken van 40 m samengenomen (de ondiepste waarde telt)' : 'Vak van 40 × 40 m'}${g.jaar ? ', gemeten ' + g.jaar : ''}<br><small style="color:#5b6573">Niet bedoeld voor navigatie.</small>`)
+      .bindPopup(`<b>Dieptemeting provincie Fryslân</b><br>Diepte: <b>${f(med)} m</b> (minste ${f(g.min)} m) t.o.v. het waterpeil<br>${g.n > 1 ? 'Ondiepste van ' + g.n + ' vakken van 40 m in de buurt met bijna dezelfde diepte' : 'Vak van 40 × 40 m'}${g.jaar ? ', gemeten ' + g.jaar : ''}<br><small style="color:#5b6573">Niet bedoeld voor navigatie.</small>`)
       .addTo(_frLaag);
     if (z >= 15) L.marker(p, { interactive: false, icon: L.divIcon({ className: '', iconSize: [30, 14], iconAnchor: [15, -5],
       html: `<div style="font:600 10px sans-serif;color:${med < 1.5 ? '#b3261e' : '#0b3d6e'};text-align:center;text-shadow:0 0 3px #fff,0 0 3px #fff;">${f(med)}</div>` }) }).addTo(_frLaag);
