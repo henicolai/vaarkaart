@@ -2,7 +2,7 @@
 """RWS bodemhoogte (1 m, t.o.v. NAP) van de rijksvaarwegen in Friesland -> waterdiepte bij Fries boezempeil.
 Bron: Rijkswaterstaat, Bathymetrie Nederland - vaargeulen 1 mtr (NN_lemmer_delfzijl), CC-0. Niet voor navigatie.
 Uitvoer: data/bathy/fries.png (dieptekleuren, EPSG:3857) + data/bathy/fries.json (grenzen, dieptecijfers)."""
-import json, math, os, sys, urllib.request, urllib.parse
+import json, math, os, sys, urllib.request, urllib.parse, urllib.error
 import numpy as np, rasterio
 from rasterio.warp import calculate_default_transform, reproject, Resampling
 from PIL import Image
@@ -13,11 +13,26 @@ PEIL = -0.52                     # Fries boezempeil (m NAP)
 X0, X1, Y0, Y1 = 173706, 213000, 540251, 594198   # RD: Friese deel (tot ongeveer de grens met Groningen)
 STAP = 10                        # m
 
+def assen():
+    with urllib.request.urlopen(WCS + '?service=WCS&version=2.0.1&request=DescribeCoverage&coverageId=' + COV, timeout=120) as r:
+        t = r.read().decode()
+    import re
+    m = re.search(r'axisLabels="([^"]+)"', t)
+    return m.group(1).split() if m else ['x', 'y']
+
 def haal(x0, x1, y0, y1, uit):
-    q = [('service', 'WCS'), ('version', '2.0.1'), ('request', 'GetCoverage'), ('coverageId', COV), ('format', 'image/tiff'),
-         ('subset', f'x({x0},{x1})'), ('subset', f'y({y0},{y1})'), ('scalefactor', str(1 / STAP))]
-    url = WCS + '?' + urllib.parse.urlencode(q)
-    with urllib.request.urlopen(url, timeout=600) as r, open(uit, 'wb') as f: f.write(r.read())
+    ax = assen(); print('assen', ax)
+    for cov in (COV, COV.replace('bodemhoogte_1mtr__', 'bodemhoogte_1mtr:')):
+        q = [('service', 'WCS'), ('version', '2.0.1'), ('request', 'GetCoverage'), ('coverageId', cov), ('format', 'image/tiff'),
+             ('subset', f'{ax[0]}({x0},{x1})'), ('subset', f'{ax[1]}({y0},{y1})'), ('scalefactor', str(1 / STAP))]
+        url = WCS + '?' + urllib.parse.urlencode(q)
+        try:
+            with urllib.request.urlopen(url, timeout=600) as r, open(uit, 'wb') as f: f.write(r.read())
+            break
+        except urllib.error.HTTPError as e:
+            print('HTTP', e.code, cov, e.read()[:800])
+    else:
+        sys.exit('GetCoverage mislukt')
     with open(uit, 'rb') as f:
         if f.read(2) not in (b'II', b'MM'):
             f.seek(0); sys.exit('Geen GeoTIFF: ' + f.read(600).decode('utf-8', 'replace'))
