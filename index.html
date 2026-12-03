@@ -3377,6 +3377,13 @@ function tekenBrugMarkers() {
     const kleur = b.t === 'sluis' ? '#38bdf8' : b.h == null ? '#9aa5b1' : b.h >= boot.hoogte ? '#34d399' : b.bw ? '#f5a623' : '#e84545';
     L.circleMarker([b.lat, b.lon], { renderer: _brugRenderer, radius: b.t === 'sluis' ? 7 : 6, color: '#fff', weight: 2, fillColor: kleur, fillOpacity: 1 })
       .bindPopup(() => brugPopup(b)).addTo(_bruggenLayerGroup);
+    // vanaf zoom 14: hoogte en breedte in een kadertje naast de stip
+    if (map.getZoom() >= 14 && b.t !== 'sluis' && (b.h != null || b.b)) {
+      const k = v => String(v).replace('.', ',');
+      const t = [b.h != null ? 'H ' + k(b.h) + ' m' + (b.bw ? ' (dicht)' : '') : '', b.b ? 'B ' + k(b.b) + ' m' : ''].filter(Boolean).join(' · ');
+      L.marker([b.lat, b.lon], { interactive: false, zIndexOffset: 500, icon: L.divIcon({ className: '', iconSize: [0, 0], iconAnchor: [-9, 9],
+        html: `<div style="white-space:nowrap;display:inline-block;background:#fff;border:1.5px solid ${kleur};border-radius:4px;padding:1px 5px;font:700 12px sans-serif;color:#222;box-shadow:0 1px 4px rgba(0,0,0,.5);">${t}</div>` }) }).addTo(_bruggenLayerGroup);
+    }
   });
 }
 function toggleBrugMarkers() {
@@ -6231,7 +6238,7 @@ function verwerkKaartBestand(file) {
 
 
 </script>
-<script src="enc.js?v=5"></script>
+<script src="enc.js?v=6"></script>
 <script src="ais.js?v=5"></script>
 <script src="zee.js?v=19"></script>
 <script src="route.js?v=19"></script>

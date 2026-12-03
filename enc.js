@@ -249,6 +249,14 @@
     g.lineWidth = 2.5; g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineJoin = 'round';
     g.strokeText(t, x, y); g.fillStyle = opt.kleur || '#111'; g.fillText(t, x, y);
   }
+  // goed leesbaar label in een wit kadertje (brughoogte en -breedte)
+  function kader(g, t, x, y) {
+    g.font = '700 11px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const w = g.measureText(t).width + 8, h = 15;
+    g.fillStyle = 'rgba(255,255,255,0.95)'; g.strokeStyle = '#7a1f1f'; g.lineWidth = 1.2;
+    g.beginPath(); if (g.roundRect) g.roundRect(x - w / 2, y - h / 2, w, h, 3); else g.rect(x - w / 2, y - h / 2, w, h); g.fill(); g.stroke();
+    g.fillStyle = '#7a1f1f'; g.fillText(t, x, y + 0.5);
+  }
   function tekenDieptecijfer(g, d, x, y) {
     const neg = d < 0, a = Math.abs(d), h = Math.floor(a + 1e-6), dec = Math.round((a - h) * 10);
     const hele = (neg ? '-' : '') + h;
@@ -311,8 +319,10 @@
       if (detail >= 2) {
         for (const lijst of [cel.vl, cel.ln]) for (const f of lijst) {
           if (f.c !== 'BRIDGE' || !raakt(f)) continue;
-          const t = f.p.VERCLR !== undefined ? 'H ' + f.p.VERCLR : (detail >= 3 && f.p.OBJNAM ? f.p.OBJNAM : '');
-          if (t) label(g, t, X((f.x0 + f.x1) / 2), Y((f.y0 + f.y1) / 2), { midden: true, px: 10, vet: true, kleur: '#7a1f1f' });
+          const k = v => String(v).replace('.', ',');
+          const hb = [f.p.VERCLR !== undefined ? 'H ' + k(f.p.VERCLR) + ' m' : '', f.p.HORCLR !== undefined ? 'B ' + k(f.p.HORCLR) + ' m' : ''].filter(Boolean).join('  ');
+          if (hb) kader(g, hb, X((f.x0 + f.x1) / 2), Y((f.y0 + f.y1) / 2));
+          else if (detail >= 3 && f.p.OBJNAM) label(g, f.p.OBJNAM, X((f.x0 + f.x1) / 2), Y((f.y0 + f.y1) / 2), { midden: true, px: 10, vet: true, kleur: '#7a1f1f' });
         }
         // namen van vaarwegen langs de as
         if (detail >= 2) for (const f of cel.ln) {
