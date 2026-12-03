@@ -6310,7 +6310,7 @@ async function frDiepteTeken() {
   if (!_frLaag) return;
   _frLaag.clearLayers();
   const f = v => v.toFixed(1).replace('.', ',');
-  // uitdunnen op het scherm: begin bij de ondiepste meting; binnen ~90 px verdwijnen metingen die
+  // uitdunnen op het scherm: begin bij de ondiepste meting; binnen ~220 px verdwijnen metingen die
   // hooguit 0,2 m dieper zijn (bijna hetzelfde), en nooit twee stippen binnen ~28 px van elkaar
   const kand = [];
   for (const naam of nodig) for (const r of (_frBlok[naam] || [])) {
@@ -6319,7 +6319,7 @@ async function frDiepteTeken() {
     kand.push({ x: pt.x, y: pt.y, la: r[0], lo: r[1], med: r[2], min: r[3], jaar: r[4], n: 1 });
   }
   kand.sort((p, q) => p.med - q.med);
-  const GELIJK = 0.2, R = z >= 17 ? 45 : 90, RMIN = 28, C = 90;
+  const GELIJK = 0.2, R = 220, RMIN = 30, C = 220;
   const raster = new Map(), sleutel = (x, y) => Math.floor(x / C) + ':' + Math.floor(y / C);
   const gekozen = [];
   for (const p of kand) {
