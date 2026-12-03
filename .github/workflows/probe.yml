@@ -5,10 +5,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          W="https://geoportaal.fryslan.nl/arcgis/services/ProvinciaalGeoRegister/PGR2/MapServer/WFSServer"
-          curl -s --max-time 120 "$W?service=WFS&request=GetCapabilities&version=2.0.0" > cap.xml; wc -c cap.xml
-          grep -oE "<(wfs:)?Name>[^<]+" cap.xml | sed 's/.*>//' | grep -iE "diep|vaarweg|markering|meting" | tr '\n' ' '; echo
-          L=$(grep -oE "<(wfs:)?Name>[^<]+" cap.xml | sed 's/.*>//' | grep -iE "diepte" | head -1); echo "LAAG=$L"
-          curl -s --max-time 180 "$W?service=WFS&version=2.0.0&request=GetFeature&typeNames=$L&count=3" | head -c 3000; echo
-          echo "== aantal"; curl -s --max-time 300 "$W?service=WFS&version=2.0.0&request=GetFeature&typeNames=$L&resultType=hits" | head -c 600; echo
-          echo "== rest"; curl -s --max-time 60 "https://geoportaal.fryslan.nl/arcgis/rest/services/ProvinciaalGeoRegister/PGR2/MapServer?f=json" | python3 -c "import json,sys;d=json.load(sys.stdin);[print(l['id'],l['name']) for l in d.get('layers',[]) if any(k in l['name'].lower() for k in ('diep','vaar','mark','meting'))]"
+          I=3f5d81d5d9244e7b80086340db90bf8e
+          curl -s --max-time 60 "https://www.arcgis.com/sharing/rest/content/items/$I?f=json" | head -c 2500; echo
+          curl -s -L --max-time 600 -o d.zip "https://www.arcgis.com/sharing/rest/content/items/$I/data"; ls -la d.zip; file d.zip
+          unzip -l d.zip | head -30
+          mkdir x && cd x && unzip -q ../d.zip && pip install -q pyshp >/dev/null 2>&1; for s in $(find . -name "*.shp"); do python3 -c "
+          import shapefile,sys
+          r=shapefile.Reader(sys.argv[1]); print(sys.argv[1], r.shapeTypeName, len(r), [f[0] for f in r.fields[1:]], r.bbox)
+          for i in range(3): print(r.record(i), r.shape(i).points[:2])
+          " "$s"; done; find . -name "*.prj" -exec head -c 300 {} \;
