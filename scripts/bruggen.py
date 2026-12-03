@@ -84,8 +84,10 @@ if os.path.exists('data/osm/bruggen.json') and os.path.exists('data/osm/vaarwege
             if z:
                 hh = float(z[0]) if z[0] is not None else None
                 if ho is None and z[1] is not None: ho = float(z[1])
+        bb = num(b.get('b')) or osm_hoogte.breedte(x.y, x.x)
         it = {'t': 'brug', 'n': b.get('n', ''), 'lat': round(x.y, 5), 'lon': round(x.x, 5), 'h': hh, 'ho': ho, 'bw': 1 if (b.get('mv') or ho) else 0,
               's': {'bascule': 'basculebrug', 'swing': 'draaibrug', 'lift': 'hefbrug', 'drawbridge': 'ophaalbrug'}.get(b.get('mv'), 'beweegbare brug' if b.get('mv') else 'vast'), 'bron': 'osm'}
+        if bb: it['b'] = bb
         if b.get('vhf'): it['vhf'] = b['vhf']
         k = (round(it['lat'] / 0.001), round(it['lon'] / 0.0015))
         if any(afst(uit[j], it) < 80 for dk in [(a, c) for a in (-1, 0, 1) for c in (-1, 0, 1)] for j in raster.get((k[0] + dk[0], k[1] + dk[1]), []) if uit[j]['t'] == 'brug'): continue

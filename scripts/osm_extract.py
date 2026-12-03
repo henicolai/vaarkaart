@@ -20,7 +20,7 @@ class H(osmium.SimpleHandler):
         h = t.get('seamark:bridge:clearance_height_closed') or t.get('seamark:bridge:clearance_height') or t.get('bridge:clearance_height') or ''
         ho = t.get('seamark:bridge:clearance_height_open', '')
         if not (h or ho): return
-        s.hp.append({'lat': r5(lat), 'lon': r5(lon), 'h': h, 'ho': ho, 'n': t.get('seamark:name', t.get('name', '')),
+        s.hp.append({'lat': r5(lat), 'lon': r5(lon), 'h': h, 'ho': ho, 'b': t.get('seamark:bridge:clearance_width', t.get('maxwidth', '')), 'n': t.get('seamark:name', t.get('name', '')),
                      'mv': t.get('seamark:bridge:category', ''), 'vhf': t.get('seamark:radio_station:channel', '')})
     def node(s, n):
         t = n.tags
@@ -53,7 +53,7 @@ class H(osmium.SimpleHandler):
             mov = t.get('bridge:movable') or (t.get('bridge') if t.get('bridge') in ('movable', 'bascule', 'swing', 'lift', 'drawbridge') else '')
             h = t.get('seamark:bridge:clearance_height_closed') or t.get('seamark:bridge:clearance_height') or t.get('bridge:clearance_height') or ''
             ho = t.get('seamark:bridge:clearance_height_open', '')
-            s.br.append({'n': t.get('bridge:name', t.get('name', '')), 'p': pts, 'mv': mov, 'h': h, 'ho': ho, 'vhf': t.get('seamark:radio_station:channel', '')})
+            s.br.append({'n': t.get('bridge:name', t.get('name', '')), 'p': pts, 'mv': mov, 'h': h, 'ho': ho, 'b': t.get('seamark:bridge:clearance_width', ''), 'vhf': t.get('seamark:radio_station:channel', '')})
         if t.get('lock') == 'yes' and ww and any(inbb(*p) for p in pts):
             lo = sum(p[0] for p in pts) / len(pts); la = sum(p[1] for p in pts) / len(pts)
             s.sl.append({'n': t.get('lock_name', t.get('name', '')), 'lat': r5(la), 'lon': r5(lo)})

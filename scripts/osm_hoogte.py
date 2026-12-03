@@ -11,7 +11,7 @@ def _laad(enc='enc'):
     pts = []
     if os.path.exists('data/osm/hoogtes.json'):
         for h in json.load(open('data/osm/hoogtes.json')):
-            pts.append((h['lat'], h['lon'], _num(h.get('h')), _num(h.get('ho')), 'osm'))
+            pts.append((h['lat'], h['lon'], _num(h.get('h')), _num(h.get('ho')), 'osm', _num(h.get('b'))))
     if os.path.exists('data/bruggen.json'):
         pass
     for f in glob.glob(os.path.join(enc, '*.json')):
@@ -27,7 +27,7 @@ def _laad(enc='enc'):
                 r = co[0] if t == 2 else co
                 if len(r) < 2: continue
                 lo, la = (r[0] / q, r[1] / q) if q else (r[0], r[1])
-            pts.append((la, lo, h, p.get('VERCOP'), 'enc'))
+            pts.append((la, lo, h, p.get('VERCOP'), 'enc', p.get('HORCLR')))
     raster = defaultdict(list)
     for i, p in enumerate(pts): raster[(round(p[0] / 0.001), round(p[1] / 0.0015))].append(i)
     return pts, raster
@@ -45,4 +45,19 @@ def zoek(lat, lon, max_m=60):
                 p = pts[i]
                 d = math.hypot((p[1] - lon) * 111320 * math.cos(math.radians(lat)), (p[0] - lat) * 111320)
                 if d <= max_m and (p[2] is not None or p[3] is not None) and (best is None or d < best[0]): best = (d, p)
-    return (best[1][2], best[1][3], best[1][4]) if best else None
+    return (best[1][2], best[1][3], best[1][4], best[1][5] if len(best[1]) > 5 else None) if best else None
+
+def breedte(lat, lon, max_m=60):
+    """doorvaartbreedte van het dichtstbijzijnde zeekaart/ENC-punt met een breedte, anders None"""
+    global _CACHE
+    if _CACHE is None: _CACHE = _laad()
+    pts, raster = _CACHE
+    k = (round(lat / 0.001), round(lon / 0.0015)); best = None
+    for a in (-1, 0, 1):
+        for b in (-1, 0, 1):
+            for i in raster.get((k[0] + a, k[1] + b), []):
+                p = pts[i]
+                if len(p) < 6 or p[5] is None: continue
+                d = math.hypot((p[1] - lon) * 111320 * math.cos(math.radians(lat)), (p[0] - lat) * 111320)
+                if d <= max_m and (best is None or d < best[0]): best = (d, p[5])
+    return best[1] if best else None
