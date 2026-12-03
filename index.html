@@ -936,7 +936,7 @@
         </label>
       </div>
       <div class="toggle-row">
-        <span class="toggle-label">Diepte binnenwater Friesland (RWS)</span>
+        <span class="toggle-label">Diepte Friese vaarwegen</span>
         <label class="toggle">
           <input type="checkbox" id="toggle-bathy" onchange="toggleBathy(this.checked)">
           <span class="slider"></span>
@@ -947,7 +947,7 @@
           <div style="flex:1;background:rgb(230,80,60)"></div><div style="flex:1;background:rgb(245,166,35)"></div><div style="flex:1;background:rgb(250,225,110)"></div><div style="flex:1;background:rgb(150,210,235)"></div><div style="flex:1;background:rgb(80,160,220)"></div><div style="flex:1;background:rgb(30,90,170)"></div>
         </div>
         <div style="display:flex;justify-content:space-between;"><span>&lt;1</span><span>1,5</span><span>2</span><span>3</span><span>5 m</span><span>dieper</span></div>
-        Waterdiepte bij Fries boezempeil (NAP −0,52 m), rijksvaarwegen (Prinses Margrietkanaal). Bron: Rijkswaterstaat; niet geschikt voor navigatie.
+        Waterdiepte t.o.v. het waterpeil uit de dieptemetingen van de provincie Fryslân (vaarwegen en meren, raaien om de 250 m; laatste 8 jaar). Stippen vanaf zoom 13, cijfers vanaf zoom 16; tik op een stip voor details. Niet geschikt voor navigatie.
       </div>
 
       <div class="toggle-row">
@@ -6282,34 +6282,43 @@ function toggleWantijen(aan) {
   if (_wantijData) teken(_wantijData);
   else fetch('data/wantijen.json?v=1').then(r => r.json()).then(d => { _wantijData = d; teken(d); }).catch(() => notify('Wantijen konden niet geladen worden'));
 }
-// ---- RWS-bathymetrie Friesland (rijksvaarwegen) als laag
-let _bathyLaag = null, _bathyCijfers = null, _bathyData = null;
+// ---- Diepte Friese vaarwegen (dieptemetingen provincie Fryslân)
 async function toggleBathy(aan) {
   if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-bathy', aan);
   document.getElementById('bathy-legenda').style.display = aan ? 'block' : 'none';
-  if (_bathyLaag) { map.removeLayer(_bathyLaag); _bathyLaag = null; }
-  if (_bathyCijfers) { map.removeLayer(_bathyCijfers); _bathyCijfers = null; map.off('moveend zoomend', _bathyTeken); }
-  if (!aan) return;
-  try { _bathyData = _bathyData || await (await fetch('data/bathy/fries.json')).json(); }
-  catch (e) { notify('Diepte binnenwater kon niet geladen worden'); return; }
-  _bathyLaag = L.imageOverlay('data/bathy/fries.png', _bathyData.grenzen, { opacity: 0.85, interactive: false, attribution: 'Bathymetrie © Rijkswaterstaat' }).addTo(map);
-  _bathyCijfers = L.layerGroup().addTo(map);
-  map.on('moveend zoomend', _bathyTeken); _bathyTeken();
-  const b = L.latLngBounds(_bathyData.grenzen);
-  if (!map.getBounds().intersects(b)) notify('Diepte binnenwater: zichtbaar langs het Prinses Margrietkanaal (Lemmer – Groningen)');
+  frDiepteAan(aan);
+  if (aan && map.getZoom() < 13) notify('Diepte Friese vaarwegen: zoom in (vanaf zoomniveau 13) om de metingen te zien');
 }
-function _bathyTeken() {
-  if (!_bathyCijfers || !_bathyData) return;
-  _bathyCijfers.clearLayers();
-  if (map.getZoom() < 14) return;
-  const bb = map.getBounds().pad(0.1);
+// ---- Dieptemetingen provincie Fryslân (raaien, per vak van 40 m: mediaan en minste diepte t.o.v. het waterpeil)
+let _frIndex = null, _frBlok = {}, _frLaag = null, _frRenderer = null;
+async function frDiepteAan(aan) {
+  if (_frLaag) { map.removeLayer(_frLaag); _frLaag = null; map.off('moveend zoomend', frDiepteTeken); }
+  if (!aan) return;
+  try { _frIndex = _frIndex || await (await fetch('data/frdiepte/index.json')).json(); } catch (e) { return; }
+  _frRenderer = _frRenderer || L.canvas({ padding: 0.3 });
+  _frLaag = L.layerGroup().addTo(map);
+  map.on('moveend zoomend', frDiepteTeken); frDiepteTeken();
+}
+function frKleur(d) { return d < 1 ? 'rgb(230,80,60)' : d < 1.5 ? 'rgb(245,166,35)' : d < 2 ? 'rgb(250,225,110)' : d < 3 ? 'rgb(150,210,235)' : d < 5 ? 'rgb(80,160,220)' : 'rgb(30,90,170)'; }
+async function frDiepteTeken() {
+  if (!_frLaag || !_frIndex) return;
+  const z = map.getZoom();
+  if (z < 13) { _frLaag.clearLayers(); return; }
+  const b = map.getBounds().pad(0.15);
+  const nodig = Object.entries(_frIndex.blokken).filter(([n, bb]) => b.intersects([[bb[0], bb[1]], [bb[2], bb[3]]])).map(([n]) => n);
+  await Promise.all(nodig.filter(n => !_frBlok[n]).map(async n => { try { _frBlok[n] = await (await fetch('data/frdiepte/' + n + '.json')).json(); } catch (e) { _frBlok[n] = []; } }));
+  if (!_frLaag) return;
+  _frLaag.clearLayers();
+  const f = v => v.toFixed(1).replace('.', ',');
   let n = 0;
-  for (const [la, lo, d] of _bathyData.cijfers) {
-    if (!bb.contains([la, lo])) continue;
-    if (++n > 400) break;
-    const t = d.toFixed(1).replace('.', ',');
-    L.marker([la, lo], { interactive: false, icon: L.divIcon({ className: '', iconSize: [30, 14], iconAnchor: [15, 7],
-      html: `<div style="font:600 11px sans-serif;color:${d < 1.5 ? '#b3261e' : '#0b3d6e'};text-align:center;text-shadow:0 0 3px #fff,0 0 3px #fff;">${t}</div>` }) }).addTo(_bathyCijfers);
+  for (const naam of nodig) for (const [la, lo, med, min, jaar] of (_frBlok[naam] || [])) {
+    if (!b.contains([la, lo])) continue;
+    if (++n > 6000) break;
+    L.circleMarker([la, lo], { renderer: _frRenderer, radius: z >= 16 ? 6 : z >= 15 ? 4 : 2.5, stroke: false, fillColor: frKleur(med), fillOpacity: 0.85 })
+      .bindPopup(`<b>Dieptemeting provincie Fryslân</b><br>Diepte: <b>${f(med)} m</b> (minste ${f(min)} m) t.o.v. het waterpeil<br>Vak van 40 × 40 m${jaar ? ', gemeten ' + jaar : ''}<br><small style="color:#5b6573">Niet bedoeld voor navigatie.</small>`)
+      .addTo(_frLaag);
+    if (z >= 16) L.marker([la, lo], { interactive: false, icon: L.divIcon({ className: '', iconSize: [30, 14], iconAnchor: [15, -4],
+      html: `<div style="font:600 10px sans-serif;color:${med < 1.5 ? '#b3261e' : '#0b3d6e'};text-align:center;text-shadow:0 0 3px #fff,0 0 3px #fff;">${f(med)}</div>` }) }).addTo(_frLaag);
   }
 }
 try { if (typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-bathy']) { document.getElementById('toggle-bathy').checked = true; setTimeout(() => toggleBathy(true), 1700); } } catch (e) {}
