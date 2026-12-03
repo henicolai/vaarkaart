@@ -6,8 +6,7 @@ jobs:
     steps:
       - run: |
           B=https://noos.matroos.rws.nl/direct
-          T0=$(date -u +%Y%m%d%H00); T1=$(date -u -d '+3 hours' +%Y%m%d%H00)
-          for s in dcsm7_harmonie_bf_f2w dcsm7_harmonie_bf dcsmfm_harmonie kustfijn kustfijn_harmonie dcsm6_zunov4_zuno_kf_harmonie dcsmv6_zunov4_zuno_kf_hirlam zunov4_harmonie wadden2_harmonie waddenzee_harmonie dcsm_fm_100m_harmonie dcsmfm100m_harmonie; do
-            echo "=== $s"; curl -s -L --max-time 90 "$B/get_map2series.php?source=$s&unit=velu,velv,sep&coordsys=WGS84&x=5.97&y=53.43&tstart=$T0&tstop=$T1" | sed 's/<[^>]*>//g' | grep -v '^ *$' | head -14
-          done
-          echo "=== portal sources"; curl -s -L --max-time 60 "https://noos.matroos.rws.nl/maps2d/start/" | grep -oiE 'value="[a-z0-9_]+"' | sort -u | head -150 | tr '\n' ' '
+          T0=$(date -u +%Y%m%d%H00); T1=$(date -u -d '+50 hours' +%Y%m%d%H00)
+          time curl -s -L --max-time 200 "$B/get_map2series.php?source=dcsm7_harmonie_bf_f2w&unit=velu,velv,sep&coordsys=WGS84&loc=5.97,53.43;5.12,53.32;4.78,52.98;5.38,53.20&tstart=$T0&tstop=$T1" > o.txt
+          wc -l o.txt; grep -v '^#' o.txt | head -12; grep '^#' o.txt | head -40 | tail -25
+          echo "=== net"; time curl -s -L --max-time 200 -o n.zip "$B/get_netcdf.php?database=maps2d&source=dcsm7_harmonie_bf_f2w&zip=1"; ls -la n.zip; file n.zip
