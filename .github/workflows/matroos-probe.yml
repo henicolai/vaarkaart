@@ -6,7 +6,6 @@ jobs:
     steps:
       - run: |
           B=https://noos.matroos.rws.nl
-          echo "=== home"; curl -s -L --max-time 60 "$B/index.php" | grep -oiE 'href="[^"]+"' | sort -u | head -80
-          echo "=== direct"; curl -s -L --max-time 60 "$B/direct/" | head -c 3000; echo
-          for p in /direct/get_series.php /direct/get_map2d.php /direct/get_maps1d_series.php /direct/get_anyinfo.php /direct/info.php /direct/get_info.php /direct/list_sources.php; do echo "=== $p $(curl -s -o /dev/null -w '%{http_code}' --max-time 30 $B$p)"; done
-          echo "=== maps2d page"; curl -s -L --max-time 60 "$B/maps2d/index.php" | grep -oiE '(value|option)[^>]{0,80}(wad|dcsm|kuststrook|zuno|velu|current)[^<]{0,60}' | sort -u | head -60
+          echo "=== direct php"; curl -s -L --max-time 60 "$B/direct/index.html" | sed 's/<[^>]*>/ /g' | tr -s ' \n' | grep -v '^ *$' | sed -n '/Direct/,$p' | head -c 9000; echo
+          echo "=== maps2d"; curl -s -L --max-time 60 "$B/maps2d/index.html" | grep -oiE '(src|href|action)="[^"]+"' | sort -u | head -30
+          echo "=== series help"; curl -s -L --max-time 60 "$B/direct/get_series.php" | sed 's/<[^>]*>/ /g' | tr -s ' \n' | head -c 4000
