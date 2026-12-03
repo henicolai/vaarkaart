@@ -6,7 +6,7 @@ jobs:
     steps:
       - run: |
           B=https://noos.matroos.rws.nl
-          for u in "/direct/get_anyinfo.php?database=maps2d&what=source" "/direct/get_anyinfo.php?database=series&what=source" "/direct/get_anyinfo.php?database=maps2d&what=unit" ; do
-            echo "=== $u"; curl -s -L --max-time 60 "$B$u" | head -c 6000; echo; done
-          echo "=== series units"; curl -s --max-time 60 "$B/direct/get_anyinfo.php?database=series&what=unit" | head -c 3000; echo
-          echo "=== loc"; curl -s --max-time 60 "$B/direct/get_anyinfo.php?database=series&what=location" | grep -iE "lauw|harl|nes|holw|terschel|vlie|schierm|frie|wad" | head -60
+          echo "=== home"; curl -s -L --max-time 60 "$B/index.php" | grep -oiE 'href="[^"]+"' | sort -u | head -80
+          echo "=== direct"; curl -s -L --max-time 60 "$B/direct/" | head -c 3000; echo
+          for p in /direct/get_series.php /direct/get_map2d.php /direct/get_maps1d_series.php /direct/get_anyinfo.php /direct/info.php /direct/get_info.php /direct/list_sources.php; do echo "=== $p $(curl -s -o /dev/null -w '%{http_code}' --max-time 30 $B$p)"; done
+          echo "=== maps2d page"; curl -s -L --max-time 60 "$B/maps2d/index.php" | grep -oiE '(value|option)[^>]{0,80}(wad|dcsm|kuststrook|zuno|velu|current)[^<]{0,60}' | sort -u | head -60
