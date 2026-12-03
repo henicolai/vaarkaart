@@ -5,12 +5,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          I=3f5d81d5d9244e7b80086340db90bf8e
-          curl -s --max-time 60 "https://www.arcgis.com/sharing/rest/content/items/$I?f=json" | head -c 2500; echo
-          curl -s -L --max-time 600 -o d.zip "https://www.arcgis.com/sharing/rest/content/items/$I/data"; ls -la d.zip; file d.zip
-          unzip -l d.zip | head -30
-          mkdir x && cd x && unzip -q ../d.zip && pip install -q pyshp >/dev/null 2>&1; for s in $(find . -name "*.shp"); do python3 -c "
-          import shapefile,sys
-          r=shapefile.Reader(sys.argv[1]); print(sys.argv[1], r.shapeTypeName, len(r), [f[0] for f in r.fields[1:]], r.bbox)
-          for i in range(3): print(r.record(i), r.shape(i).points[:2])
-          " "$s"; done; find . -name "*.prj" -exec head -c 300 {} \;
+          for q in "dieptemetingen" "waterdieptemetingen" "diepte fryslan" "dieptemeting vaarweg"; do
+            echo "== $q"; curl -s --max-time 60 -G "https://www.arcgis.com/sharing/rest/search" --data-urlencode "q=$q" --data-urlencode "f=json" --data-urlencode "num=15" | python3 -c "
+          import json,sys;d=json.load(sys.stdin)
+          for r in d.get('results',[]): print(r['id'],'|',r['type'],'|',r['owner'],'|',r['title'],'|',r.get('url'))"; done
+          echo "== geoportaal services"; curl -s --max-time 60 "https://geoportaal.fryslan.nl/arcgis/rest/services?f=json" | head -c 2000; echo
+          for f in ProvinciaalGeoRegister Water Openbaar; do curl -s --max-time 60 "https://geoportaal.fryslan.nl/arcgis/rest/services/$f?f=json" | head -c 2500; echo; done
