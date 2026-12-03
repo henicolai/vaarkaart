@@ -66,14 +66,15 @@ Image.fromarray(img, 'RGBA').save('data/bathy/fries.png', optimize=True)
 def merc2ll(x, y):
     return math.degrees(2 * math.atan(math.exp(y / 6378137)) - math.pi / 2), math.degrees(x / 6378137)
 la1, lo0 = merc2ll(tr.c, tr.f); la0, lo1 = merc2ll(tr.c + tr.a * w, tr.f + tr.e * h)
-# dieptecijfers: minste diepte per blok van ~150 m
+# dieptecijfers: mediane diepte per blok van ~150 m
 B = 10
 cijfers = []
 for i in range(0, h - B + 1, B):
     for j in range(0, w - B + 1, B):
         blok = diepte[i:i + B, j:j + B]
         if np.isfinite(blok).sum() < 8: continue
-        k = np.nanargmin(blok); bi, bj = divmod(int(k), B)
+        med = float(np.nanmedian(blok))                      # typische diepte in het vaarwater (de randen/oevers zijn altijd ondiep)
+        k = int(np.nanargmin(np.abs(blok - med))); bi, bj = divmod(k, B)
         x = tr.c + tr.a * (j + bj + 0.5); y = tr.f + tr.e * (i + bi + 0.5)
         la, lo = merc2ll(x, y)
         cijfers.append([round(la, 5), round(lo, 5), round(float(blok.flat[k]), 1)])

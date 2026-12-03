@@ -935,6 +935,20 @@
           <span class="slider"></span>
         </label>
       </div>
+      <div class="toggle-row">
+        <span class="toggle-label">Diepte binnenwater Friesland (RWS)</span>
+        <label class="toggle">
+          <input type="checkbox" id="toggle-bathy" onchange="toggleBathy(this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div id="bathy-legenda" style="display:none;margin:-2px 0 8px;font-size:10px;color:var(--muted);">
+        <div style="display:flex;height:10px;border-radius:3px;overflow:hidden;">
+          <div style="flex:1;background:rgb(230,80,60)"></div><div style="flex:1;background:rgb(245,166,35)"></div><div style="flex:1;background:rgb(250,225,110)"></div><div style="flex:1;background:rgb(150,210,235)"></div><div style="flex:1;background:rgb(80,160,220)"></div><div style="flex:1;background:rgb(30,90,170)"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;"><span>&lt;1</span><span>1,5</span><span>2</span><span>3</span><span>5 m</span><span>dieper</span></div>
+        Waterdiepte bij Fries boezempeil (NAP −0,52 m), rijksvaarwegen (Prinses Margrietkanaal). Bron: Rijkswaterstaat; niet geschikt voor navigatie.
+      </div>
 
       <div class="toggle-row">
         <span class="toggle-label">AIS scheepvaart <button class="btn btn-ghost" onclick="openAIS()" style="padding:2px 8px;font-size:11px;margin-left:6px;">↗ VesselFinder</button></span>
@@ -6268,6 +6282,37 @@ function toggleWantijen(aan) {
   if (_wantijData) teken(_wantijData);
   else fetch('data/wantijen.json?v=1').then(r => r.json()).then(d => { _wantijData = d; teken(d); }).catch(() => notify('Wantijen konden niet geladen worden'));
 }
+// ---- RWS-bathymetrie Friesland (rijksvaarwegen) als laag
+let _bathyLaag = null, _bathyCijfers = null, _bathyData = null;
+async function toggleBathy(aan) {
+  if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-bathy', aan);
+  document.getElementById('bathy-legenda').style.display = aan ? 'block' : 'none';
+  if (_bathyLaag) { map.removeLayer(_bathyLaag); _bathyLaag = null; }
+  if (_bathyCijfers) { map.removeLayer(_bathyCijfers); _bathyCijfers = null; map.off('moveend zoomend', _bathyTeken); }
+  if (!aan) return;
+  try { _bathyData = _bathyData || await (await fetch('data/bathy/fries.json')).json(); }
+  catch (e) { notify('Diepte binnenwater kon niet geladen worden'); return; }
+  _bathyLaag = L.imageOverlay('data/bathy/fries.png', _bathyData.grenzen, { opacity: 0.85, interactive: false, attribution: 'Bathymetrie © Rijkswaterstaat' }).addTo(map);
+  _bathyCijfers = L.layerGroup().addTo(map);
+  map.on('moveend zoomend', _bathyTeken); _bathyTeken();
+  const b = L.latLngBounds(_bathyData.grenzen);
+  if (!map.getBounds().intersects(b)) notify('Diepte binnenwater: zichtbaar langs het Prinses Margrietkanaal (Lemmer – Groningen)');
+}
+function _bathyTeken() {
+  if (!_bathyCijfers || !_bathyData) return;
+  _bathyCijfers.clearLayers();
+  if (map.getZoom() < 14) return;
+  const bb = map.getBounds().pad(0.1);
+  let n = 0;
+  for (const [la, lo, d] of _bathyData.cijfers) {
+    if (!bb.contains([la, lo])) continue;
+    if (++n > 400) break;
+    const t = d.toFixed(1).replace('.', ',');
+    L.marker([la, lo], { interactive: false, icon: L.divIcon({ className: '', iconSize: [30, 14], iconAnchor: [15, 7],
+      html: `<div style="font:600 11px sans-serif;color:${d < 1.5 ? '#b3261e' : '#0b3d6e'};text-align:center;text-shadow:0 0 3px #fff,0 0 3px #fff;">${t}</div>` }) }).addTo(_bathyCijfers);
+  }
+}
+try { if (typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-bathy']) { document.getElementById('toggle-bathy').checked = true; setTimeout(() => toggleBathy(true), 1700); } } catch (e) {}
 // ---- Wadvaarders dieptestaat als laag
 let _dsLaag = null;
 async function dsPopup(g) {
