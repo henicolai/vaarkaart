@@ -1,9 +1,0 @@
-name: probe
-on: workflow_dispatch
-jobs:
-  p:
-    runs-on: ubuntu-latest
-    steps:
-      - run: |
-          for t in NS A CNAME MX; do echo "== $t"; dig +short $t wpgps.com; done; echo "== vaarkaart"; dig +short vaarkaart.wpgps.com; dig +short www.wpgps.com
-          whois wpgps.com 2>/dev/null | grep -iE "registrar:|name server" | head -5
