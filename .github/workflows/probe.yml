@@ -5,9 +5,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          for q in "dieptemetingen" "waterdieptemetingen" "diepte fryslan" "dieptemeting vaarweg"; do
-            echo "== $q"; curl -s --max-time 60 -G "https://www.arcgis.com/sharing/rest/search" --data-urlencode "q=$q" --data-urlencode "f=json" --data-urlencode "num=15" | python3 -c "
-          import json,sys;d=json.load(sys.stdin)
-          for r in d.get('results',[]): print(r['id'],'|',r['type'],'|',r['owner'],'|',r['title'],'|',r.get('url'))"; done
-          echo "== geoportaal services"; curl -s --max-time 60 "https://geoportaal.fryslan.nl/arcgis/rest/services?f=json" | head -c 2000; echo
-          for f in ProvinciaalGeoRegister Water Openbaar; do curl -s --max-time 60 "https://geoportaal.fryslan.nl/arcgis/rest/services/$f?f=json" | head -c 2500; echo; done
+          F="https://gisportaal.fryslan.nl/server/rest/services/Hosted/Water_Dieptemetingen_laatste_8_jaar/FeatureServer"
+          curl -s --max-time 60 "$F?f=json" | head -c 1500; echo
+          curl -s --max-time 60 "$F/0?f=json" | python3 -c "
+          import json,sys;d=json.load(sys.stdin);print(d.get('name'),d.get('geometryType'),d.get('maxRecordCount'),d.get('extent'));print([(f['name'],f['type'],f.get('alias')) for f in d.get('fields',[])])"
+          curl -s --max-time 60 "$F/0/query?where=1%3D1&returnCountOnly=true&f=json"; echo
+          curl -s --max-time 60 "$F/0/query?where=1%3D1&outFields=*&resultRecordCount=4&outSR=4326&f=json" | head -c 2500; echo
