@@ -37,7 +37,7 @@ def ontleed(tekst):
             if 'Timeseries created' in r: cur = None
             continue
         a = r.split()
-        if len(a) >= 2 and a[0].isdigit() and len(a[0]) == 12:
+        if len(a) >= 2 and a[0].isdigit() and len(a[0]) == 12 and a[0] != '000000000000':
             if cur is None: cur = {'x': x, 'y': y, 'reeks': []}; uit.append(cur)
             v = float(a[1])
             if v > -900:
