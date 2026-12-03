@@ -6,6 +6,8 @@ jobs:
     steps:
       - run: |
           B=https://noos.matroos.rws.nl/direct
-          echo "=== m2s help"; curl -s -L --max-time 60 "$B/get_map2series.php" | sed 's/<[^>]*>/ /g' | head -c 5000; echo
-          echo "=== m2s list"; curl -s -L --max-time 120 "$B/get_map2series.php?list=1" | sed 's/<[^>]*>/ /g' | head -c 6000; echo
-          echo "=== series list wadden"; curl -s -L --max-time 120 "$B/get_series.php?list=1" | sed 's/<[^>]*>/ /g' > l.txt; wc -l l.txt; grep -iE "lauwers|harlingen|terschel|nes|holwerd|schiermon|vlieland|wierum|frieschewad" l.txt | head -40
+          T0=$(date -u +%Y%m%d%H00); T1=$(date -u -d '+3 hours' +%Y%m%d%H00)
+          for s in dcsm7_harmonie_bf_f2w dcsm7_harmonie_bf dcsmfm_harmonie kustfijn kustfijn_harmonie dcsm6_zunov4_zuno_kf_harmonie dcsmv6_zunov4_zuno_kf_hirlam zunov4_harmonie wadden2_harmonie waddenzee_harmonie dcsm_fm_100m_harmonie dcsmfm100m_harmonie; do
+            echo "=== $s"; curl -s -L --max-time 90 "$B/get_map2series.php?source=$s&unit=velu,velv,sep&coordsys=WGS84&x=5.97&y=53.43&tstart=$T0&tstop=$T1" | sed 's/<[^>]*>//g' | grep -v '^ *$' | head -14
+          done
+          echo "=== portal sources"; curl -s -L --max-time 60 "https://noos.matroos.rws.nl/maps2d/start/" | grep -oiE 'value="[a-z0-9_]+"' | sort -u | head -150 | tr '\n' ' '
