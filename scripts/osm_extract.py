@@ -5,8 +5,8 @@ import json, sys, os
 import osmium
 
 PBF = sys.argv[1]; UIT = sys.argv[2] if len(sys.argv) > 2 else 'data/osm'
-# vaarwegen alleen in Noord-Nederland (Friesland, Groningen, kop Noord-Holland/Overijssel)
-BB = (4.7, 52.45, 7.3, 53.6)
+# vaarwegen in Noord-Nederland en Noord-Holland tot onder Haarlem/Amsterdam (Friesland, Groningen, Noord-Holland, kop Overijssel)
+BB = (4.45, 52.25, 7.3, 53.6)
 JA = {'yes', 'designated', 'permissive', 'private', 'destination'}
 
 def inbb(lon, lat): return BB[0] <= lon <= BB[2] and BB[1] <= lat <= BB[3]
