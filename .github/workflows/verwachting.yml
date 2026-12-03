@@ -1,24 +1,39 @@
 name: Waterstandsverwachting ophalen
+# GitHub slaat geplande runs vaak over; daarom start deze workflow zichzelf opnieuw na ~3 uur (workflow_dispatch mag met GITHUB_TOKEN).
+# De cron is alleen een vangnet als de keten breekt.
 on:
   schedule:
-    - cron: '23 */3 * * *'   # elke 3 uur
+    - cron: '23 */3 * * *'
   workflow_dispatch:
   push:
     branches: [main]
     paths: ['scripts/verwachting.py', '.github/workflows/verwachting.yml']
 permissions:
   contents: write
+  actions: write
+concurrency:
+  group: verwachting
+  cancel-in-progress: true
 jobs:
   verwachting:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 200
     steps:
       - uses: actions/checkout@v4
-      - run: python3 scripts/verwachting.py
-      - run: |
+      - name: Ophalen
+        timeout-minutes: 10
+        run: python3 scripts/verwachting.py
+      - name: Opslaan
+        run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/verwachting.json
           git diff --cached --quiet || git commit -m "Waterstandsverwachting bijgewerkt"
-          git pull --rebase origin main
-          git push
+          for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep 10; done
+      - name: Over 3 uur opnieuw
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 10500
+          gh workflow run verwachting.yml -R ${{ github.repository }} --ref main
