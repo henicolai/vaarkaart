@@ -35,7 +35,7 @@ with ThreadPoolExecutor(8) as ex:
     for i, res in enumerate(ex.map(stuk, range(lo, hi + 1, STAP))):
         for x, y, d, pd in res:
             if d > 1 or d < -15: continue
-            k = (int(x // VAK), int(y // VAK)); vakken[k].append(-d)
+            k = (int(x // VAK), int(y // VAK)); vakken[k].append((-d, x, y))
             if pd and (k not in datum or pd > datum[k]): datum[k] = pd
         n += len(res)
         if i % 100 == 0: print(' ', i, n, len(vakken), int(time.time() - t0), 's', flush=True)
@@ -53,12 +53,15 @@ def rd2wgs(x, y):
 uitmap = 'data/frdiepte'; os.makedirs(uitmap, exist_ok=True)
 for f in os.listdir(uitmap): os.remove(os.path.join(uitmap, f))
 blokken = defaultdict(list)
-for (i, j), ds in vakken.items():
-    x, y = (i + 0.5) * VAK, (j + 0.5) * VAK
+for (i, j), pts in vakken.items():
+    ds = [p[0] for p in pts]
+    # plaats: het echte meetpunt met de mediane diepte (niet het midden van het vak, dat kan op de oever liggen)
+    med = float(np.median(ds)); m = min(pts, key=lambda p: abs(p[0] - med))
+    x, y = m[1], m[2]
     la, lo = rd2wgs(x, y)
     pd = datum.get((i, j))
     jaar = time.gmtime(pd / 1000).tm_year if pd else None
-    blokken[(int(x // BLOK), int(y // BLOK))].append([round(la, 5), round(lo, 5), round(float(np.median(ds)), 1), round(float(min(ds)), 1), jaar])
+    blokken[(int(x // BLOK), int(y // BLOK))].append([round(la, 6), round(lo, 6), round(med, 1), round(float(min(ds)), 1), jaar])
 index = {}
 for (bx, by), rijen in blokken.items():
     naam = f'{bx}_{by}'
