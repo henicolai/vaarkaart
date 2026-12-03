@@ -2816,7 +2816,7 @@ async function rpToonGetijAdvies() {
   }
   if (a.nietGetij.length) h += `<div style="color:var(--danger);font-size:10px;margin-top:3px;">Let op: ${a.nietGetij.length} ondiep stuk op het IJsselmeer/Markermeer, daar helpt getij niet.</div>`;
   h += '<div style="color:var(--muted);font-size:10px;margin-top:3px;">' + (a.metWind
-    ? `Waterstandsverwachting van Rijkswaterstaat inclusief wind${a.verwTot ? ' (tot ' + rpTijd(a.verwTot) + '), daarna astronomisch getij zonder wind' : ''}. Verwachtingen kunnen nog veranderen: kijk vlak voor vertrek opnieuw.`
+    ? (a.metModel ? 'Bij de dieptestaat-geulen: modelwaterstand van Rijkswaterstaat (Matroos) precies op die plek. ' : '') + `Waterstandsverwachting van Rijkswaterstaat inclusief wind${a.verwTot ? ' (tot ' + rpTijd(a.verwTot) + '), daarna astronomisch getij zonder wind' : ''}. Verwachtingen kunnen nog veranderen: kijk vlak voor vertrek opnieuw.`
     : 'Astronomisch getij van Rijkswaterstaat, zonder windeffect. Harde wind kan het water veel lager of hoger zetten.') +
     ' Bij geulen uit de dieptestaat rekent de app met de LAT van Nautin; elders geldt de laagste voorspelde stand van het jaar als nulpunt (voorzichtig).</div>';
   h += '</div>';
@@ -6195,7 +6195,7 @@ function verwerkKaartBestand(file) {
 <script src="enc.js?v=5"></script>
 <script src="ais.js?v=5"></script>
 <script src="zee.js?v=19"></script>
-<script src="route.js?v=15"></script>
+<script src="route.js?v=16"></script>
 <script>
 // ---- Wantijen: ondiepste doorgang tussen twee getijdegeulen (bepaald uit de zeekaart-ENC, data/wantijen.json)
 let _wantijLaag = null, _wantijData = null;
@@ -6215,7 +6215,7 @@ async function wantijPopup(w) {
     if (g && g[0] < 2500) {
       dsRegel = `<br>📏 Dieptestaat ${g[1].n.trim()} (${g[1].loc}): <b>${g[1].d < 0 ? 'droogvallend ' + (-g[1].d).toFixed(1).replace('.', ',') : g[1].d.toFixed(1).replace('.', ',')} m</b> t.o.v. LAT, gelood ${g[1].datum}`;
       w = Object.assign({}, w, { d: g[1].d, alat: g[1].a });
-    }
+    } else if (g && g[0] < 15000) w = Object.assign({}, w, { alat: g[1].a });   // LAT-NAP uit de buurt, voor de modelwaterstand
   } catch (e) {}
   const { b, nodig, html } = wantijPopupBasis(w);
   let extra = dsRegel;

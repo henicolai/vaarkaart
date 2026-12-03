@@ -51,8 +51,9 @@ def main():
     pts = punten(); print(len(pts), 'punten')
     res = []
     for i in range(0, len(pts), 12):
+        print('  stuk', i, datetime.now().strftime('%H:%M:%S'), flush=True)
         stuk = pts[i:i + 12]
-        for poging in range(3):
+        for poging in range(2):
             try:
                 blokken = ontleed(haal(stuk, t0, t1)); break
             except Exception as e:
