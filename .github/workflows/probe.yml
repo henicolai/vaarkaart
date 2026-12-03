@@ -1,9 +1,0 @@
-name: probe
-on: workflow_dispatch
-jobs:
-  p:
-    runs-on: ubuntu-latest
-    steps:
-      - run: |
-          curl -s -D - -o /dev/null --max-time 60 -X OPTIONS -H 'Origin: https://henicolai.github.io' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type' https://ddapi20-waterwebservices.rijkswaterstaat.nl/ONLINEWAARNEMINGENSERVICES/OphalenWaarnemingen | grep -i "access-control\|HTTP/"
-          echo ---; curl -s -D - -o /dev/null --max-time 60 -H 'Origin: https://henicolai.github.io' "https://noos.matroos.rws.nl/direct/get_series.php?list=1" | grep -i "access-control\|HTTP/"
