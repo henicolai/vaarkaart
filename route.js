@@ -345,6 +345,8 @@
     }
     return c;
   }
+  // geul (dieptestaat-naam) -> [station, minuten]: getij zoals bij Nautin afgeleid ("HW 15 min eerder" = -15)
+  var AFGELEID = { 'Frieschewad': ['LAUWOG', -15], 'Kromme Balg': ['NES', 0] };
   var GETIJ_GEBRUIK = ['IJMDBTHVN', 'DENHDR', 'OUDSD', 'WESTTSLG', 'HARVT', 'KORNWDZBTN', 'LAUWOG', 'HUIBGT', 'DELFZL', 'VLIELHVN', 'NES', 'SCHIERMNOG', 'DENOVBTN', 'EEMSHVN'];
   // waterstandsverwachting van RWS (incl. wind), ~2 dagen vooruit, elke 3 uur bijgewerkt
   var VERW = null, verwLaden = null;
@@ -387,6 +389,10 @@
       var getij = [], nietGetij = [];
       r.kritiek.forEach(function (k) {
         if (inPoly(k.p[0], k.p[1], IJSSELMEER)) { nietGetij.push(k); return; }
+        // zoals Nautin: sommige geulen zijn afgeleid van één station, eventueel met tijdverschuiving
+        var af = k.naam && Object.keys(AFGELEID).find(function (n) { return k.naam.trim().indexOf(n) === 0; });
+        var afSt = af && st.find(function (x) { return x.s.code === AFGELEID[af][0]; });
+        if (afSt) { getij.push({ k: k, st: [{ x: afSt, w: 1, dt: AFGELEID[af][1] }], stNamen: afSt.s.naam + (AFGELEID[af][1] ? ' (' + (AFGELEID[af][1] > 0 ? '+' : '') + AFGELEID[af][1] + ' min)' : '') }); return; }
         var afst = st.map(function (x) { return { x: x, d: dist([x.s.lat, x.s.lon], k.p) }; }).sort(function (a, b) { return a.d - b.d; }).slice(0, 2);
         var w = afst.map(function (a) { return 1 / Math.max(500, a.d) / Math.max(500, a.d); }), ws = w[0] + (w[1] || 0);
         getij.push({ k: k, st: afst.map(function (a, i) { return { x: a.x, w: w[i] / ws }; }), stNamen: afst[0].x.s.naam });
@@ -399,7 +405,7 @@
       }
       function niveau(g, t) {   // m boven LAT
         var h = 0, nap = 0;
-        for (var i = 0; i < g.st.length; i++) { var v = stand(g.st[i].x, t); if (v == null) return null; h += g.st[i].w * (v - g.st[i].x.lat) / 100; nap += g.st[i].w * v / 100; }
+        for (var i = 0; i < g.st.length; i++) { var v = stand(g.st[i].x, g.st[i].dt ? new Date(t.getTime() - g.st[i].dt * 60000) : t); if (v == null) return null; h += g.st[i].w * (v - g.st[i].x.lat) / 100; nap += g.st[i].w * v / 100; }
         // met de ALAT-NAP van de dieptestaat zelf (zelfde referentie als de gelode diepte); anders de laagste voorspelde stand van het jaar
         return g.k.alat != null ? nap + g.k.alat : h;
       }

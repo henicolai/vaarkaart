@@ -6197,7 +6197,7 @@ function verwerkKaartBestand(file) {
 <script src="enc.js?v=5"></script>
 <script src="ais.js?v=5"></script>
 <script src="zee.js?v=19"></script>
-<script src="route.js?v=18"></script>
+<script src="route.js?v=19"></script>
 <script>
 // ---- Wantijen: ondiepste doorgang tussen twee getijdegeulen (bepaald uit de zeekaart-ENC, data/wantijen.json)
 let _wantijLaag = null, _wantijData = null;
@@ -6216,13 +6216,13 @@ async function wantijPopup(w) {
     const g = ds.geulen.filter(g => g.lat != null).map(g => [dsAfstand([w.lat, w.lon], [g.lat, g.lon]), g]).sort((a, b) => a[0] - b[0])[0];
     if (g && g[0] < 2500) {
       dsRegel = `<br>📏 Dieptestaat ${g[1].n.trim()} (${g[1].loc}): <b>${g[1].d < 0 ? 'droogvallend ' + (-g[1].d).toFixed(1).replace('.', ',') : g[1].d.toFixed(1).replace('.', ',')} m</b> t.o.v. LAT, gelood ${g[1].datum}`;
-      w = Object.assign({}, w, { d: g[1].d, alat: g[1].a });
+      w = Object.assign({}, w, { d: g[1].d, alat: g[1].a, naam: g[1].n });
     } else if (g && g[0] < 15000) w = Object.assign({}, w, { alat: g[1].a });   // LAT-NAP uit de buurt, voor de modelwaterstand
   } catch (e) {}
   const { b, nodig, html } = wantijPopupBasis(w);
   let extra = dsRegel;
   try {
-    const a = await vrGetijAdvies({ kritiek: [{ s: 0, tekort: nodig, diepte: w.d, p: [w.lat, w.lon], alat: w.alat }], boot: { kn: b.kn, diepgang: b.diepgang } }, new Date());
+    const a = await vrGetijAdvies({ kritiek: [{ s: 0, tekort: nodig, diepte: w.d, p: [w.lat, w.lon], alat: w.alat, naam: w.naam }], boot: { kn: b.kn, diepgang: b.diepgang } }, new Date());
     if (a && a.vensters.length) extra = `<br>Genoeg water (passeren): ${a.vensters.slice(0, 3).map(v => `<b>${rpTijd(v[0])}–${rpUur(v[1])}</b>`).join(', ')}`;
     else if (a) extra = '<br><span style="color:#e84545">De komende 36 uur niet genoeg water.</span>';
   } catch (e) {}
@@ -6256,7 +6256,7 @@ async function dsPopup(g) {
   if (nodig > 0) {
     h += `<br>Nodig voor ${b.diepgang.toFixed(2).replace('.', ',')} m diepgang + 0,30 m: <b>${f(nodig)} m</b> boven LAT`;
     try {
-      const a = await vrGetijAdvies({ kritiek: [{ s: 0, tekort: nodig, diepte: g.d, p: [g.lat, g.lon], alat: g.a }], boot: { kn: b.kn, diepgang: b.diepgang } }, new Date());
+      const a = await vrGetijAdvies({ kritiek: [{ s: 0, tekort: nodig, diepte: g.d, p: [g.lat, g.lon], alat: g.a, naam: g.n }], boot: { kn: b.kn, diepgang: b.diepgang } }, new Date());
       if (a && a.vensters.length) h += `<br>Genoeg water: ${a.vensters.slice(0, 3).map(v => `<b>${rpTijd(v[0])}–${rpUur(v[1])}</b>`).join(', ')}`;
       else if (a) h += '<br><span style="color:#e84545">De komende 36 uur niet genoeg water.</span>';
     } catch (e) {}
