@@ -3673,7 +3673,7 @@ async function laadBoeiNamen() {
   boeiNamenLaag.clearLayers();
   let aantal = 0;
   if (_beton) {
-    const metNaam = z >= 13;
+    const metNaam = z >= 14;
     const schaal = z >= 15 ? 1.4 : z >= 14 ? 1.2 : 1;
     // vaste markering: kribbakens pas vanaf zoom 14, namen van vaste punten pas dichterbij (anders te druk)
     const inBeeld = _beton.boeien.filter(p => (p[3] >= 10 ? vasteBakensAan : boeiNamenAan) && b.contains([p[0], p[1]])
@@ -3693,7 +3693,7 @@ async function laadBoeiNamen() {
     aantal += inBeeld.length;
   }
   // OpenStreetMap-namen: vaste bakens en provinciale betonning waar Rijkswaterstaat niets heeft
-  if (boeiNamenAan && _boeiNamenBestand && z >= 13) {
+  if (boeiNamenAan && _boeiNamenBestand && z >= 14) {
     const osm = _boeiNamenBestand.filter(p => b.contains([p[0], p[1]]) && !_bijRwsBoei(p[0], p[1])).slice(0, 500);
     osm.forEach(p => boeiNamenLaag.addLayer(maakBoeiLabel(p[0], p[1], p[2])));
     aantal += osm.length;
