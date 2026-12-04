@@ -1675,6 +1675,19 @@ map.createPane('diepteOverlayPane');
 map.getPane('diepteOverlayPane').style.zIndex = 300;
 
 L.control.zoom({ position: 'topright' }).addTo(map);
+// Zoomniveau onder de +/- knoppen
+const ZoomNiveau = L.Control.extend({
+  options: { position: 'topright' },
+  onAdd: function (m) {
+    const d = L.DomUtil.create('div');
+    d.style.cssText = 'background:rgba(10,22,40,0.85);color:#fff;font:600 11px system-ui,sans-serif;padding:2px 0;width:34px;text-align:center;border-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,0.4);margin-top:4px';
+    d.title = 'Zoomniveau';
+    const zet = () => { d.textContent = 'z ' + Math.round(m.getZoom()); };
+    m.on('zoomend', zet); zet();
+    return d;
+  }
+});
+new ZoomNiveau().addTo(map);
 
 // Base layers
 const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
