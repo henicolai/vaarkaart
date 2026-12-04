@@ -3656,9 +3656,11 @@ async function laadBoeiNamen() {
   if (_beton) {
     const metNaam = z >= 13;
     const schaal = z >= 15 ? 1.4 : z >= 14 ? 1.2 : 1;
-    const inBeeld = _beton.boeien.filter(p => b.contains([p[0], p[1]])).slice(0, 1500);
+    // vaste markering: kribbakens pas vanaf zoom 14, namen van vaste punten pas dichterbij (anders te druk)
+    const inBeeld = _beton.boeien.filter(p => b.contains([p[0], p[1]]) && !(p[3] >= 10 && p[10] === 'Kribbaken' && z < 14)).slice(0, 1500);
     inBeeld.forEach(p => {
-      const label = metNaam ? `<span style="position:absolute;left:15px;top:-2px;font-size:10px;font-weight:600;color:#0a1628;
+      const naamHier = p[3] >= 10 ? (z >= 15 || (z >= 14 && p[8] && p[10] !== 'Kribbaken')) : metNaam;
+      const label = naamHier ? `<span style="position:absolute;left:15px;top:-2px;font-size:10px;font-weight:600;color:#0a1628;
         background:rgba(255,255,255,0.85);padding:0 4px;border-radius:3px;white-space:nowrap;box-shadow:0 1px 2px rgba(0,0,0,0.3)">${_htmlVeilig(p[2])}</span>` : '';
       const m = L.marker([p[0], p[1]], {
         zIndexOffset: 300,
