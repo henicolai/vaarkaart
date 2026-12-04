@@ -912,7 +912,7 @@
         </label>
       </div>
       <div class="toggle-row">
-        <span class="toggle-label">Diepte Friese vaarwegen</span>
+        <span class="toggle-label">Diepte binnenwater (Fryslân, Holland)</span>
         <label class="toggle">
           <input type="checkbox" id="toggle-bathy" onchange="toggleBathy(this.checked)">
           <span class="slider"></span>
@@ -923,7 +923,7 @@
           <div style="flex:1;background:rgb(230,80,60)"></div><div style="flex:1;background:rgb(245,166,35)"></div><div style="flex:1;background:rgb(250,225,110)"></div><div style="flex:1;background:rgb(150,210,235)"></div><div style="flex:1;background:rgb(80,160,220)"></div><div style="flex:1;background:rgb(30,90,170)"></div>
         </div>
         <div style="display:flex;justify-content:space-between;"><span>&lt;1</span><span>1,5</span><span>2</span><span>3</span><span>5 m</span><span>dieper</span></div>
-        Waterdiepte t.o.v. het waterpeil uit de dieptemetingen van de provincie Fryslân (vaarwegen en meren, raaien om de 250 m; laatste 8 jaar). Stippen vanaf zoom 13 (gelijke diepten samengevoegd), cijfers vanaf zoom 15; tik op een stip voor details. Niet geschikt voor navigatie.
+        Fryslân: dieptemetingen van de provincie (vaarwegen en meren, t.o.v. het waterpeil). Noord- en Zuid-Holland: bodemhoogte van Rijkswaterstaat in de rijkswateren (Noordzeekanaal/IJ, Amsterdam-Rijnkanaal, Markermeer/IJmeer, rivieren); bij kanalen en meren t.o.v. het peil, bij getijdewater t.o.v. NAP. Stippen vanaf zoom 13, cijfers vanaf zoom 15. Niet geschikt voor navigatie.
       </div>
 
       <div class="toggle-row">
@@ -6093,14 +6093,21 @@ async function toggleBathy(aan) {
   if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-bathy', aan);
   document.getElementById('bathy-legenda').style.display = aan ? 'block' : 'none';
   frDiepteAan(aan);
-  if (aan && map.getZoom() < 13) notify('Diepte Friese vaarwegen: zoom in (vanaf zoomniveau 13) om de metingen te zien');
+  if (aan && map.getZoom() < 13) notify('Diepte binnenwater: zoom in (vanaf zoomniveau 13) om de metingen te zien');
 }
 // ---- Dieptemetingen provincie Fryslân (raaien, per vak van 40 m: mediaan en minste diepte t.o.v. het waterpeil)
+// bronnen: provincie Fryslân (dieptemetingen) en Rijkswaterstaat (rijkswateren Noord- en Zuid-Holland)
+const DIEPTE_BRONNEN = [{ map: 'data/frdiepte', naam: 'Dieptemeting provincie Fryslân' }, { map: 'data/rwsdiepte', naam: 'Bodemhoogte Rijkswaterstaat' }];
 let _frIndex = null, _frBlok = {}, _frLaag = null, _frRenderer = null;
 async function frDiepteAan(aan) {
   if (_frLaag) { map.removeLayer(_frLaag); _frLaag = null; map.off('moveend zoomend', frDiepteTeken); }
   if (!aan) return;
-  try { _frIndex = _frIndex || await (await fetch('data/frdiepte/index.json')).json(); } catch (e) { return; }
+  if (!_frIndex) {
+    _frIndex = { blokken: {} };
+    await Promise.all(DIEPTE_BRONNEN.map(async (bron, i) => {
+      try { const d = await (await fetch(bron.map + '/index.json')).json(); for (const [n, bb] of Object.entries(d.blokken)) _frIndex.blokken[i + '/' + n] = bb; } catch (e) {}
+    }));
+  }
   _frRenderer = _frRenderer || L.canvas({ padding: 0.3 });
   _frLaag = L.layerGroup().addTo(map);
   map.on('moveend zoomend', frDiepteTeken); frDiepteTeken();
@@ -6112,7 +6119,7 @@ async function frDiepteTeken() {
   if (z < 13) { _frLaag.clearLayers(); return; }
   const b = map.getBounds().pad(0.15);
   const nodig = Object.entries(_frIndex.blokken).filter(([n, bb]) => b.intersects([[bb[0], bb[1]], [bb[2], bb[3]]])).map(([n]) => n);
-  await Promise.all(nodig.filter(n => !_frBlok[n]).map(async n => { try { _frBlok[n] = await (await fetch('data/frdiepte/' + n + '.json')).json(); } catch (e) { _frBlok[n] = []; } }));
+  await Promise.all(nodig.filter(n => !_frBlok[n]).map(async n => { const [i, nm] = n.split('/'); try { _frBlok[n] = await (await fetch(DIEPTE_BRONNEN[i].map + '/' + nm + '.json')).json(); } catch (e) { _frBlok[n] = []; } }));
   if (!_frLaag) return;
   _frLaag.clearLayers();
   const f = v => v.toFixed(1).replace('.', ',');
@@ -6122,7 +6129,7 @@ async function frDiepteTeken() {
   for (const naam of nodig) for (const r of (_frBlok[naam] || [])) {
     if (!b.contains([r[0], r[1]])) continue;
     const pt = map.latLngToContainerPoint([r[0], r[1]]);
-    kand.push({ x: pt.x, y: pt.y, la: r[0], lo: r[1], med: r[2], min: r[3], jaar: r[4], n: 1 });
+    kand.push({ x: pt.x, y: pt.y, la: r[0], lo: r[1], med: r[2], min: r[3], jaar: r[4], peil: r[5], bron: +naam.split('/')[0], n: 1 });
   }
   kand.sort((p, q) => p.med - q.med);
   const GELIJK = 0.2, R = 220, RMIN = 30, C = 220;
@@ -6147,7 +6154,7 @@ async function frDiepteTeken() {
     if (++n > 5000) break;
     const p = [g.la, g.lo], med = g.med;
     L.circleMarker(p, { renderer: _frRenderer, radius: z >= 16 ? 6 : z >= 15 ? 5 : 4, stroke: true, color: '#fff', weight: 0.8, fillColor: frKleur(med), fillOpacity: 0.9 })
-      .bindPopup(`<b>Dieptemeting provincie Fryslân</b><br>Diepte: <b>${f(med)} m</b> (minste ${f(g.min)} m) t.o.v. het waterpeil<br>${g.n > 1 ? 'Ondiepste van ' + g.n + ' vakken van 40 m in de buurt met bijna dezelfde diepte' : 'Vak van 40 × 40 m'}${g.jaar ? ', gemeten ' + g.jaar : ''}<br><small style="color:#5b6573">Niet bedoeld voor navigatie.</small>`)
+      .bindPopup(`<b>${DIEPTE_BRONNEN[g.bron].naam}</b><br>Diepte: <b>${f(med)} m</b> (minste ${f(g.min)} m) ${g.peil === 'NAP' ? 't.o.v. NAP (getijdewater: bij laagwater minder)' : g.peil != null ? 'bij peil NAP ' + String(g.peil).replace('.', ',') + ' m' : 't.o.v. het waterpeil'}<br>${g.n > 1 ? 'Ondiepste van ' + g.n + ' vakken van 40 m in de buurt met bijna dezelfde diepte' : 'Vak van 40 × 40 m'}${g.jaar ? ', gemeten ' + g.jaar : ''}<br><small style="color:#5b6573">Niet bedoeld voor navigatie.</small>`)
       .addTo(_frLaag);
     if (z >= 15) L.marker(p, { interactive: false, icon: L.divIcon({ className: '', iconSize: [30, 14], iconAnchor: [15, -5],
       html: `<div style="font:600 10px sans-serif;color:${med < 1.5 ? '#b3261e' : '#0b3d6e'};text-align:center;text-shadow:0 0 3px #fff,0 0 3px #fff;">${f(med)}</div>` }) }).addTo(_frLaag);
