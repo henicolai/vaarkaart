@@ -2699,6 +2699,34 @@ function rpWisLijnen() {
   if (rpBrugLaag) { map.removeLayer(rpBrugLaag); rpBrugLaag = null; }
   rpRouteGeom = null;
 }
+// Lijst van boeien en bakens langs de berekende route
+async function rpToonBetonning(r, nr) {
+  let lijst;
+  try { lijst = await betonningLangs(r.lijn); } catch (e) { return; }
+  const el = document.getElementById('rp-betonning');
+  if (!el || nr !== rpRouteTeller || !lijst.length) return;
+  const schaal = lijst.lengte ? r.afstand / lijst.lengte : 1;
+  const eenheid = instellingen.afstand === 'nm' ? 'NM' : 'km';
+  const verlicht = lijst.filter(x => x.r[8]).length;
+  const rijen = lijst.slice(0, 400).map(x => {
+    const b = x.r;
+    const kleur = /^3/.test(b[4]) ? '#e84545' : /^4/.test(b[4]) ? '#34d399' : /6/.test(b[4]) ? '#f5c400' : '#cbd5e1';
+    return `<div onclick="betonToon(${b[0]},${b[1]})" style="display:flex;gap:6px;align-items:baseline;padding:3px 0;border-bottom:1px solid rgba(255,255,255,0.06);cursor:pointer">
+      <span style="color:var(--muted);min-width:44px;text-align:right">${formatAfstand(x.s * schaal)}</span>
+      <span style="color:var(--muted);min-width:18px" title="${x.kant < 0 ? 'bakboord' : 'stuurboord'}">${x.kant < 0 ? 'BB' : 'SB'}</span>
+      <span style="color:${kleur};font-weight:700;min-width:70px">${_htmlVeilig(b[2])}</span>
+      <span style="flex:1;color:var(--muted)">${_htmlVeilig(betonKort(b))}</span>
+      <span style="font-weight:600">${_htmlVeilig(b[8] || '')}</span></div>`;
+  }).join('');
+  el.innerHTML = `<details style="margin-top:6px"><summary style="cursor:pointer"><b>⚓︎ Betonning langs de route</b>
+    <span style="color:var(--muted)">(${lijst.length} boeien en bakens, ${verlicht} met licht)</span></summary>
+    <div style="font-size:11px;margin-top:4px;max-height:320px;overflow:auto">
+      <div style="color:var(--muted);font-size:10px;margin-bottom:3px">Afstand vanaf de start in ${eenheid}; BB/SB = aan bakboord of stuurboord van de routelijn. Tik op een regel om de boei op de kaart te zien.</div>
+      ${rijen}${lijst.length > 400 ? '<div style="color:var(--muted)">… en meer</div>' : ''}
+    </div>
+    <div style="color:var(--muted);font-size:10px;margin-top:3px">Bron: Rijkswaterstaat, vaarwegmarkeringen. Boeien kunnen verlegd zijn: kijk altijd buiten.</div></details>`;
+}
+
 function rpTijdTekst(m, kn) {
   const tijdUur = (m/1852)/kn, uren = Math.floor(tijdUur), min = Math.round((tijdUur-uren)*60);
   return (uren>0 ? `~${uren}u ${min}min` : `~${min}min`) + ` bij ${kn} kn`;
@@ -2753,8 +2781,8 @@ function rpBerekenRoute() {
       if (r.sluizen.length) h += `<div><b>Sluizen (${r.sluizen.length}):</b> ${r.sluizen.join(', ')}</div>`;
       if (onb.length) h += `<div style="color:var(--muted)"><span style="color:#9aa5b1">●</span> ${onb.length} vaste brug(gen) zonder bekende hoogte — controleer onderweg</div>`;
       h += `<div style="color:var(--muted);margin-top:4px;font-size:10px;">Voorstel op basis van de ENC. Op open water is de kaartdiepte meegenomen, op binnenwater niet. Geulen en platen verschuiven: volg de betonning en controleer de route zelf.</div>`;
-      det.innerHTML = h + '<div id="rp-getij"></div>';
-      rpLaatsteRoute = r; rpToonGetijAdvies();
+      det.innerHTML = h + '<div id="rp-getij"></div><div id="rp-betonning"></div>';
+      rpLaatsteRoute = r; rpToonGetijAdvies(); rpToonBetonning(r, nr);
       document.getElementById('rp-extern').style.display = 'flex';
       map.fitBounds(L.latLngBounds(r.lijn), {padding:[40,40]});
       notify(`Route: ${formatAfstand(r.afstand)} ${eenheid} · ${rpTijdTekst(r.afstand, r.boot.kn)}`);
@@ -3420,9 +3448,9 @@ let _beton;            // undefined = nog niet geladen, null = niet beschikbaar
 let _boeiNamenBestand; // OSM-namen
 let _betonRaster = null;
 
-const BETON_KLR = { 1: '#ffffff', 2: '#1f1f1f', 3: '#d62828', 4: '#169a3c', 6: '#f4c400' };
-const BETON_KLRNAAM = { 1: 'wit', 2: 'zwart', 3: 'rood', 4: 'groen', 6: 'geel' };
-const BETON_VORM = { 1: 'spits', 2: 'stomp', 3: 'bol', 4: 'pilaar', 5: 'spar' };
+const BETON_KLR = { 1: '#ffffff', 2: '#1f1f1f', 3: '#d62828', 4: '#169a3c', 6: '#f4c400', 7: '#9aa0a6', 8: '#8b5a2b' };
+const BETON_KLRNAAM = { 1: 'wit', 2: 'zwart', 3: 'rood', 4: 'groen', 6: 'geel', 7: 'grijs', 8: 'bruin' };
+const BETON_VORM = { 1: 'spits', 2: 'stomp', 3: 'bol', 4: 'pilaar', 5: 'spar', 10: 'vast baken', 11: 'paal' };
 const BETON_TOPTEKEN = { 1: 'kegel, punt omhoog', 2: 'kegel, punt omlaag', 3: 'bol', 5: 'cilinder', 7: 'liggend kruis',
   10: '2 kegels, punten naar elkaar', 11: '2 kegels, punten van elkaar af', 13: '2 kegels, punten omhoog',
   14: '2 kegels, punten omlaag', 98: 'cilinder boven bol', 99: 'kegel boven bol' };
@@ -3475,9 +3503,11 @@ function betonSvg(r) {
     2: 'M4 14 L14 12.5 L14 28 L4 28 Z',
     3: 'M2 21 a7 7 0 1 0 14 0 a7 7 0 1 0 -14 0 Z',
     4: 'M5 28 L7 12 H11 L13 28 Z',
-    5: 'M7.4 12 H10.6 V28 H7.4 Z'
+    5: 'M7.4 12 H10.6 V28 H7.4 Z',
+    10: 'M7.8 11 H10.2 V27 H12 V28.5 H6 V27 H7.8 Z',
+    11: 'M7.6 11 H10.4 V28.5 H7.6 Z'
   }[r[3]] || 'M7.4 12 H10.6 V28 H7.4 Z';
-  const klr = String(r[4] || '2').split(',').map(k => BETON_KLR[k] || '#888');
+  const klr = String(r[4] || (r[3] >= 10 ? '7' : '2')).split(',').map(k => BETON_KLR[k] || '#888');
   let vlakken = '';
   const n = klr.length;
   klr.forEach((k, i) => {
@@ -3519,13 +3549,62 @@ function betonPopup(r) {
   if (r[5] === 'h' && klr.length > 1) kleur += ' (horizontaal gestreept)';
   if (r[5] === 'v' && klr.length > 1) kleur += ' (verticaal gestreept)';
   const ttKlr = String(r[7] || '').split(',').filter((k, i, a) => a.indexOf(k) === i).map(k => BETON_KLRNAAM[k]).filter(Boolean).join('/');
-  let h = `<b>⚓︎ ${_htmlVeilig(r[2])}</b><br><small style="color:#1d7fa8">${_htmlVeilig(_vaarwaterNaam(_beton.vaarwateren[r[9]]))}</small><br>`;
-  h += `${(BETON_VORM[r[3]] || 'boei').replace(/^./, c => c.toUpperCase())}ton, ${kleur}`;
+  let h = `<b>${r[3] >= 10 ? '📍' : '⚓︎'} ${_htmlVeilig(r[2])}</b><br><small style="color:#1d7fa8">${_htmlVeilig(_vaarwaterNaam(_beton.vaarwateren[r[9]]))}</small><br>`;
+  if (r[3] >= 10) h += `${_htmlVeilig(r[10] || 'Vast baken')}${r[3] === 11 ? ' (paal)' : ''}${r[4] ? ', ' + kleur : ''}`;
+  else h += `${(BETON_VORM[r[3]] || 'boei').replace(/^./, c => c.toUpperCase())}ton, ${kleur}`;
   if (r[6] && BETON_TOPTEKEN[r[6]]) h += `<br>Topteken: ${BETON_TOPTEKEN[r[6]]}${ttKlr ? ' (' + ttKlr + ')' : ''}`;
   if (BETON_KARDINAAL[r[6]] && /2/.test(r[4])) h += `<br><b>${BETON_KARDINAAL[r[6]]}-kardinaal</b>: veilig water ligt ${BETON_KARDINAAL[r[6]].toLowerCase()} van deze boei`;
   h += `<br>Licht: ${r[8] ? '<b>' + _htmlVeilig(r[8]) + '</b>' : 'geen'}`;
+  if (r[11]) h += `<br>Sectoren: ${_htmlVeilig(r[11])}`;
   const dt = (_beton.gemaakt || '').slice(0, 10).split('-').reverse().join('-');
-  return h + `<br><small style="color:#5b6573">Bron: Rijkswaterstaat, betonningsbestand${dt ? ' (opgehaald ' + dt + ')' : ''}. Geen verantwoordelijkheid voor onjuistheid of onvolledigheid.</small>`;
+  return h + `<br><small style="color:#5b6573">Bron: Rijkswaterstaat, vaarwegmarkeringen${dt ? ' (opgehaald ' + dt + ')' : ''}. Geen verantwoordelijkheid voor onjuistheid of onvolledigheid.</small>`;
+}
+
+// Korte omschrijving voor lijsten: "rood stomp", "N-kardinaal", "Havenlicht"
+function betonKort(r) {
+  if (BETON_KARDINAAL[r[6]] && /2/.test(r[4])) return BETON_KARDINAAL[r[6]][0] + '-kardinaal';
+  if (r[3] >= 10) return r[10] || 'baken';
+  const k = String(r[4] || '').split(',').filter((x, i, a) => a.indexOf(x) === i).map(x => BETON_KLRNAAM[x]).filter(Boolean).join('/');
+  return (k + ' ' + (BETON_VORM[r[3]] || '')).trim();
+}
+
+// Boeien en bakens langs een routelijn, op volgorde (afstand vanaf de start in meters)
+async function betonningLangs(lijn, maxAfstand = 150) {
+  await _laadBetonning();
+  if (!_beton || !lijn || lijn.length < 2) return [];
+  let s0 = 90, w0 = 180, n0 = -90, e0 = -180;
+  lijn.forEach(p => { s0 = Math.min(s0, p[0]); n0 = Math.max(n0, p[0]); w0 = Math.min(w0, p[1]); e0 = Math.max(e0, p[1]); });
+  const marge = 0.003;
+  const cum = [0];
+  for (let i = 1; i < lijn.length; i++) {
+    const m = 111320 * Math.cos(lijn[i][0] * Math.PI / 180);
+    cum.push(cum[i - 1] + Math.hypot((lijn[i][1] - lijn[i - 1][1]) * m, (lijn[i][0] - lijn[i - 1][0]) * 111320));
+  }
+  const uit = [];
+  _beton.boeien.forEach(r => {
+    if (r[0] < s0 - marge || r[0] > n0 + marge || r[1] < w0 - marge * 1.7 || r[1] > e0 + marge * 1.7) return;
+    if (r[10] === 'Kribbaken' || (r[3] >= 10 && !r[8] && !r[6])) return;   // kribbakens en onverlichte vaste punten zonder topteken overslaan
+    let best = 1e9, bs = 0, kant = 0;
+    for (let i = 1; i < lijn.length; i++) {
+      const a = lijn[i - 1], c = lijn[i], m = 111320 * Math.cos(a[0] * Math.PI / 180);
+      const ax = (c[1] - a[1]) * m, ay = (c[0] - a[0]) * 111320, px = (r[1] - a[1]) * m, py = (r[0] - a[0]) * 111320;
+      const l2 = ax * ax + ay * ay, t = l2 ? Math.max(0, Math.min(1, (px * ax + py * ay) / l2)) : 0;
+      const d = Math.hypot(px - t * ax, py - t * ay);
+      if (d < best) { best = d; bs = cum[i - 1] + t * Math.sqrt(l2); kant = ax * py - ay * px > 0 ? -1 : 1; }
+    }
+    if (best <= maxAfstand) uit.push({ r, s: bs, d: best, kant });   // kant: -1 bakboord, 1 stuurboord
+  });
+  uit.sort((x, y) => x.s - y.s);
+  uit.lengte = cum[cum.length - 1];
+  return uit;
+}
+window.betonningLangs = betonningLangs;
+
+function betonToon(lat, lon) {
+  const r = _beton && _beton.boeien.find(b => b[0] === lat && b[1] === lon);
+  if (!r) return;
+  map.setView([lat, lon], Math.max(map.getZoom(), 15));
+  L.popup({ maxWidth: 260 }).setLatLng([lat, lon]).setContent(betonPopup(r)).openOn(map);
 }
 
 async function _laadBetonning() {
