@@ -1,62 +1,58 @@
 [
- {
-  "bestand": "overzicht-ijsselmeer-1820-1.json",
-  "naam": "1820.1 Overzichtskaart IJsselmeer"
- },
- {
-  "bestand": "noordzeekanaal-1820-2.json",
-  "naam": "1820.2 Noordzeekanaal (IJmuiden–Oranjesluizen)"
- },
- {
-  "bestand": "ijmuiden-1820-2-inzet.json",
-  "naam": "1820.2 IJmuiden (inzet, 1:20.000)"
- },
- {
-  "bestand": "markermeer-1820-3.json",
-  "naam": "1820.3 Markermeer"
- },
- {
-  "bestand": "ijsselmeer-1820-4.json",
-  "naam": "1820.4 IJsselmeer"
- },
- {
-  "bestand": "waddenzee-west-1811-1.json",
-  "naam": "1811.1 Overzichtskaart Waddenzee (west)"
- },
- {
-  "bestand": "terschelling-harlingen-1811-4.json",
-  "naam": "1811.4 Zeegat van Terschelling tot Harlingen"
- },
- {
-  "bestand": "harlingen-aanloop-1811-5.json",
-  "naam": "1811.5 Harlingen en aanloop (1:25.000)"
- },
- {
-  "bestand": "noordzee-zuid-1706.json",
-  "naam": "Zeeland en Belgische kust (NZZ 1706)"
- },
- {
-  "bestand": "westerschelde-116.json",
-  "naam": "116 (INT 1477) Approaches to Westerschelde (1:30.000)"
- },
- {
-  "bestand": "ijsselmeer-waddenzee-west.json",
-  "naam": "IJsselmeer en Waddenzee West (overzicht 2017)"
- },
- {
-  "bestand": "waddenzee-oost.json",
-  "naam": "Waddenzee oost en Eems (overzicht 2017)"
- },
- {
-  "bestand": "noordzee-noord-1706.json",
-  "naam": "Hollandse kust: Hoek van Holland–Den Helder (NZN 1706)"
- },
- {
-  "bestand": "sneek-17.json",
-  "naam": "Friesland: Sneek en Sneekermeer (blad 17)"
- },
- {
-  "bestand": "makkum-16.json",
-  "naam": "Friesland: Makkum en Afsluitdijk-oost (blad 16)"
- }
+  {
+    "bestand": "overzicht-ijsselmeer-1820-1.json",
+    "naam": "1820.1 Overzichtskaart IJsselmeer"
+  },
+  {
+    "bestand": "noordzeekanaal-1820-2.json",
+    "naam": "1820.2 Noordzeekanaal (IJmuiden–Oranjesluizen)"
+  },
+  {
+    "bestand": "ijmuiden-1820-2-inzet.json",
+    "naam": "1820.2 IJmuiden (inzet, 1:20.000)"
+  },
+  {
+    "bestand": "markermeer-1820-3.json",
+    "naam": "1820.3 Markermeer"
+  },
+  {
+    "bestand": "ijsselmeer-1820-4.json",
+    "naam": "1820.4 IJsselmeer"
+  },
+  {
+    "bestand": "waddenzee-west-1811-1.json",
+    "naam": "1811.1 Overzichtskaart Waddenzee (west)"
+  },
+  {
+    "bestand": "terschelling-harlingen-1811-4.json",
+    "naam": "1811.4 Zeegat van Terschelling tot Harlingen"
+  },
+  {
+    "bestand": "harlingen-aanloop-1811-5.json",
+    "naam": "1811.5 Harlingen en aanloop (1:25.000)"
+  },
+  {
+    "bestand": "noordzee-zuid-1706.json",
+    "naam": "Zeeland en Belgische kust (NZZ 1706)"
+  },
+  {
+    "bestand": "ijsselmeer-waddenzee-west.json",
+    "naam": "IJsselmeer en Waddenzee West (overzicht 2017)"
+  },
+  {
+    "bestand": "waddenzee-oost.json",
+    "naam": "Waddenzee oost en Eems (overzicht 2017)"
+  },
+  {
+    "bestand": "noordzee-noord-1706.json",
+    "naam": "Hollandse kust: Hoek van Holland–Den Helder (NZN 1706)"
+  },
+  {
+    "bestand": "sneek-17.json",
+    "naam": "Friesland: Sneek en Sneekermeer (blad 17)"
+  },
+  {
+    "bestand": "makkum-16.json",
+    "naam": "Friesland: Makkum en Afsluitdijk-oost (blad 16)"
+  }
 ]
