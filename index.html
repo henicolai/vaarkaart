@@ -18,7 +18,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="VaarKaart" />
-  <meta name="description" content="GPS navigatie voor de pleziervaart met RWS boeien, getijden en eigen zeekaarten" />
+  <meta name="description" content="GPS navigatie voor de pleziervaart met ENC-zeekaarten, boeien, getijden en eigen zeekaarten" />
   <link rel="apple-touch-icon" href="icon-192.png" />
 
   <!-- Leaflet -->
@@ -863,13 +863,6 @@
         </label>
       </div>
 
-      <div class="toggle-row">
-        <span class="toggle-label">RWS boeien & bakens</span>
-        <label class="toggle">
-          <input type="checkbox" id="toggle-boeien" onchange="toggleBoeien(this.checked)">
-          <span class="slider"></span>
-        </label>
-      </div>
 
       <div class="toggle-row">
         <span class="toggle-label">Boeinamen (labels)</span>
@@ -949,7 +942,6 @@
       </div>
       <div id="ais-status" style="display:none;font-size:11px;color:var(--muted);margin-top:2px;margin-bottom:4px;"></div>
 
-      <div id="boeien-status" style="display:none;font-size:11px;color:var(--muted);margin-top:4px;"></div>
     </div>
 
     <!-- Wind -->
@@ -3421,29 +3413,6 @@ let diepteAan = false;
 // (oude toggleDiepte hier verwijderd — zie definitieve versie verderop in bestand)
 
 // ── RWS BOEIEN ────────────────────────────────────────────
-// OpenSeaMap bevat alle officiële Nederlandse boeien en bakens
-// Dit werkt altijd zonder CORS problemen
-const boeiWMSLayer = L.tileLayer('https://t1.openseamap.org/seamark/{z}/{x}/{y}.png', {
-  attribution: '© OpenSeaMap',
-  opacity: 1.0,
-  maxZoom: 18,
-  pane: 'seamarkPane',
-});
-
-function toggleBoeien(on) {
-  const statusEl = document.getElementById('boeien-status');
-  if (on) {
-    boeiWMSLayer.addTo(map);
-    statusEl.style.display = 'block';
-    statusEl.style.color = 'var(--teal)';
-    statusEl.textContent = '✓ Boeien & bakens via OpenSeaMap — zoom in voor details';
-    notify('Boeien aan ✓');
-  } else {
-    map.removeLayer(boeiWMSLayer);
-    statusEl.style.display = 'none';
-  }
-}
-
 // ── BOEINAMEN (labels via Overpass API — OSM seamark data) ──
 const boeiNamenLaag = L.layerGroup();
 let boeiNamenAan = false;
