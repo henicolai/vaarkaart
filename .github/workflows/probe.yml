@@ -1,0 +1,15 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          W="https://geodata.zuid-holland.nl/geoserver/verkeer/wfs"
+          for L in verkeer:DBI_VW_BODEMPROFIEL_LIJN verkeer:ABS_VW_LB_VEREISTE_VAARSTROOK verkeer:ABS_VW_LB_VAARSTROOK verkeer:DBI_TRAJECT_VAARWEGEN; do
+            echo "== $L"; curl -s --max-time 120 "$W?service=WFS&version=2.0.0&request=GetFeature&typeNames=$L&resultType=hits" | grep -oE 'numberMatched="[0-9]+"'
+            curl -s --max-time 120 "$W?service=WFS&version=2.0.0&request=GetFeature&typeNames=$L&count=2&outputFormat=application/json&srsName=EPSG:4326" | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)
+          for f in d['features'][:2]: print('  ',json.dumps(f['properties'])[:700]); print('   geom',f['geometry']['type'],str(f['geometry']['coordinates'])[:120])"
+          done
