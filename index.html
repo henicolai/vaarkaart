@@ -865,9 +865,17 @@
 
 
       <div class="toggle-row">
-        <span class="toggle-label">Betonning &amp; boeinamen (RWS)</span>
+        <span class="toggle-label">Boeien &amp; boeinamen (RWS)</span>
         <label class="toggle">
           <input type="checkbox" id="toggle-boeinamen" onchange="toggleBoeiNamen(this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-row">
+        <span class="toggle-label">Vaste bakens &amp; lichten (RWS)</span>
+        <label class="toggle">
+          <input type="checkbox" id="toggle-vastebakens" onchange="toggleVasteBakens(this.checked)">
           <span class="slider"></span>
         </label>
       </div>
@@ -3456,22 +3464,33 @@ const BETON_TOPTEKEN = { 1: 'kegel, punt omhoog', 2: 'kegel, punt omlaag', 3: 'b
   14: '2 kegels, punten omlaag', 98: 'cilinder boven bol', 99: 'kegel boven bol' };
 const BETON_KARDINAAL = { 13: 'Noord', 11: 'Oost', 14: 'Zuid', 10: 'West' };
 
-function toggleBoeiNamen(aan) {
-  boeiNamenAan = aan;
-  if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-boeinamen', aan);
+let vasteBakensAan = false;
+function _betonLaagBijwerken() {
+  const aan = boeiNamenAan || vasteBakensAan;
   if (aan) {
-    boeiNamenLaag.addTo(map);
-    laadBoeiNamen();
+    if (!map.hasLayer(boeiNamenLaag)) boeiNamenLaag.addTo(map);
+    map.off('moveend', herlaadBoeiNamenOpBeweging);
     map.on('moveend', herlaadBoeiNamenOpBeweging);
+    laadBoeiNamen();
   } else {
     map.removeLayer(boeiNamenLaag);
     map.off('moveend', herlaadBoeiNamenOpBeweging);
   }
 }
+function toggleBoeiNamen(aan) {
+  boeiNamenAan = aan;
+  if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-boeinamen', aan);
+  _betonLaagBijwerken();
+}
+function toggleVasteBakens(aan) {
+  vasteBakensAan = aan;
+  if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-vastebakens', aan);
+  _betonLaagBijwerken();
+}
 
 function herlaadBoeiNamenOpBeweging() {
   clearTimeout(boeiNamenTimer);
-  boeiNamenTimer = setTimeout(() => { if (boeiNamenAan) laadBoeiNamen(); }, 300);
+  boeiNamenTimer = setTimeout(() => { if (boeiNamenAan || vasteBakensAan) laadBoeiNamen(); }, 300);
 }
 
 function _htmlVeilig(s) {
@@ -3649,7 +3668,7 @@ async function laadBoeiNamen() {
     return;
   }
   await _laadBetonning();
-  if (!boeiNamenAan) return;
+  if (!boeiNamenAan && !vasteBakensAan) return;
   const b = map.getBounds().pad(0.1);
   boeiNamenLaag.clearLayers();
   let aantal = 0;
@@ -3657,7 +3676,8 @@ async function laadBoeiNamen() {
     const metNaam = z >= 13;
     const schaal = z >= 15 ? 1.4 : z >= 14 ? 1.2 : 1;
     // vaste markering: kribbakens pas vanaf zoom 14, namen van vaste punten pas dichterbij (anders te druk)
-    const inBeeld = _beton.boeien.filter(p => b.contains([p[0], p[1]]) && !(p[3] >= 10 && p[10] === 'Kribbaken' && z < 14)).slice(0, 1500);
+    const inBeeld = _beton.boeien.filter(p => (p[3] >= 10 ? vasteBakensAan : boeiNamenAan) && b.contains([p[0], p[1]])
+      && !(p[3] >= 10 && p[10] === 'Kribbaken' && z < 14)).slice(0, 1500);
     inBeeld.forEach(p => {
       const naamHier = p[3] >= 10 ? (z >= 15 || (z >= 14 && p[8] && p[10] !== 'Kribbaken')) : metNaam;
       const label = naamHier ? `<span style="position:absolute;left:15px;top:-2px;font-size:10px;font-weight:600;color:#0a1628;
@@ -3673,7 +3693,7 @@ async function laadBoeiNamen() {
     aantal += inBeeld.length;
   }
   // OpenStreetMap-namen: vaste bakens en provinciale betonning waar Rijkswaterstaat niets heeft
-  if (_boeiNamenBestand && z >= 13) {
+  if (boeiNamenAan && _boeiNamenBestand && z >= 13) {
     const osm = _boeiNamenBestand.filter(p => b.contains([p[0], p[1]]) && !_bijRwsBoei(p[0], p[1])).slice(0, 500);
     osm.forEach(p => boeiNamenLaag.addLayer(maakBoeiLabel(p[0], p[1], p[2])));
     aantal += osm.length;
@@ -6369,6 +6389,7 @@ async function toggleDieptestaat(aan) {
   if (ds.bijgewerkt) notify('Dieptestaat bijgewerkt tot ' + ds.bijgewerkt);
 }
 try { if (typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-dieptestaat']) { document.getElementById('toggle-dieptestaat').checked = true; setTimeout(() => toggleDieptestaat(true), 1600); } } catch (e) {}
+try { ['toggle-boeinamen', 'toggle-vastebakens'].forEach((id, i) => { if (typeof _lagenStaten !== 'undefined' && _lagenStaten[id]) { document.getElementById(id).checked = true; setTimeout(() => (i ? toggleVasteBakens : toggleBoeiNamen)(true), 1400); } }); } catch (e) {}
 try { if (typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-wantijen']) { document.getElementById('toggle-wantijen').checked = true; setTimeout(() => toggleWantijen(true), 1500); } } catch (e) {}
 </script>
 <script>
