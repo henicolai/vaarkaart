@@ -3480,6 +3480,13 @@ function _betonLaagBijwerken() {
 function toggleBoeiNamen(aan) {
   boeiNamenAan = aan;
   if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-boeinamen', aan);
+  // OpenSeaMap tekent dezelfde boeien (soms op een oude plek) met naam: dubbel. Dan uitzetten.
+  const sea = document.getElementById('toggle-sea');
+  if (aan && sea && sea.checked) {
+    sea.checked = false;
+    toggleSeaMap(false);
+    notify('Zeetekens (OpenSeaMap) uitgezet: de boeien komen nu van Rijkswaterstaat');
+  }
   _betonLaagBijwerken();
 }
 function toggleVasteBakens(aan) {
