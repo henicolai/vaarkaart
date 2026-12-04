@@ -634,6 +634,17 @@
       </div>
     </div>
 
+    <!-- Teksten bij boeien -->
+    <div class="setting-group">
+      <div class="setting-group-title">Teksten op de kaart</div>
+      <div class="setting-option" style="display:grid;grid-template-columns:1fr auto;gap:8px 10px;align-items:center;">
+        <div><div class="setting-label">Namen van boeien en bakens</div><div class="setting-sublabel">Vanaf welk zoomniveau de namen verschijnen (zie "z" onder de zoomknoppen). Kribbakens één niveau later.</div></div>
+        <div><select id="inst-naamzoom" onchange="slaInstellingenOp(); if (typeof laadBoeiNamen === 'function' && (boeiNamenAan || vasteBakensAan)) laadBoeiNamen();" style="width:70px;">
+          <option value="12">12</option><option value="13">13</option><option value="14" selected>14</option>
+          <option value="15">15</option><option value="16">16</option><option value="17">17</option></select></div>
+      </div>
+    </div>
+
     <!-- Kaartrichting -->
     <div class="setting-group">
       <div class="setting-group-title">Kaartrichting tijdens varen</div>
@@ -1651,7 +1662,7 @@ document.addEventListener('visibilitychange', () => {
 
 // ── GLOBALE INSTELLINGEN ──────────────────────────────────
 const instellingen = Object.assign(
-  { snelheid: 'kn', coordformaat: 'dd', afstand: 'nm' },
+  { snelheid: 'kn', coordformaat: 'dd', afstand: 'nm', naamZoom: 14 },
   JSON.parse(localStorage.getItem('vaarkaart_instellingen') || '{}')
 );
 
@@ -3693,13 +3704,14 @@ async function laadBoeiNamen() {
   boeiNamenLaag.clearLayers();
   let aantal = 0;
   if (_beton) {
-    const metNaam = z >= 14;
+    const nz = instellingen.naamZoom || 14;
+    const metNaam = z >= nz;
     const schaal = z >= 15 ? 1.4 : z >= 14 ? 1.2 : 1;
     // vaste markering: kribbakens pas vanaf zoom 14, namen van vaste punten pas dichterbij (anders te druk)
     const inBeeld = _beton.boeien.filter(p => (p[3] >= 10 ? vasteBakensAan : boeiNamenAan) && b.contains([p[0], p[1]])
       && !(p[3] >= 10 && p[10] === 'Kribbaken' && z < 14)).slice(0, 1500);
     inBeeld.forEach(p => {
-      const naamHier = p[3] >= 10 ? (z >= 15 || (z >= 14 && p[10] !== 'Kribbaken')) : metNaam;
+      const naamHier = p[3] >= 10 ? (z >= nz + 1 || (z >= nz && p[10] !== 'Kribbaken')) : metNaam;
       const label = naamHier ? `<span style="position:absolute;left:15px;top:-2px;font-size:10px;font-weight:600;color:#0a1628;
         background:rgba(255,255,255,0.85);padding:0 4px;border-radius:3px;white-space:nowrap;box-shadow:0 1px 2px rgba(0,0,0,0.3)">${_htmlVeilig(p[2])}</span>` : '';
       const m = L.marker([p[0], p[1]], {
@@ -3713,7 +3725,7 @@ async function laadBoeiNamen() {
     aantal += inBeeld.length;
   }
   // OpenStreetMap-namen: vaste bakens en provinciale betonning waar Rijkswaterstaat niets heeft
-  if (boeiNamenAan && _boeiNamenBestand && z >= 14) {
+  if (boeiNamenAan && _boeiNamenBestand && z >= (instellingen.naamZoom || 14)) {
     const osm = _boeiNamenBestand.filter(p => b.contains([p[0], p[1]]) && !_bijRwsBoei(p[0], p[1])).slice(0, 500);
     osm.forEach(p => boeiNamenLaag.addLayer(maakBoeiLabel(p[0], p[1], p[2])));
     aantal += osm.length;
@@ -4777,6 +4789,7 @@ function slaInstellingenOp() {
     coordformaat: document.querySelector('input[name="coordformaat"]:checked')?.value || 'dd',
     afstand:      document.querySelector('input[name="afstand"]:checked')?.value || 'nm',
     orientatie:   document.querySelector('input[name="orientatie"]:checked')?.value || 'north',
+    naamZoom:     parseInt(document.getElementById('inst-naamzoom')?.value || '14', 10),
   };
   localStorage.setItem('vaarkaart_instellingen', JSON.stringify(inst));
   Object.assign(instellingen, inst);
@@ -4802,6 +4815,10 @@ function laadInstellingen() {
     if (inst.orientatie) {
       const el = document.querySelector(`input[name="orientatie"][value="${inst.orientatie}"]`);
       if (el) el.checked = true;
+    }
+    if (inst.naamZoom) {
+      const el = document.getElementById('inst-naamzoom');
+      if (el) el.value = String(inst.naamZoom);
     }
   } catch(e) {}
 }
