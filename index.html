@@ -865,7 +865,7 @@
 
 
       <div class="toggle-row">
-        <span class="toggle-label">Boeinamen (labels)</span>
+        <span class="toggle-label">Betonning &amp; boeinamen (RWS)</span>
         <label class="toggle">
           <input type="checkbox" id="toggle-boeinamen" onchange="toggleBoeiNamen(this.checked)">
           <span class="slider"></span>
@@ -3412,19 +3412,29 @@ const diepteEmodnetLayer = L.tileLayer.wms(
 let diepteAan = false;
 // (oude toggleDiepte hier verwijderd — zie definitieve versie verderop in bestand)
 
-// ── RWS BOEIEN ────────────────────────────────────────────
-// ── BOEINAMEN (labels via Overpass API — OSM seamark data) ──
+// ── BETONNING (Rijkswaterstaat) + BOEINAMEN (OpenStreetMap, alleen waar RWS niets heeft) ──
 const boeiNamenLaag = L.layerGroup();
 let boeiNamenAan = false;
 let boeiNamenTimer = null;
+let _beton;            // undefined = nog niet geladen, null = niet beschikbaar
+let _boeiNamenBestand; // OSM-namen
+let _betonRaster = null;
+
+const BETON_KLR = { 1: '#ffffff', 2: '#1f1f1f', 3: '#d62828', 4: '#169a3c', 6: '#f4c400' };
+const BETON_KLRNAAM = { 1: 'wit', 2: 'zwart', 3: 'rood', 4: 'groen', 6: 'geel' };
+const BETON_VORM = { 1: 'spits', 2: 'stomp', 3: 'bol', 4: 'pilaar', 5: 'spar' };
+const BETON_TOPTEKEN = { 1: 'kegel, punt omhoog', 2: 'kegel, punt omlaag', 3: 'bol', 5: 'cilinder', 7: 'liggend kruis',
+  10: '2 kegels, punten naar elkaar', 11: '2 kegels, punten van elkaar af', 13: '2 kegels, punten omhoog',
+  14: '2 kegels, punten omlaag', 98: 'cilinder boven bol', 99: 'kegel boven bol' };
+const BETON_KARDINAAL = { 13: 'Noord', 11: 'Oost', 14: 'Zuid', 10: 'West' };
 
 function toggleBoeiNamen(aan) {
   boeiNamenAan = aan;
+  if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-boeinamen', aan);
   if (aan) {
     boeiNamenLaag.addTo(map);
     laadBoeiNamen();
     map.on('moveend', herlaadBoeiNamenOpBeweging);
-    notify('Boeinamen laden…');
   } else {
     map.removeLayer(boeiNamenLaag);
     map.off('moveend', herlaadBoeiNamenOpBeweging);
@@ -3433,81 +3443,160 @@ function toggleBoeiNamen(aan) {
 
 function herlaadBoeiNamenOpBeweging() {
   clearTimeout(boeiNamenTimer);
-  boeiNamenTimer = setTimeout(() => { if (boeiNamenAan) laadBoeiNamen(); }, 800);
+  boeiNamenTimer = setTimeout(() => { if (boeiNamenAan) laadBoeiNamen(); }, 300);
 }
 
-const OVERPASS_SERVERS = [
-  'https://overpass-api.de/api/interpreter',
-  'https://overpass.private.coffee/api/interpreter',
-  'https://overpass.kumi.systems/api/interpreter',
-];
-let _boeiNamenBezig = 0;
-let _boeiNamenBestand; // undefined = nog niet geprobeerd, null = niet beschikbaar
+function _htmlVeilig(s) {
+  return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
 
 function maakBoeiLabel(lat, lon, naam) {
-  const veilig = String(naam).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
   return L.marker([lat, lon], {
     icon: L.divIcon({
       className: '',
       html: `<div style="font-size:10px;font-weight:600;color:#0a1628;background:rgba(255,255,255,0.85);
         padding:1px 5px;border-radius:3px;white-space:nowrap;transform:translate(8px,-8px);
-        box-shadow:0 1px 3px rgba(0,0,0,0.3);">${veilig}</div>`,
+        box-shadow:0 1px 3px rgba(0,0,0,0.3);">${_htmlVeilig(naam)}</div>`,
       iconSize: [0, 0], iconAnchor: [0, 0]
     }),
     interactive: false, zIndexOffset: 300
   });
 }
 
-async function laadBoeiNamen() {
-  if (map.getZoom() < 12) {
-    boeiNamenLaag.clearLayers();
-    notify('Zoom verder in voor boeinamen');
-    return;
-  }
-  const b = map.getBounds();
-  // Eerst het eigen bestand (wekelijks opgehaald uit OpenStreetMap) — snel en altijd bereikbaar
-  if (_boeiNamenBestand === undefined) {
+// Boeisymbool als SVG: vorm, kleur(en), topteken en lichtvlam
+const _betonSvgCache = {};
+let _betonSvgNr = 0;
+function betonSvg(r) {
+  const sleutel = [r[3], r[4], r[5], r[6], r[7], r[8] ? 1 : 0].join('|');
+  if (_betonSvgCache[sleutel]) return _betonSvgCache[sleutel];
+  const id = 'bc' + (++_betonSvgNr);
+  const vorm = {
+    1: 'M9 12 L15 28 L3 28 Z',
+    2: 'M4 14 L14 12.5 L14 28 L4 28 Z',
+    3: 'M2 21 a7 7 0 1 0 14 0 a7 7 0 1 0 -14 0 Z',
+    4: 'M5 28 L7 12 H11 L13 28 Z',
+    5: 'M7.4 12 H10.6 V28 H7.4 Z'
+  }[r[3]] || 'M7.4 12 H10.6 V28 H7.4 Z';
+  const klr = String(r[4] || '2').split(',').map(k => BETON_KLR[k] || '#888');
+  let vlakken = '';
+  const n = klr.length;
+  klr.forEach((k, i) => {
+    if (r[5] === 'v') vlakken += `<rect x="${2 + i * 14 / n}" y="11" width="${14 / n + 0.1}" height="18" fill="${k}"/>`;
+    else vlakken += `<rect x="1" y="${12 + i * 16 / n}" width="16" height="${16 / n + 0.1}" fill="${k}"/>`;
+  });
+  const tk = BETON_KLR[String(r[7] || '2').split(',')[0]] || '#1f1f1f';
+  const kegelOp = (y1, y2) => `<path d="M9 ${y1} L12.5 ${y2} H5.5 Z" fill="${tk}"/>`;
+  const kegelNeer = (y1, y2) => `<path d="M5.5 ${y1} H12.5 L9 ${y2} Z" fill="${tk}"/>`;
+  const top = {
+    1: kegelOp(2, 8.5), 2: kegelNeer(2, 8.5),
+    3: `<circle cx="9" cy="5.5" r="3" fill="${tk}"/>`,
+    5: `<rect x="6" y="2.5" width="6" height="6" fill="${tk}"/>`,
+    7: `<path d="M5.5 2 L12.5 9 M12.5 2 L5.5 9" stroke="${tk}" stroke-width="2.2"/>`,
+    10: kegelNeer(0.5, 5) + kegelOp(5, 9.5),
+    11: kegelOp(0.5, 4.8) + kegelNeer(5.2, 9.5),
+    13: kegelOp(0.5, 4.6) + kegelOp(5.4, 9.5),
+    14: kegelNeer(0.5, 4.6) + kegelNeer(5.4, 9.5),
+    98: `<rect x="6.5" y="0.5" width="5" height="4" fill="${tk}"/><circle cx="9" cy="7.5" r="2.3" fill="${tk}"/>`,
+    99: kegelOp(0.5, 4.5) + `<circle cx="9" cy="7.5" r="2.3" fill="${tk}"/>`
+  }[r[6]] || '';
+  const mast = top ? '<path d="M9 9.5 V13" stroke="#1f1f1f" stroke-width="1"/>' : '';
+  const vlam = r[8] ? '<path d="M12.5 17 Q15 9.5 17.6 9.8 Q17.4 13 12.5 17 Z" fill="#c026d3" opacity="0.9"/>' : '';
+  const svg = `<svg width="18" height="30" viewBox="0 0 18 30" style="display:block;overflow:visible">
+    <defs><clipPath id="${id}"><path d="${vorm}"/></clipPath></defs>
+    ${mast}${top}<g clip-path="url(#${id})">${vlakken}</g>
+    <path d="${vorm}" fill="none" stroke="#1f1f1f" stroke-width="0.9" stroke-linejoin="round"/>${vlam}</svg>`;
+  return (_betonSvgCache[sleutel] = svg);
+}
+
+function _vaarwaterNaam(s) {
+  return String(s || '').toLowerCase().replace(/(^|[\s(\-/])([a-zà-ÿ])/g, (m, a, b) => a + b.toUpperCase()).replace(/\bIj/g, 'IJ');
+}
+
+function betonPopup(r) {
+  const klr = String(r[4] || '').split(',');
+  const uniek = klr.filter((k, i) => klr.indexOf(k) === i || (klr.length <= 3));
+  let kleur = (klr.length === 4 && klr[0] === klr[2] ? klr.slice(0, 2) : uniek).map(k => BETON_KLRNAAM[k] || '?').join('/');
+  if (r[5] === 'h' && klr.length > 1) kleur += ' (horizontaal gestreept)';
+  if (r[5] === 'v' && klr.length > 1) kleur += ' (verticaal gestreept)';
+  const ttKlr = String(r[7] || '').split(',').filter((k, i, a) => a.indexOf(k) === i).map(k => BETON_KLRNAAM[k]).filter(Boolean).join('/');
+  let h = `<b>⚓︎ ${_htmlVeilig(r[2])}</b><br><small style="color:#1d7fa8">${_htmlVeilig(_vaarwaterNaam(_beton.vaarwateren[r[9]]))}</small><br>`;
+  h += `${(BETON_VORM[r[3]] || 'boei').replace(/^./, c => c.toUpperCase())}ton, ${kleur}`;
+  if (r[6] && BETON_TOPTEKEN[r[6]]) h += `<br>Topteken: ${BETON_TOPTEKEN[r[6]]}${ttKlr ? ' (' + ttKlr + ')' : ''}`;
+  if (BETON_KARDINAAL[r[6]] && /2/.test(r[4])) h += `<br><b>${BETON_KARDINAAL[r[6]]}-kardinaal</b>: veilig water ligt ${BETON_KARDINAAL[r[6]].toLowerCase()} van deze boei`;
+  h += `<br>Licht: ${r[8] ? '<b>' + _htmlVeilig(r[8]) + '</b>' : 'geen'}`;
+  const dt = (_beton.gemaakt || '').slice(0, 10).split('-').reverse().join('-');
+  return h + `<br><small style="color:#5b6573">Bron: Rijkswaterstaat, betonningsbestand${dt ? ' (opgehaald ' + dt + ')' : ''}. Geen verantwoordelijkheid voor onjuistheid of onvolledigheid.</small>`;
+}
+
+async function _laadBetonning() {
+  if (_beton === undefined) {
+    const dag = new Date().toISOString().slice(0, 10);
     try {
-      const r = await fetch('./data/boeinamen.json?d=' + new Date().toISOString().slice(0, 10));
+      const r = await fetch('./data/betonning.json?d=' + dag);
+      _beton = r.ok ? await r.json() : null;
+    } catch (e) { _beton = null; }
+    try {
+      const r = await fetch('./data/boeinamen.json?d=' + dag);
       _boeiNamenBestand = r.ok ? (await r.json()).punten : null;
     } catch (e) { _boeiNamenBestand = null; }
+    if (_beton) {
+      _betonRaster = {};
+      _beton.boeien.forEach(b => {
+        const k = Math.floor(b[0] / 0.002) + ',' + Math.floor(b[1] / 0.003);
+        (_betonRaster[k] = _betonRaster[k] || []).push(b);
+      });
+    }
   }
-  if (_boeiNamenBestand) {
+}
+window.vrBetonning = async () => { await _laadBetonning(); return _beton; };
+
+// Ligt er een RWS-boei binnen ~150 m? Dan laten we het OSM-label weg.
+function _bijRwsBoei(lat, lon) {
+  if (!_betonRaster) return false;
+  const i = Math.floor(lat / 0.002), j = Math.floor(lon / 0.003);
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+    for (const p of (_betonRaster[(i + a) + ',' + (j + b)] || [])) {
+      if (Math.hypot((p[0] - lat) * 111000, (p[1] - lon) * 67000) < 150) return true;
+    }
+  }
+  return false;
+}
+
+async function laadBoeiNamen() {
+  const z = map.getZoom();
+  if (z < 12) {
     boeiNamenLaag.clearLayers();
-    const inBeeld = _boeiNamenBestand.filter(p => b.contains([p[0], p[1]])).slice(0, 500);
-    inBeeld.forEach(p => boeiNamenLaag.addLayer(maakBoeiLabel(p[0], p[1], p[2])));
-    if (!inBeeld.length) notify('Geen boeinamen bekend in dit gebied');
+    notify('Zoom verder in voor de betonning');
     return;
   }
-  const bbox = `${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()}`;
-  // Alleen boeien en bakens — geen havens, sluizen of bruggen
-  const query = `[out:json][timeout:15];
-    node["seamark:type"~"^(buoy|beacon)_"](${bbox});
-    out body;`;
-  const beurt = ++_boeiNamenBezig;
-  let data = null;
-  for (const server of OVERPASS_SERVERS) {
-    const stop = new AbortController();
-    const klok = setTimeout(() => stop.abort(), 12000);
-    try {
-      const resp = await fetch(server, { method: 'POST', body: 'data=' + encodeURIComponent(query), signal: stop.signal });
-      if (resp.ok) { data = await resp.json(); clearTimeout(klok); break; }
-    } catch (err) { /* volgende server proberen */ }
-    clearTimeout(klok);
-  }
-  if (beurt !== _boeiNamenBezig) return; // kaart is intussen verschoven
-  if (!data) { notify('Boeinamen nu niet beschikbaar (OpenStreetMap-server reageert niet)'); return; }
-
+  await _laadBetonning();
+  if (!boeiNamenAan) return;
+  const b = map.getBounds().pad(0.1);
   boeiNamenLaag.clearLayers();
   let aantal = 0;
-  (data.elements || []).forEach(el => {
-    const t = el.tags || {};
-    const naam = t['seamark:name'] || t.name || t['seamark:ref'] || t.ref;
-    if (!naam) return;
-    boeiNamenLaag.addLayer(maakBoeiLabel(el.lat, el.lon, naam));
-    aantal++;
-  });
-  if (!aantal) notify('Geen boeinamen bekend in dit gebied');
+  if (_beton) {
+    const metNaam = z >= 13;
+    const inBeeld = _beton.boeien.filter(p => b.contains([p[0], p[1]])).slice(0, 1500);
+    inBeeld.forEach(p => {
+      const label = metNaam ? `<span style="position:absolute;left:15px;top:-2px;font-size:10px;font-weight:600;color:#0a1628;
+        background:rgba(255,255,255,0.85);padding:0 4px;border-radius:3px;white-space:nowrap;box-shadow:0 1px 2px rgba(0,0,0,0.3)">${_htmlVeilig(p[2])}</span>` : '';
+      const m = L.marker([p[0], p[1]], {
+        zIndexOffset: 300,
+        icon: L.divIcon({ className: '', html: `<div style="position:relative">${betonSvg(p)}${label}</div>`,
+          iconSize: [18, 30], iconAnchor: [9, 28], popupAnchor: [0, -26] })
+      });
+      m.on('click', () => m.bindPopup(betonPopup(p), { maxWidth: 260 }).openPopup());
+      boeiNamenLaag.addLayer(m);
+    });
+    aantal += inBeeld.length;
+  }
+  // OpenStreetMap-namen: vaste bakens en provinciale betonning waar Rijkswaterstaat niets heeft
+  if (_boeiNamenBestand && z >= 13) {
+    const osm = _boeiNamenBestand.filter(p => b.contains([p[0], p[1]]) && !_bijRwsBoei(p[0], p[1])).slice(0, 500);
+    osm.forEach(p => boeiNamenLaag.addLayer(maakBoeiLabel(p[0], p[1], p[2])));
+    aantal += osm.length;
+  }
+  if (!aantal) notify('Geen betonning bekend in dit gebied');
 }
 
 function getBbox() {
@@ -6177,7 +6266,7 @@ async function dsPopup(g) {
       else if (a) h += '<br><span style="color:#e84545">De komende 36 uur niet genoeg water.</span>';
     } catch (e) {}
   } else h += `<br><span style="color:#1aa37a">Ook bij laagwater (LAT) diep genoeg voor ${b.diepgang.toFixed(2).replace('.', ',')} m + 0,30 m.</span>`;
-  return h + `<br><small style="color:#5b6573">Bron: De Wadvaarders dieptestaat (Nautin); waterstand: verwachting van Rijkswaterstaat met wind (ca. 2 dagen), daarna astronomisch getij. Plaats geschat uit de boeinamen. Geen verantwoordelijkheid voor onjuistheid of onvolledigheid.</small>`;
+  return h + `<br><small style="color:#5b6573">Bron: De Wadvaarders dieptestaat (Nautin); waterstand: verwachting van Rijkswaterstaat met wind (ca. 2 dagen), daarna astronomisch getij. Plaats geschat uit de betonning. Geen verantwoordelijkheid voor onjuistheid of onvolledigheid.</small>`;
 }
 async function toggleDieptestaat(aan) {
   if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-dieptestaat', aan);

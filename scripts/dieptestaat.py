@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Wadvaarders dieptestaat (xlsx) -> data/dieptestaat.json, met plaats uit de boeinamen.
+"""Wadvaarders dieptestaat (xlsx) -> data/dieptestaat.json, met plaats uit de betonning (Rijkswaterstaat, anders OpenStreetMap).
 Gebruik: python3 scripts/dieptestaat.py <bestand.xlsx>"""
 import json, re, sys, math, os
 import openpyxl
@@ -37,11 +37,18 @@ def ijsselmeer(la, lo):   # ruw: zuid van de Afsluitdijk
     return la < 53.08 and lo > 5.0 and la < 52.93 + (lo - 5.03) * (0.15 / 0.31)
 HINT = {'Blauwe Balg': (53.42, 5.58), 'Eems': (53.33, 6.95), 'Dollard': (53.25, 7.15)}
 REGIO = {'Westelijk Wad': ((4.6, 5.75), (53.15, 5.15)), 'Oostelijk Wad': ((5.55, 7.3), (53.45, 6.2))}
-boei = {}
-for la, lo, nm in b:
-    if not (BB[0] <= lo <= BB[2] and BB[1] <= la <= BB[3]) or ijsselmeer(la, lo): continue
-    for deel in [nm] + re.split(r'[-/]', nm):
-        boei.setdefault(norm(deel), []).append((la, lo))
+def boeilijst(punten):
+    d = {}
+    for la, lo, nm in punten:
+        if not (BB[0] <= lo <= BB[2] and BB[1] <= la <= BB[3]) or ijsselmeer(la, lo): continue
+        for deel in [nm] + re.split(r'[-/]', nm):
+            d.setdefault(norm(deel), []).append((la, lo))
+    return d
+boei = boeilijst(b)                       # OpenStreetMap
+try:                                      # Rijkswaterstaat-betonning gaat voor (actuele posities)
+    rws = boeilijst([r[:3] for r in json.load(open('data/betonning.json'))['boeien']])
+except (OSError, ValueError, KeyError):
+    rws = {}
 
 def tokens(loc):
     t = re.findall(r'\b([A-Z]{1,4}[\s-]?\d{1,3}[A-Z]?|[A-Z]{1,3}-[A-Z]{1,3})\b', loc.upper())
@@ -62,11 +69,14 @@ for it in items:
     (l0, l1), midden = REGIO[it['regio']]
     for t in tokens(it['loc']):
         k = norm(t)
-        c = boei.get(k)
-        if not c:
-            m = re.match(r'([A-Z]+)(\d+)([A-Z]?)$', k)
-            if m and m.group(3): c = boei.get(m.group(1) + m.group(2))    # HB11A -> HB11
-        c = [p for p in (c or []) if l0 <= p[1] <= l1]
+        c = []
+        for bron in (rws, boei):
+            c = bron.get(k)
+            if not c:
+                m = re.match(r'([A-Z]+)(\d+)([A-Z]?)$', k)
+                if m and m.group(3): c = bron.get(m.group(1) + m.group(2))    # HB11A -> HB11
+            c = [p for p in (c or []) if l0 <= p[1] <= l1]
+            if c: break
         if c: pts.append(c)
     if pts:
         # de combinatie die het dichtst bij elkaar ligt: elke kandidaat als anker proberen
