@@ -10,7 +10,6 @@ WCS = 'https://geo.rijkswaterstaat.nl/services/ogc/gdr/bodemhoogte_1mtr/ows'
 # coverage: (peil m NAP, omschrijving, clip RD xmin,xmax,ymin,ymax)
 GEBIEDEN = {
     'WNN_n':     (-0.40, 'Noordzeekanaal/IJ (kanaalpeil NAP -0,40 m)', None),
-    'MN_noord':  (-0.40, 'IJsselmeer/Markermeer/IJmeer (winterpeil NAP -0,40 m)', (110000, 170000, 470000, 567459)),
     'MN_zuid':   (-0.40, 'Amsterdam-Rijnkanaal en Lek (NAP -0,40 m)', None),
     'WNZ_noord': (0.0, 'Nieuwe Waterweg/Nieuwe Maas/Hollandsche IJssel (t.o.v. NAP, getij)', None),
     'WNZ_zuid':  (0.0, 'Oude Maas/Noord/Dordtse wateren (t.o.v. NAP, getij)', None),
