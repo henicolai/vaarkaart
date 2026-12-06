@@ -6,6 +6,90 @@
   var VEILIG = 0.3;    // m kielspeling
   var MAXCEL = 6e6;
 
+  var BOEIEN = null, boeienLaden = null;
+  function boeien() {
+    if (BOEIEN) return Promise.resolve(BOEIEN);
+    if (!boeienLaden) boeienLaden = fetch('data/betonning.json?d=' + new Date().toISOString().slice(0, 10)).then(function (r) { return r.ok ? r.json() : { boeien: [] }; })
+      .then(function (d) {   // alleen effen rode en groene lateraalboeien/-bakens
+        BOEIEN = d.boeien.filter(function (b) { return b[4] === '3' || b[4] === '4'; }).map(function (b) { return [b[0], b[1], b[4] === '3' ? 'R' : 'G']; });
+        return BOEIEN;
+      }).catch(function () { BOEIEN = []; return BOEIEN; });
+    return boeienLaden;
+  }
+
+  // Stuurboord houden langs de echte boeien: blijf ~70 m binnen de boeienlijn aan stuurboord
+  // (rood of groen, afhankelijk van de vaarrichting; aan bakboord moet de andere kleur liggen).
+  function langsBoeien(R, P, min, kx, ky, x0, y0, B) {
+    if (P.length < 2 || !B.length) return P;
+    // verdelen in stukken van hooguit ~700 m
+    var Q = [P[0]];
+    for (var k = 1; k < P.length; k++) {
+      var a = P[k - 1], b = P[k], L = Math.hypot((b[0] - a[0]) * kx, (b[1] - a[1]) * ky), n = Math.max(1, Math.ceil(L / 700));
+      for (var m = 1; m <= n; m++) Q.push([a[0] + (b[0] - a[0]) * m / n, a[1] + (b[1] - a[1]) * m / n]);
+    }
+    // boeien in celcoördinaten binnen het raster
+    var bc = [];
+    B.forEach(function (b) {
+      var x = (b[1] - IDX.lon0) / IDX.dx - x0, y = (IDX.lat1 - b[0]) / IDX.dy - y0;
+      if (x > -20 && y > -20 && x < R.w + 20 && y < R.h + 20) bc.push([x, y, b[2]]);
+    });
+    if (!bc.length) return P;
+    var BINNEN = 70, ZOEK = 700;
+    var schuif = [];   // per stuk: verschuiving in meters naar stuurboord
+    for (var i = 0; i < Q.length - 1; i++) {
+      var a = Q[i], b = Q[i + 1];
+      var ux = (b[0] - a[0]) * kx, uy = (a[1] - b[1]) * ky, L = Math.hypot(ux, uy);   // oost, noord
+      if (L < 20) { schuif.push(null); continue; }
+      ux /= L; uy /= L;
+      var rx = uy, ry = -ux;                       // stuurboord (oost, noord)
+      var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+      var rechts = [], links = [];
+      bc.forEach(function (q) {
+        var ex = (q[0] - mx) * kx, ny = (my - q[1]) * ky;
+        var t = ex * ux + ny * uy, sd = ex * rx + ny * ry;
+        if (Math.abs(t) > L / 2 + 400 || Math.abs(sd) > ZOEK) return;
+        (sd > 0 ? rechts : links).push([sd, q[2], Math.abs(t)]);
+      });
+      if (!rechts.length) { schuif.push(null); continue; }
+      rechts.sort(function (p, q) { return p[0] - q[0]; }); links.sort(function (p, q) { return q[0] - p[0]; });
+      var kl = rechts[0][1];                        // kleur van de dichtstbijzijnde boei aan stuurboord
+      var sR = Math.min.apply(null, rechts.filter(function (p) { return p[1] === kl; }).map(function (p) { return p[0]; }));
+      var lk = links.filter(function (p) { return p[1] !== kl; });
+      if (links.length && links[0][1] === kl && (!lk.length || lk[0][0] < links[0][0])) { schuif.push(null); continue; }   // zelfde kleur aan beide kanten: geen geul
+      var sL = lk.length ? lk[0][0] : -Infinity;
+      var doel = sR - BINNEN;
+      if (sL > -Infinity) doel = Math.max(doel, Math.min(sL + BINNEN, (sL + sR) / 2));
+      schuif.push({ s: doel, cx: rx / kx, cy: -ry / ky });
+    }
+    function verschuif(k) {   // punt k: gemiddelde van de aangrenzende stukken
+      if (k === 0 || k === Q.length - 1) return Q[k];
+      var A = schuif[k - 1], C = schuif[k], sx = 0, sy = 0, n = 0;
+      [A, C].forEach(function (q) { if (q) { sx += q.cx * q.s; sy += q.cy * q.s; n++; } });
+      return n ? [Q[k][0] + sx / n, Q[k][1] + sy / n] : Q[k];
+    }
+    var U = Q.map(function (q, k) { return verschuif(k); });
+    // waar het verschoven stuk niet bevaarbaar is: terug naar het oorspronkelijke punt
+    for (var z = 0; z < 3; z++) {
+      for (var k2 = 1; k2 < U.length - 1; k2++) {
+        if (!zichtF(R, U[k2 - 1][0], U[k2 - 1][1], U[k2][0], U[k2][1], min) || !zichtF(R, U[k2][0], U[k2][1], U[k2 + 1][0], U[k2 + 1][1], min))
+          U[k2] = [(U[k2][0] + Q[k2][0]) / 2, (U[k2][1] + Q[k2][1]) / 2];
+      }
+    }
+    for (var k3 = 1; k3 < U.length - 1; k3++) {
+      if (!zichtF(R, U[k3 - 1][0], U[k3 - 1][1], U[k3][0], U[k3][1], min)) U[k3] = Q[k3];
+    }
+    // overbodige tussenpunten weg (vrijwel rechte lijn)
+    var V = [U[0]];
+    for (var k4 = 1; k4 < U.length - 1; k4++) {
+      var p0 = V[V.length - 1], p1 = U[k4], p2 = U[k4 + 1];
+      var ax2 = (p1[0] - p0[0]) * kx, ay2 = (p1[1] - p0[1]) * ky, bx2 = (p2[0] - p0[0]) * kx, by2 = (p2[1] - p0[1]) * ky;
+      var lb = Math.hypot(bx2, by2), afw = lb ? Math.abs(ax2 * by2 - ay2 * bx2) / lb : 0;
+      if (afw > 15 || !zichtF(R, p0[0], p0[1], p2[0], p2[1], min)) V.push(p1);
+    }
+    V.push(U[U.length - 1]);
+    return V;
+  }
+
   function index() {
     if (IDX) return Promise.resolve(IDX);
     if (!idxLaden) idxLaden = fetch('route/zee/index.json?v=2').then(function (r) { if (!r.ok) throw new Error('dieptegrid ' + r.status); return r.json(); })
@@ -276,7 +360,7 @@
     });
   };
   function zeeRouteM(A, B, boot, marge) {
-    return index().then(function () {
+    return Promise.all([index(), boeien()]).then(function () {
       var ax = gx(A.lon), ay = gy(A.lat), bx = gx(B.lon), by = gy(B.lat);
       var mx = Math.round(marge / IDX.dx), my = Math.round(marge / IDX.dy);
       var x0 = Math.min(ax, bx) - mx, x1 = Math.max(ax, bx) + mx, y0 = Math.min(ay, by) - my, y1 = Math.max(ay, by) + my;
@@ -296,7 +380,10 @@
           var stapM = Math.min(kx, ky) * 1.2;
           var kort = trek(R, pad, min, inGeul > pad.length * 0.2 ? Math.max(8, Math.round(3000 / stapM)) : 400);
           var kortXY = kort.map(function (c) { var i = c % R.w; return [i + 0.5, (c - i) / R.w + 0.5]; });
-          if (!window.vrRechtsHouden || window.vrRechtsHouden()) kortXY = rechtsHouden(R, kortXY, min, kx, ky);
+          if (!window.vrRechtsHouden || window.vrRechtsHouden()) {
+            kortXY = rechtsHouden(R, kortXY, min, kx, ky);
+            kortXY = langsBoeien(R, kortXY, min, kx, ky, x0, y0, BOEIEN || []);
+          }
           // kleine hoekjes en terugstapjes gladstrijken (alleen als de rechte lijn bevaarbaar is)
           for (var gl = 0; gl < 3; gl++) {
             for (var q2 = 1; q2 < kortXY.length - 1; q2++) {
