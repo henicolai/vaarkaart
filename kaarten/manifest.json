@@ -32,12 +32,8 @@
     "naam": "1811.5 Harlingen en aanloop (1:25.000)"
   },
   {
-    "bestand": "noordzee-zuid-1706.json",
-    "naam": "Zeeland en Belgische kust (NZZ 1706)"
-  },
-  {
-    "bestand": "waddenzee-ijsselmeer-hollandse-kust.json",
-    "naam": "Waddenzee, IJsselmeer en Hollandse kust (overzicht)"
+    "bestand": "nederlandse-kust-overzicht.json",
+    "naam": "Nederlandse kust: Zeeland tot Eems, Waddenzee en IJsselmeer (overzicht, diepte ENC 2026)"
   },
   {
     "bestand": "sneek-17.json",
