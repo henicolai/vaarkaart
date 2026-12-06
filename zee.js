@@ -257,11 +257,11 @@
     }
     return P;
   }
-  function trek(R, pad, min) {
+  function trek(R, pad, min, maxStap) {
     if (pad.length < 3) return pad;
     var uit = [pad[0]], i = 0;
     while (i < pad.length - 1) {
-      var j = Math.min(pad.length - 1, i + 400);
+      var j = Math.min(pad.length - 1, i + (maxStap || 400));
       while (j > i + 1 && !zicht(R, pad[i], pad[j], min)) j = Math.max(i + 1, j - Math.max(1, Math.floor((j - i) / 8)));
       uit.push(pad[j]); i = j;
     }
@@ -291,9 +291,20 @@
           var s = se[0], e = se[1];
           var pad = astar(R, s, e, min, kx, ky);
           if (!pad) continue;
-          var kort = trek(R, pad, min);
+          // in betonde geulen korte stukken (~3 km), zodat de route de geul volgt en rechts kan houden
+          var inGeul = 0; pad.forEach(function (c) { if (R.F[c] & 32) inGeul++; });
+          var stapM = Math.min(kx, ky) * 1.2;
+          var kort = trek(R, pad, min, inGeul > pad.length * 0.2 ? Math.max(8, Math.round(3000 / stapM)) : 400);
           var kortXY = kort.map(function (c) { var i = c % R.w; return [i + 0.5, (c - i) / R.w + 0.5]; });
           if (!window.vrRechtsHouden || window.vrRechtsHouden()) kortXY = rechtsHouden(R, kortXY, min, kx, ky);
+          // kleine hoekjes en terugstapjes gladstrijken (alleen als de rechte lijn bevaarbaar is)
+          for (var gl = 0; gl < 3; gl++) {
+            for (var q2 = 1; q2 < kortXY.length - 1; q2++) {
+              var p0 = kortXY[q2 - 1], p1 = kortXY[q2], p2 = kortXY[q2 + 1];
+              var l1 = Math.hypot((p1[0] - p0[0]) * kx, (p1[1] - p0[1]) * ky), l2 = Math.hypot((p2[0] - p1[0]) * kx, (p2[1] - p1[1]) * ky);
+              if (Math.min(l1, l2) < 250 && zichtF(R, p0[0], p0[1], p2[0], p2[1], min)) { kortXY.splice(q2, 1); q2--; }
+            }
+          }
           var lijn = [[A.lat, A.lon]].concat(kortXY.map(function (q) { return [IDX.lat1 - (q[1] + y0) * IDX.dy, IDX.lon0 + (q[0] + x0) * IDX.dx]; })).concat([[B.lat, B.lon]]);
           // ondiepste punt langs het pad
           var ond = 99, ondP = null, betond = 0, dammen = [];
