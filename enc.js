@@ -23,7 +23,7 @@
   function dieptekleur(d1) {
     if (d1 === undefined || d1 === null) return '#cfe6f5';
     if (d1 < 0) return '#bfd6a2';      // droogvallend
-    if (d1 < 2) return '#86c1e8';
+    if (d1 < 2) return '#6eb2e4';
     if (d1 < 5) return '#aed8f1';
     if (d1 < 10) return '#d0e9f8';
     return '#f1f8fd';
