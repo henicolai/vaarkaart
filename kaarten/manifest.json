@@ -36,16 +36,8 @@
     "naam": "Zeeland en Belgische kust (NZZ 1706)"
   },
   {
-    "bestand": "ijsselmeer-waddenzee-west.json",
-    "naam": "IJsselmeer en Waddenzee West (overzicht 2017)"
-  },
-  {
-    "bestand": "waddenzee-oost.json",
-    "naam": "Waddenzee oost en Eems (overzicht 2017)"
-  },
-  {
-    "bestand": "noordzee-noord-1706.json",
-    "naam": "Hollandse kust: Hoek van Holland–Den Helder (NZN 1706)"
+    "bestand": "waddenzee-ijsselmeer-hollandse-kust.json",
+    "naam": "Waddenzee, IJsselmeer en Hollandse kust (overzicht)"
   },
   {
     "bestand": "sneek-17.json",
