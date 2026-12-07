@@ -231,6 +231,7 @@
   const GEBIED = {
     'Wadden':     [[52.92, 4.72], [53.58, 7.05]],
     'IJsselmeer': [[52.45, 5.02], [53.08, 5.95]],
+    'Friese meren': [[52.84, 5.40], [53.22, 6.10]],
   };
   function zetLaag(id, aan) {
     const cb = $(id);
