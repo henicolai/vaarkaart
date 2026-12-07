@@ -227,6 +227,11 @@
     'IJsselmeer':   { 'toggle-overzicht': 1, 'toggle-enc': 0, 'toggle-pdok': 0, 'toggle-bathy': 0, 'toggle-boeinamen': 1, 'toggle-vastebakens': 1, 'toggle-dieptestaat': 0, 'toggle-wantijen': 0, 'toggle-stroom': 0, 'toggle-wind': 1, 'toggle-havens': 1, 'toggle-marrekrite': 0, 'toggle-tank': 1 },
     'Zee':          { 'toggle-overzicht': 0, 'toggle-enc': 1, 'toggle-pdok': 0, 'toggle-bathy': 0, 'toggle-boeinamen': 0, 'toggle-vastebakens': 0, 'toggle-dieptestaat': 1, 'toggle-wantijen': 0, 'toggle-stroom': 1, 'toggle-wind': 1, 'toggle-havens': 1, 'toggle-marrekrite': 0 },
   };
+  // Bij deze voorkeuzes ook de kaart naar het gebied verplaatsen
+  const GEBIED = {
+    'Wadden':     [[52.92, 4.72], [53.58, 7.05]],
+    'IJsselmeer': [[52.45, 5.02], [53.08, 5.95]],
+  };
   function zetLaag(id, aan) {
     const cb = $(id);
     if (!cb || cb.checked === !!aan) return;
@@ -254,6 +259,11 @@
       b.addEventListener('click', () => {
         Object.entries(VOORKEUZES[naam]).forEach(([id, aan]) => zetLaag(id, aan));
         opslaan('vaarkaart_voorkeuze', naam);
+        if (GEBIED[naam]) {
+          if (volgModus !== 'vrij') zetVolg('vrij', false);
+          map.fitBounds(GEBIED[naam]);
+          if (telefoon.matches) zetPaneel(false);
+        }
         rij.querySelectorAll('button').forEach(x => x.classList.toggle('actief', x === b));
         if (typeof notify === 'function') notify('Kaartlagen voor ' + naam);
       });
