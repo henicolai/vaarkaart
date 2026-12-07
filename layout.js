@@ -399,7 +399,7 @@
     if (volgKnop) { volgKnop.innerHTML = info[0]; volgKnop.title = info[1]; volgKnop.classList.toggle('aan', m !== 'vrij'); }
     zetOrientatie(m === 'koers' ? 'course' : 'north');
     if (doorKlik) {
-      if (m !== 'vrij' && typeof posMarker !== 'undefined' && posMarker) map.setView(posMarker.getLatLng(), Math.max(map.getZoom(), 14));
+      if (m !== 'vrij' && typeof posMarker !== 'undefined' && posMarker) map.setView(posMarker.getLatLng(), 10);
       else if (m !== 'vrij' && typeof notify === 'function') notify('Nog geen GPS-positie — de kaart volgt zodra die er is');
       if (typeof notify === 'function') notify({ vrij: 'Kaart vrij', volgen: 'Positie volgen', koers: 'Positie volgen, koers boven' }[m]);
     }
