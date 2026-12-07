@@ -2,7 +2,7 @@
 """Provinciale betonning van Fryslân (publiek domein) -> data/betonning-fryslan.json.
 Zelfde rij-indeling als data/betonning.json (zie scripts/betonning.py):
 [lat, lon, naam, vorm, kleur, patroon, topteken, toptekenkleur, licht, vaarwater-index, functie, sectoren]
-Positie uit X/Y (RD in centimeters); de WGS84-geometrie van de dienst ligt ~100 m verschoven.
+Positie uit X/Y (RD, in cm of mm); de WGS84-geometrie van de dienst ligt ~100 m verschoven.
 Seizoensbetonning (vogelrustgebieden 1 okt-1 apr, snelvaargebieden 30 apr-1 okt) alleen in het seizoen.
 Marboeien (meerboei) staan al in de Marrekrite-laag en worden overgeslagen."""
 import json, os, re, sys, time, urllib.request
@@ -120,7 +120,10 @@ def main():
             overgeslagen[t] = overgeslagen.get(t, 0) + 1
             continue
         try:
-            lat, lon = rd2wgs(float(p['X']) / 100, float(p['Y']) / 100)
+            x, y = float(p['X']), float(p['Y'])
+            while x > 300000: x /= 10            # X/Y staan in de dienst met wisselende schaal (cm of mm)
+            while y > 650000: y /= 10
+            lat, lon = rd2wgs(x, y)
         except (KeyError, TypeError, ValueError):
             continue
         if not (52.7 < lat < 53.6 and 4.8 < lon < 6.5):
