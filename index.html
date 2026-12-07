@@ -823,7 +823,7 @@
         <div id="rp-extern" style="display:none;margin-top:8px;display:flex;flex-direction:column;gap:4px;">
           <div style="font-size:10px;color:var(--muted);text-align:center;margin-bottom:2px;">Open in externe navigator</div>
           <div style="display:flex;gap:4px;">
-            <button class="btn btn-ghost" onclick="rpOpenNavionics()" style="flex:1;font-size:11px;">🗺 Navionics</button>
+            <button class="btn btn-ghost" onclick="rpOpenGoogleMaps()" style="flex:1;font-size:11px;">🗺 Google Maps</button>
             <button class="btn btn-ghost" onclick="rpExportGPX()" style="flex:1;font-size:11px;">📥 Export GPX</button>
           </div>
         </div>
@@ -2691,9 +2691,12 @@ function rpVerwijderTussen(i) {
   if (rpStart && rpEind) rpBerekenRoute();
 }
 
-function rpOpenNavionics() {
+function rpOpenGoogleMaps() {
   if (!rpStart || !rpEind) { notify('Stel eerst start en eindpunt in'); return; }
-  window.open(`https://webapp.navionics.com/#boating@8&map=&wp=blk!${rpStart.lat}!${rpStart.lon}&wp=blk!${rpEind.lat}!${rpEind.lon}`, '_blank');
+  const p = q => q.lat.toFixed(6) + ',' + q.lon.toFixed(6);
+  let url = 'https://www.google.com/maps/dir/?api=1&origin=' + p(rpStart) + '&destination=' + p(rpEind);
+  if (rpTussen.length) url += '&waypoints=' + encodeURIComponent(rpTussen.slice(0, 9).map(p).join('|'));
+  window.open(url, '_blank');
 }
 
 function rpOpenOpenCPN() {
