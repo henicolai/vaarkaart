@@ -492,7 +492,34 @@
     werkNavBij();
   };
 
+  // ── EERSTE KEER: WELKOM MET INSTELLINGEN EN HANDLEIDING ──
+  function welkom() {
+    if (lees('vaarkaart_welkom', '')) return;
+    const w = document.createElement('div');
+    w.id = 'vk-welkom';
+    w.innerHTML =
+      '<div class="vk-welkom-kaart">' +
+      '<div class="vk-welkom-titel">⚓ Welkom bij VaarKaart</div>' +
+      '<p>Stel eerst je boot (diepgang, hoogte, snelheid) en eenheden in en kijk even in de handleiding. Je vindt ze later altijd terug onder <b>☰ Meer</b>.</p>' +
+      '<button type="button" class="btn" data-a="inst">⚙ Instellingen</button>' +
+      '<button type="button" class="btn" data-a="hand">📖 Handleiding</button>' +
+      '<button type="button" class="btn btn-ghost" data-a="lagen">🗂 Kaartlagen kiezen (Wadden, Friese meren, IJsselmeer, Zee)</button>' +
+      '<button type="button" class="btn btn-ghost vk-welkom-later" data-a="later">Later</button>' +
+      '</div>';
+    document.body.appendChild(w);
+    const sluit = () => { opslaan('vaarkaart_welkom', '1'); w.remove(); };
+    w.addEventListener('click', e => {
+      const a = e.target.closest('button') ? e.target.closest('button').dataset.a : (e.target === w ? 'later' : '');
+      if (!a) return;
+      sluit();
+      if (a === 'inst' && typeof toggleInstellingen === 'function') toggleInstellingen();
+      if (a === 'hand') window.open('handleiding.html', '_blank');
+      if (a === 'lagen') kiesTab('kaart', true);
+    });
+  }
+
   pasModusToe();
   toonTab(actieveTab);
+  setTimeout(welkom, 800);
   werkGetijBij();
 })();
