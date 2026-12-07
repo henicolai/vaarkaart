@@ -900,6 +900,14 @@
       </div>
 
       <div class="toggle-row">
+        <span class="toggle-label">Marrekrite-ligplaatsen</span>
+        <label class="toggle">
+          <input type="checkbox" id="toggle-marrekrite" onchange="toggleMarrekrite(this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-row">
         <span class="toggle-label">Stroompijlen op kaart</span>
         <label class="toggle">
           <input type="checkbox" id="toggle-stroom" checked onchange="toggleStroomlaag(this.checked)">
@@ -3617,6 +3625,50 @@ function betonPopup(r) {
   const dt = (_beton.gemaakt || '').slice(0, 10).split('-').reverse().join('-');
   return h + `<br><small style="color:#5b6573">Bron: Rijkswaterstaat, vaarwegmarkeringen${dt ? ' (opgehaald ' + dt + ')' : ''}. Geen verantwoordelijkheid voor onjuistheid of onvolledigheid.</small>`;
 }
+
+// ── MARREKRITE-LIGPLAATSEN (provincie Fryslân, publiek domein) ──
+const marrekriteLaag = L.layerGroup();
+let marrekriteAan = false, _marrekrite, _marrekriteTimer = null;
+async function toggleMarrekrite(aan) {
+  marrekriteAan = aan;
+  if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-marrekrite', aan);
+  if (aan) {
+    marrekriteLaag.addTo(map); map.on('moveend', _marrekriteBeweging); await tekenMarrekrite();
+  } else { map.removeLayer(marrekriteLaag); map.off('moveend', _marrekriteBeweging); }
+}
+function _marrekriteBeweging() { clearTimeout(_marrekriteTimer); _marrekriteTimer = setTimeout(() => { if (marrekriteAan) tekenMarrekrite(); }, 250); }
+function marrekritePopup(r) {
+  const jn = v => v === 'ja' ? 'ja' : v === 'nee' ? 'nee' : '?';
+  const soort = (r[5] || 'ligplaats').replace(/^./, c => c.toUpperCase());
+  const naam = (r[3] || '') + (r[4] && r[4] !== r[3] ? ' (' + r[4] + ')' : '');
+  const veilig = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  return `<b>Marrekrite ${veilig(r[2])}</b><br>${veilig(naam)}<br>${veilig(soort)}` +
+    (r[5] === 'boei' ? '' : `<br>Kamperen: ${jn(r[7])} · Container: ${jn(r[8])} · Walverbinding: ${jn(r[9])}`) +
+    `<br><small style="color:#5b6573">Gratis aanleggen, maximaal 3 dagen achter elkaar. Bron: provincie Fryslân / Marrekrite.</small>` +
+    `<br><button onclick="rpRouteHierheen(${r[0]},${r[1]},'Marrekrite ${veilig(r[2])}')" style="margin-top:6px;padding:4px 10px;border:none;border-radius:6px;background:#1d7fa8;color:#fff;font-weight:600;cursor:pointer">Route hierheen</button>`;
+}
+async function tekenMarrekrite() {
+  const z = map.getZoom();
+  marrekriteLaag.clearLayers();
+  if (z < 10) { notify('Zoom verder in voor de Marrekrite-ligplaatsen'); return; }
+  if (_marrekrite === undefined) {
+    try { const r = await fetch('./data/marrekrite.json?d=' + new Date().toISOString().slice(0, 10)); _marrekrite = r.ok ? (await r.json()).ligplaatsen : null; }
+    catch (e) { _marrekrite = null; }
+  }
+  if (!_marrekrite || !marrekriteAan) return;
+  const b = map.getBounds().pad(0.1), nz = (instellingen && instellingen.naamZoom) || 14;
+  _marrekrite.filter(r => b.contains([r[0], r[1]])).forEach(r => {
+    const boei = r[5] === 'boei';
+    const sym = boei
+      ? '<div style="width:12px;height:12px;border-radius:50%;background:#1565c0;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.45)"></div>'
+      : '<div style="width:15px;height:15px;border-radius:3px;background:#1565c0;border:1.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.45);color:#fff;font:700 10px/15px system-ui,sans-serif;text-align:center">M</div>';
+    const label = z >= nz ? `<span style="position:absolute;left:18px;top:0;font-size:10px;font-weight:600;color:#0d47a1;background:rgba(255,255,255,.85);padding:0 4px;border-radius:3px;white-space:nowrap">${r[2]}</span>` : '';
+    const m = L.marker([r[0], r[1]], { zIndexOffset: 250, icon: L.divIcon({ className: '', html: `<div style="position:relative">${sym}${label}</div>`, iconSize: [16, 16], iconAnchor: [8, 8] }) });
+    m.on('click', () => m.bindPopup(marrekritePopup(r), { maxWidth: 260 }).openPopup());
+    marrekriteLaag.addLayer(m);
+  });
+}
+try { if (typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-marrekrite']) { document.getElementById('toggle-marrekrite').checked = true; setTimeout(() => toggleMarrekrite(true), 1400); } } catch (e) {}
 
 // Korte omschrijving voor lijsten: "rood stomp", "N-kardinaal", "Havenlicht"
 function betonKort(r) {
