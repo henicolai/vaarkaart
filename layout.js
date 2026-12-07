@@ -54,7 +54,7 @@
   // Tabrij bovenin het zijpaneel (tablet/computer) en onderbalk (telefoon)
   const greep = document.createElement('div');
   greep.id = 'vk-greep';
-  greep.innerHTML = '<span></span>';
+  greep.innerHTML = '<span></span><button type="button" id="vk-greep-x">✕ Sluiten</button>';
   greep.title = 'Sleep om het paneel groter of kleiner te maken';
   const tabrij = document.createElement('div');
   tabrij.id = 'vk-tabrij';
@@ -118,8 +118,9 @@
   (function () {
     let startY = 0, startH = 0, bezig = false;
     const hoogte = () => sidebar.getBoundingClientRect().height;
+    greep.querySelector('#vk-greep-x').addEventListener('click', e => { e.stopPropagation(); zetPaneel(false); sidebar.style.height = ''; });
     greep.addEventListener('pointerdown', e => {
-      if (!telefoon.matches) return;
+      if (!telefoon.matches || e.target.id === 'vk-greep-x') return;
       bezig = true; startY = e.clientY; startH = hoogte();
       sidebar.style.transition = 'none';
       greep.setPointerCapture(e.pointerId);
@@ -141,6 +142,17 @@
     greep.addEventListener('pointerup', los);
     greep.addEventListener('pointercancel', los);
   })();
+
+  // Werkelijke schermhoogte bijhouden (adresbalk van de browser telt niet mee)
+  function zetHoogte() {
+    const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    document.documentElement.style.setProperty('--vk-hoogte', Math.round(h) + 'px');
+    if (map && map.invalidateSize) map.invalidateSize();
+  }
+  window.addEventListener('resize', zetHoogte);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', zetHoogte);
+  window.addEventListener('orientationchange', () => setTimeout(zetHoogte, 300));
+  zetHoogte();
 
   function pasModusToe() {
     document.body.classList.toggle('vk-telefoon', telefoon.matches);

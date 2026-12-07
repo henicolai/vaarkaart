@@ -1,4 +1,6 @@
 /* layout.css — tabbladen, statusbalk, kaartknoppen, navigatiebalk */
+/* Hoogte = zichtbaar deel van het scherm (in de browser valt 100vh onder de adresbalk/werkbalk) */
+body { height: 100vh; height: 100dvh; height: var(--vk-hoogte, 100dvh); }
 .vk-verborgen { display: none !important; }
 .sidebar > .menu-groep { display: none !important; }
 #vk-greep { display: none; }
@@ -90,6 +92,8 @@
   }
   body.vk-paneel-open #sidebar.sidebar { transform: none; }
   #vk-greep { display: flex; position: sticky; top: 0; z-index: 6; justify-content: center; align-items: center; height: 22px; background: var(--deep); cursor: grab; touch-action: none; }
+  #vk-greep { height: 34px !important; }
+  #vk-greep-x { position: absolute; right: 8px; top: 3px; background: none; border: 1px solid var(--border); border-radius: 6px; color: var(--teal); font-size: 12px; padding: 2px 10px; cursor: pointer; }
   #vk-greep span { width: 44px; height: 5px; border-radius: 3px; background: rgba(0,200,200,0.45); }
   #vk-status { left: 8px; right: 50px; transform: none; max-width: none; top: 8px; overflow-x: auto; }
   .vk-s { padding: 3px 8px; font-size: 16px; }
