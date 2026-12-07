@@ -225,7 +225,7 @@
     'Wadden':       { 'toggle-overzicht': 1, 'toggle-enc': 0, 'toggle-pdok': 0, 'toggle-bathy': 0, 'toggle-boeinamen': 1, 'toggle-vastebakens': 1, 'toggle-dieptestaat': 1, 'toggle-wantijen': 1, 'toggle-stroom': 1, 'toggle-havens': 1, 'toggle-marrekrite': 0 },
     'Friese meren': { 'toggle-overzicht': 0, 'toggle-enc': 0, 'toggle-pdok': 1, 'toggle-bathy': 1, 'toggle-boeinamen': 0, 'toggle-vastebakens': 0, 'toggle-dieptestaat': 0, 'toggle-wantijen': 0, 'toggle-stroom': 0, 'toggle-havens': 1, 'toggle-marrekrite': 1, 'toggle-tank': 1, 'toggle-stremmingen': 1 },
     'IJsselmeer':   { 'toggle-overzicht': 1, 'toggle-enc': 0, 'toggle-pdok': 0, 'toggle-bathy': 0, 'toggle-boeinamen': 1, 'toggle-vastebakens': 1, 'toggle-dieptestaat': 0, 'toggle-wantijen': 0, 'toggle-stroom': 0, 'toggle-havens': 1, 'toggle-marrekrite': 0, 'toggle-tank': 1 },
-    'Zee':          { 'toggle-overzicht': 0, 'toggle-enc': 1, 'toggle-pdok': 0, 'toggle-bathy': 0, 'toggle-boeinamen': 1, 'toggle-vastebakens': 1, 'toggle-dieptestaat': 0, 'toggle-wantijen': 0, 'toggle-stroom': 1, 'toggle-wind': 1, 'toggle-havens': 1, 'toggle-marrekrite': 0 },
+    'Zee':          { 'toggle-overzicht': 0, 'toggle-enc': 1, 'toggle-pdok': 0, 'toggle-bathy': 0, 'toggle-boeinamen': 0, 'toggle-vastebakens': 0, 'toggle-dieptestaat': 0, 'toggle-wantijen': 0, 'toggle-stroom': 1, 'toggle-wind': 1, 'toggle-havens': 1, 'toggle-marrekrite': 0 },
   };
   function zetLaag(id, aan) {
     const cb = $(id);
