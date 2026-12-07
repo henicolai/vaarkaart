@@ -276,7 +276,7 @@
   balk.id = 'vk-status';
   balk.innerHTML =
     '<span class="vk-s" id="vk-s-snel" title="Snelheid over de grond">-- kn</span>' +
-    '<span class="vk-s" id="vk-s-koers" title="Koers over de grond">KOG ---°</span>' +
+    '<span class="vk-s" id="vk-s-koers" title="Koers over de grond (COG)">COG ---°</span>' +
     '<span class="vk-s vk-klik" id="vk-s-getij" title="Volgend hoog- of laagwater — tik voor getij">HW --:--</span>' +
     '<span class="vk-s vk-waarsch vk-klik" id="vk-s-waarsch" style="display:none"></span>';
   kaartEl.appendChild(balk);
@@ -463,7 +463,7 @@
   window.layoutPositie = function (lat, lon, speed, heading) {
     _pos = { lat, lon, speed: speed == null ? NaN : speed, heading };
     $('vk-s-snel').textContent = (typeof formatSnelheid === 'function' ? formatSnelheid(speed) : '--') + ' ' + eenheidSnelheid();
-    $('vk-s-koers').textContent = 'KOG ' + (heading != null && !isNaN(heading) && speed > 0.3 ? Math.round(heading).toString().padStart(3, '0') + '°' : '---°');
+    $('vk-s-koers').textContent = 'COG ' + (heading != null && !isNaN(heading) && speed > 0.3 ? Math.round(heading).toString().padStart(3, '0') + '°' : '---°');
     if (volgModus !== 'vrij') map.panTo([lat, lon], { animate: true });
     werkNavBij();
   };
