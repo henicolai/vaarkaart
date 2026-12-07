@@ -2692,11 +2692,8 @@ function rpVerwijderTussen(i) {
 }
 
 function rpOpenGoogleMaps() {
-  if (!rpStart || !rpEind) { notify('Stel eerst start en eindpunt in'); return; }
-  const p = q => q.lat.toFixed(6) + ',' + q.lon.toFixed(6);
-  let url = 'https://www.google.com/maps/dir/?api=1&origin=' + p(rpStart) + '&destination=' + p(rpEind);
-  if (rpTussen.length) url += '&waypoints=' + encodeURIComponent(rpTussen.slice(0, 9).map(p).join('|'));
-  window.open(url, '_blank');
+  if (!rpEind) { notify('Stel eerst een bestemming in'); return; }
+  window.open('https://www.google.com/maps/search/?api=1&query=' + rpEind.lat.toFixed(6) + ',' + rpEind.lon.toFixed(6), '_blank');
 }
 
 function rpOpenOpenCPN() {
