@@ -545,6 +545,7 @@
   .leaflet-norotate-pane { z-index: 500 !important; }
   .leaflet-popup-close-button { color: #333 !important; }
   </style>
+  <link rel="stylesheet" href="layout.css?v=1">
 </head>
 <body>
 
@@ -2068,6 +2069,7 @@ function onPosition(pos) {
   // Sla GPS positie op voor uur-navigatie
   window._laatsteGpsPositie = { lat, lon };
   window._eigenBeweging = { heading, speed };
+  if (window.layoutPositie) { try { layoutPositie(lat, lon, speed, heading); } catch (e) {} }
 
   // Getijden en stroom laden op basis van positie (tenzij een vast station gekozen is)
   if (sgKeuze() === 'auto') sgVerversen(false, 'gps');
@@ -6561,5 +6563,6 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW', e)));
 }
 </script>
+<script src="layout.js?v=1"></script>
 </body>
 </html>

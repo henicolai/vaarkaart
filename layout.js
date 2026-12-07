@@ -1,0 +1,474 @@
+// layout.js — indeling van VaarKaart
+// Fase 1: statusbalk op de kaart, kaartknoppen rechts (lagen, volgen), lagen in groepen met voorkeuzes
+// Fase 2: tabbladen Kaart · Route · Getij · Opnemen · Meer (telefoon: onderbalk + uitschuifpaneel,
+//         tablet/computer: vast zijpaneel met dezelfde tabbladen), één tijdschuif voor getij, stroom en wind
+// Fase 3: navigatiebalk tijdens een actieve route (volgende brug, resterende afstand, ETA)
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const sidebar = $('sidebar'), kaartEl = $('map');
+  if (!sidebar || !kaartEl || typeof map === 'undefined') return;
+  const opslaan = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const lees = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
+  const telefoon = window.matchMedia('(max-width: 760px)');
+  const eenheidAfstand = () => (instellingen.afstand === 'nm' ? 'NM' : 'km');
+  const eenheidSnelheid = () => (instellingen.snelheid === 'kmh' ? 'km/h' : 'kn');
+  const tijd = d => d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+  const duur = min => { min = Math.max(0, Math.round(min)); const u = Math.floor(min / 60); return (u ? u + 'u ' : '') + (min % 60) + 'm'; };
+  const komma = s => String(s).replace('.', ',');
+
+  // ── FASE 2: TABBLADEN ─────────────────────────────────────
+  const TABS = [
+    ['kaart', '🗺', 'Kaart'], ['route', '🧭', 'Route'], ['getij', '🌊', 'Getij'],
+    ['opnemen', '⏺', 'Opnemen'], ['meer', '☰', 'Meer'],
+  ];
+  const TAB_VAN = {
+    'Kaartlagen': 'kaart',
+    'Route plannen': 'route',
+    'Stroom en getij': 'getij', 'Wind': 'getij',
+    'Mijn positie': 'opnemen', 'Tocht opnemen': 'opnemen', 'Bewaarde tochten': 'opnemen',
+  };
+  const VOLGORDE_MEER = ['Havens', 'Bruggen en sluizen', 'Stremmingen', 'Wadplanner', 'GPX-bestand laden', 'Mijn zeekaarten'];
+  const secNaam = sec => {
+    const n = sec.querySelector(':scope > .sidebar-title .menu-naam');
+    return n ? n.textContent.replace(/^[^\p{L}\p{N}]+/u, '').trim() : '';
+  };
+  const secties = Array.from(sidebar.querySelectorAll(':scope > .sidebar-section'));
+  secties.forEach(sec => {
+    const n = secNaam(sec);
+    sec.dataset.tab = TAB_VAN[n] || 'meer';
+    if (!n) sec.classList.add('vk-meer-knoppen');   // Instellingen / Handleiding / Doneer
+  });
+  // Meer: knoppen bovenaan, daarna in vaste volgorde
+  const meer = secties.filter(s => s.dataset.tab === 'meer');
+  meer.sort((a, b) => {
+    const r = s => s.classList.contains('vk-meer-knoppen') ? -1 : (VOLGORDE_MEER.indexOf(secNaam(s)) + 1 || 99);
+    return r(a) - r(b);
+  });
+  meer.forEach(s => sidebar.appendChild(s));
+
+  // Externe GPS (Web Serial) alleen tonen waar het werkt (niet op iPhone/iPad)
+  const ser = $('btn-serial-gps');
+  if (ser && !('serial' in navigator)) ser.style.display = 'none';
+
+  // Tabrij bovenin het zijpaneel (tablet/computer) en onderbalk (telefoon)
+  const greep = document.createElement('div');
+  greep.id = 'vk-greep';
+  greep.innerHTML = '<span></span>';
+  greep.title = 'Sleep om het paneel groter of kleiner te maken';
+  const tabrij = document.createElement('div');
+  tabrij.id = 'vk-tabrij';
+  const tabbalk = document.createElement('nav');
+  tabbalk.id = 'vk-tabbalk';
+  TABS.forEach(([id, ic, naam]) => {
+    [tabrij, tabbalk].forEach(doel => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.dataset.tab = id;
+      b.innerHTML = '<span class="vk-ic">' + ic + '</span><span class="vk-tn">' + naam + '</span>';
+      b.addEventListener('click', () => kiesTab(id, doel === tabbalk));
+      doel.appendChild(b);
+    });
+  });
+  sidebar.insertBefore(tabrij, sidebar.firstChild);
+  sidebar.insertBefore(greep, sidebar.firstChild);
+  document.body.appendChild(tabbalk);
+
+  let actieveTab = lees('vaarkaart_tab', 'kaart');
+  if (!TABS.some(t => t[0] === actieveTab)) actieveTab = 'kaart';
+  let paneelOpen = false;
+
+  function openSectie(sec) {
+    if (!sec.classList.contains('menu-dicht')) return false;
+    const kop = sec.querySelector(':scope > .menu-kop');
+    if (kop) kop.click();
+    return true;
+  }
+  function toonTab(id) {
+    actieveTab = id;
+    opslaan('vaarkaart_tab', id);
+    let geopend = false;
+    sidebar.querySelectorAll(':scope > .sidebar-section').forEach(sec => {
+      const hier = sec.dataset.tab === id;
+      sec.classList.toggle('vk-verborgen', !hier);
+      if (hier && id !== 'meer' && sec.querySelector(':scope > .menu-kop') && openSectie(sec)) geopend = true;
+    });
+    document.querySelectorAll('#vk-tabrij button, #vk-tabbalk button').forEach(b =>
+      b.classList.toggle('actief', b.dataset.tab === id && (!telefoon.matches || paneelOpen)));
+    sidebar.scrollTop = 0;
+    if (geopend) setTimeout(() => { sidebar.scrollTop = 0; }, 450);
+    if (id === 'getij') synchroniseerTijdschuif();
+  }
+  function zetPaneel(open) {
+    paneelOpen = open;
+    document.body.classList.toggle('vk-paneel-open', open);
+    toonTab(actieveTab);
+  }
+  function kiesTab(id, vanOnderbalk) {
+    if (telefoon.matches && vanOnderbalk) {
+      if (paneelOpen && actieveTab === id) { zetPaneel(false); return; }
+      actieveTab = id; zetPaneel(true); return;
+    }
+    if (telefoon.matches) zetPaneel(true);
+    if (sidebar.classList.contains('collapsed') && typeof toggleSidebar === 'function') toggleSidebar();
+    toonTab(id);
+  }
+  window.vkOpenTab = id => kiesTab(id, false);
+
+  // Paneel slepen (telefoon): hoogte aanpassen, naar beneden vegen = sluiten
+  (function () {
+    let startY = 0, startH = 0, bezig = false;
+    const hoogte = () => sidebar.getBoundingClientRect().height;
+    greep.addEventListener('pointerdown', e => {
+      if (!telefoon.matches) return;
+      bezig = true; startY = e.clientY; startH = hoogte();
+      sidebar.style.transition = 'none';
+      greep.setPointerCapture(e.pointerId);
+    });
+    greep.addEventListener('pointermove', e => {
+      if (!bezig) return;
+      const h = Math.max(80, Math.min(window.innerHeight * 0.9, startH - (e.clientY - startY)));
+      sidebar.style.height = h + 'px';
+    });
+    const los = e => {
+      if (!bezig) return;
+      bezig = false;
+      sidebar.style.transition = '';
+      const h = hoogte(), vh = window.innerHeight, dy = e.clientY - startY;
+      if (Math.abs(dy) < 6) { zetPaneel(false); sidebar.style.height = ''; return; }   // tikken = sluiten
+      if (h < vh * 0.25) { zetPaneel(false); sidebar.style.height = ''; return; }
+      sidebar.style.height = (h > vh * 0.62 ? 88 : 48) + 'vh';
+    };
+    greep.addEventListener('pointerup', los);
+    greep.addEventListener('pointercancel', los);
+  })();
+
+  function pasModusToe() {
+    document.body.classList.toggle('vk-telefoon', telefoon.matches);
+    if (telefoon.matches) { sidebar.classList.remove('collapsed'); zetPaneel(false); }
+    else { sidebar.style.height = ''; zetPaneel(true); }
+    setTimeout(() => map.invalidateSize(), 300);
+  }
+  if (telefoon.addEventListener) telefoon.addEventListener('change', pasModusToe);
+  else if (telefoon.addListener) telefoon.addListener(pasModusToe);
+
+  // ── FASE 2: ÉÉN TIJDSCHUIF VOOR GETIJ, STROOM EN WIND ─────
+  const tijdSec = document.createElement('div');
+  tijdSec.className = 'sidebar-section vk-tijd';
+  tijdSec.dataset.tab = 'getij';
+  tijdSec.innerHTML =
+    '<div class="vk-tijd-kop"><span>⏱ Tijdstip</span><b id="vk-tijd-label">Nu</b>' +
+    '<button type="button" class="btn btn-ghost" id="vk-tijd-nu">Nu</button></div>' +
+    '<input type="range" id="vk-tijd" min="-12" max="48" step="1" value="0">' +
+    '<div class="vk-tijd-schaal"><span>−12 u</span><span>nu</span><span>+24 u</span><span>+48 u</span></div>' +
+    '<div id="vk-tijd-noot" class="vk-tijd-noot">Geldt voor stroompijlen, stroom bij jou en windpijlen.</div>';
+  const eersteGetij = sidebar.querySelector(':scope > .sidebar-section[data-tab="getij"]');
+  sidebar.insertBefore(tijdSec, eersteGetij || null);
+  // Oude losse ◀ ▶ knoppen van wind en stroom verbergen
+  ['windUurStap(-1)', 'stroomUurStap(-1)'].forEach(f => {
+    const b = sidebar.querySelector('button[onclick="' + f + '"]');
+    if (b && b.parentElement) b.parentElement.style.display = 'none';
+  });
+  const schuif = $('vk-tijd');
+  function tijdTekst(u) {
+    if (!u) return 'Nu';
+    const d = new Date(Date.now() + u * 3600000);
+    d.setMinutes(0);
+    return (u > 0 ? '+' : '−') + Math.abs(u) + ' u · ' + d.toLocaleDateString('nl-NL', { weekday: 'short' }) + ' ' + tijd(d);
+  }
+  function synchroniseerTijdschuif() {
+    if (typeof windUurOffset === 'undefined') return;
+    const u = windUurOffset;
+    schuif.value = u;
+    $('vk-tijd-label').textContent = tijdTekst(u);
+  }
+  function zetTijd(u) {
+    u = Math.max(-12, Math.min(48, Math.round(u)));
+    $('vk-tijd-label').textContent = tijdTekst(u);
+    try {
+      const w = Math.max(-6, Math.min(72, u));
+      if (typeof windUurStap === 'function' && w !== windUurOffset) windUurStap(w - windUurOffset);
+      const s = Math.max(-12, Math.min(12, u));
+      if (typeof stroomUurStap === 'function' && s !== stroomUurOffset) stroomUurStap(s - stroomUurOffset);
+    } catch (e) {}
+    const noot = [];
+    if (u > 12) noot.push('stroom toont de stand van +12 u (verder vooruit is er geen stroomverwachting)');
+    if (u < -6) noot.push('wind toont −6 u');
+    $('vk-tijd-noot').textContent = noot.length ? 'Let op: ' + noot.join('; ') + '.' : 'Geldt voor stroompijlen, stroom bij jou en windpijlen.';
+  }
+  schuif.addEventListener('input', () => { $('vk-tijd-label').textContent = tijdTekst(+schuif.value); });
+  schuif.addEventListener('change', () => zetTijd(+schuif.value));
+  $('vk-tijd-nu').addEventListener('click', () => { schuif.value = 0; zetTijd(0); });
+
+  // ── FASE 1: LAGEN IN GROEPEN + VOORKEUZES ─────────────────
+  const lagenSec = secties.find(s => secNaam(s) === 'Kaartlagen');
+  const lagenInhoud = lagenSec && lagenSec.querySelector(':scope > .menu-inhoud');
+  const GROEPEN = [
+    ['Ondergrond', ['toggle-overzicht', 'toggle-enc', 'toggle-enc-binnen', 'toggle-pdok', 'toggle-sat', 'toggle-sea', 'toggle-bathy']],
+    ['Navigatie', ['toggle-boeinamen', 'toggle-vastebakens', 'toggle-ais', 'toggle-ais-varend']],
+    ['Wad, getij en weer', ['toggle-dieptestaat', 'toggle-wantijen', 'toggle-stroom', 'toggle-wind']],
+    ['Voorzieningen', ['toggle-havens', 'toggle-marrekrite', 'toggle-tank']],
+    ['Waarschuwingen', ['toggle-stremmingen', 'toggle-hinder']],
+  ];
+  const VOORKEUZES = {
+    'Wadden':       { 'toggle-overzicht': 1, 'toggle-enc': 0, 'toggle-pdok': 0, 'toggle-bathy': 0, 'toggle-boeinamen': 1, 'toggle-vastebakens': 1, 'toggle-dieptestaat': 1, 'toggle-wantijen': 1, 'toggle-stroom': 1, 'toggle-havens': 1, 'toggle-marrekrite': 0 },
+    'Friese meren': { 'toggle-overzicht': 0, 'toggle-enc': 0, 'toggle-pdok': 1, 'toggle-bathy': 1, 'toggle-boeinamen': 0, 'toggle-vastebakens': 0, 'toggle-dieptestaat': 0, 'toggle-wantijen': 0, 'toggle-stroom': 0, 'toggle-havens': 1, 'toggle-marrekrite': 1, 'toggle-tank': 1, 'toggle-stremmingen': 1 },
+    'IJsselmeer':   { 'toggle-overzicht': 1, 'toggle-enc': 0, 'toggle-pdok': 0, 'toggle-bathy': 0, 'toggle-boeinamen': 1, 'toggle-vastebakens': 1, 'toggle-dieptestaat': 0, 'toggle-wantijen': 0, 'toggle-stroom': 0, 'toggle-havens': 1, 'toggle-marrekrite': 0, 'toggle-tank': 1 },
+    'Zee':          { 'toggle-overzicht': 0, 'toggle-enc': 1, 'toggle-pdok': 0, 'toggle-bathy': 0, 'toggle-boeinamen': 1, 'toggle-vastebakens': 1, 'toggle-dieptestaat': 0, 'toggle-wantijen': 0, 'toggle-stroom': 1, 'toggle-wind': 1, 'toggle-havens': 1, 'toggle-marrekrite': 0 },
+  };
+  function zetLaag(id, aan) {
+    const cb = $(id);
+    if (!cb || cb.checked === !!aan) return;
+    cb.checked = !!aan;
+    cb.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  if (lagenInhoud) {
+    const rijVan = id => { const cb = $(id); return cb ? cb.closest('.toggle-row') : null; };
+    // Elk los element (legenda, status) hoort bij de schakelaar ervoor
+    const kinderen = Array.from(lagenInhoud.children);
+    const bijRij = new Map();
+    let vorige = null;
+    kinderen.forEach(k => {
+      if (k.classList.contains('toggle-row')) { vorige = k; bijRij.set(k, []); }
+      else if (vorige) bijRij.get(vorige).push(k);
+    });
+    // Voorkeuzes
+    const vk = document.createElement('div');
+    vk.className = 'vk-voorkeuzes';
+    vk.innerHTML = '<div class="vk-groepkop">Snel kiezen</div>';
+    const rij = document.createElement('div'); rij.className = 'vk-voorkeuze-knoppen';
+    Object.keys(VOORKEUZES).forEach(naam => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn btn-ghost'; b.textContent = naam;
+      b.addEventListener('click', () => {
+        Object.entries(VOORKEUZES[naam]).forEach(([id, aan]) => zetLaag(id, aan));
+        opslaan('vaarkaart_voorkeuze', naam);
+        rij.querySelectorAll('button').forEach(x => x.classList.toggle('actief', x === b));
+        if (typeof notify === 'function') notify('Kaartlagen voor ' + naam);
+      });
+      if (lees('vaarkaart_voorkeuze', '') === naam) b.classList.add('actief');
+      rij.appendChild(b);
+    });
+    vk.appendChild(rij);
+    lagenInhoud.insertBefore(vk, lagenInhoud.firstChild);
+    GROEPEN.forEach(([titel, ids]) => {
+      const g = document.createElement('div');
+      g.className = 'vk-lagengroep';
+      g.innerHTML = '<div class="vk-groepkop">' + titel + '</div>';
+      ids.forEach(id => {
+        const r = rijVan(id); if (!r) return;
+        g.appendChild(r);
+        (bijRij.get(r) || []).forEach(x => g.appendChild(x));
+      });
+      if (g.children.length > 1) lagenInhoud.appendChild(g);
+    });
+    // Wat overblijft (onbekende schakelaars) achteraan houden
+    kinderen.forEach(k => { if (k.parentElement === lagenInhoud && k.classList.contains('toggle-row')) lagenInhoud.appendChild(k); });
+    // Handmatig wijzigen = geen voorkeuze meer actief
+    lagenInhoud.addEventListener('change', e => {
+      if (!e.isTrusted) return;
+      opslaan('vaarkaart_voorkeuze', '');
+      rij.querySelectorAll('button').forEach(x => x.classList.remove('actief'));
+    });
+  }
+
+  // ── FASE 1: STATUSBALK OP DE KAART ────────────────────────
+  const balk = document.createElement('div');
+  balk.id = 'vk-status';
+  balk.innerHTML =
+    '<span class="vk-s" id="vk-s-snel" title="Snelheid over de grond">-- kn</span>' +
+    '<span class="vk-s" id="vk-s-koers" title="Koers over de grond">KOG ---°</span>' +
+    '<span class="vk-s vk-klik" id="vk-s-getij" title="Volgend hoog- of laagwater — tik voor getij">HW --:--</span>' +
+    '<span class="vk-s vk-waarsch vk-klik" id="vk-s-waarsch" style="display:none"></span>';
+  kaartEl.appendChild(balk);
+  L.DomEvent.disableClickPropagation(balk);
+  $('vk-s-getij').addEventListener('click', () => kiesTab('getij', true));
+  $('vk-s-waarsch').addEventListener('click', () => {
+    kiesTab('route', true);
+    if (_waarschTekst && typeof notify === 'function') notify(_waarschTekst);
+  });
+
+  let _extremen = [];
+  const _oudToonExtremen = window.toonExtremen;
+  if (typeof _oudToonExtremen === 'function') {
+    window.toonExtremen = function (ext, nu) {
+      try { _extremen = (ext || []).filter(e => e && e.tijd instanceof Date); } catch (e) {}
+      werkGetijBij();
+      return _oudToonExtremen.apply(this, arguments);
+    };
+  }
+  function werkGetijBij() {
+    const el = $('vk-s-getij');
+    const nu = Date.now();
+    const v = _extremen.filter(e => e.tijd.getTime() > nu).sort((a, b) => a.tijd - b.tijd)[0];
+    if (!v) { el.textContent = 'HW --:--'; return; }
+    el.innerHTML = (v.type === 'hoog' ? '▲ HW ' : '▼ LW ') + tijd(v.tijd) + ' <small>over ' + duur((v.tijd - nu) / 60000) + '</small>';
+  }
+  setInterval(werkGetijBij, 60000);
+
+  // Waarschuwingen langs de route: te lage bruggen en stremmingen
+  let _waarschRoute = null, _waarschTekst = '';
+  function afstandTotLijn(p, lijn) {
+    const kx = 111320 * Math.cos(p[0] * Math.PI / 180), ky = 110540;
+    let best = Infinity;
+    for (let i = 1; i < lijn.length; i++) {
+      const ax = (lijn[i - 1][1] - p[1]) * kx, ay = (lijn[i - 1][0] - p[0]) * ky;
+      const bx = (lijn[i][1] - p[1]) * kx, by = (lijn[i][0] - p[0]) * ky;
+      const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+      const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
+      const x = ax + t * dx, y = ay + t * dy, d = Math.sqrt(x * x + y * y);
+      if (d < best) best = d;
+    }
+    return best;
+  }
+  async function werkWaarschuwingenBij(r) {
+    const el = $('vk-s-waarsch');
+    const items = [];
+    (r.bruggen || []).filter(b => b.status === 'te laag').forEach(b =>
+      items.push('⛔ ' + b.naam + ' te laag (' + (b.h != null ? komma(b.h.toFixed(2)) + ' m' : '?') + ')'));
+    try {
+      if (typeof laadStremmingen === 'function') {
+        const d = await laadStremmingen();
+        const nuMin = Date.now() / 60000;
+        if (d && d.berichten) d.berichten.forEach(b => {
+          if (!b.blok || b.code === 'NOLIM' || (b.tot && b.tot < nuMin) || !b.p || !b.p.length) return;
+          if (b.p.some(p => afstandTotLijn(p, r.lijn) < 250))
+            items.push('⛔ Stremming ' + (b.loc || b.vw || '') + (b.van > nuMin ? ' (vanaf ' + new Date(b.van * 60000).toLocaleDateString('nl-NL') + ')' : ''));
+        });
+      }
+    } catch (e) {}
+    if (r !== _waarschRoute) return;
+    _waarschTekst = items.join(' · ');
+    el.style.display = items.length ? '' : 'none';
+    el.textContent = '⚠ ' + items.length;
+    el.title = items.join('\n');
+  }
+
+  // ── FASE 1: KAARTKNOPPEN RECHTS (lagen, volgen) ───────────
+  const VOLG = ['vrij', 'volgen', 'koers'];
+  let volgModus = lees('vaarkaart_volgen', instellingen.orientatie === 'course' ? 'koers' : 'vrij');
+  if (!VOLG.includes(volgModus)) volgModus = 'vrij';
+  let volgKnop = null;
+  const KnoppenCtl = L.Control.extend({
+    options: { position: 'topright' },
+    onAdd: function () {
+      const d = L.DomUtil.create('div', 'leaflet-bar vk-knoppen');
+      const lagen = L.DomUtil.create('a', 'vk-knop', d);
+      lagen.href = '#'; lagen.title = 'Kaartlagen'; lagen.innerHTML = '🗂';
+      volgKnop = L.DomUtil.create('a', 'vk-knop', d);
+      volgKnop.href = '#';
+      L.DomEvent.on(lagen, 'click', e => { L.DomEvent.preventDefault(e); kiesTab('kaart', true); });
+      L.DomEvent.on(volgKnop, 'click', e => { L.DomEvent.preventDefault(e); zetVolg(VOLG[(VOLG.indexOf(volgModus) + 1) % 3], true); });
+      L.DomEvent.disableClickPropagation(d);
+      return d;
+    }
+  });
+  new KnoppenCtl().addTo(map);
+  function zetOrientatie(w) {
+    if (instellingen.orientatie === w) return;
+    const el = document.querySelector('input[name="orientatie"][value="' + w + '"]');
+    if (el) { el.checked = true; if (typeof slaInstellingenOp === 'function') slaInstellingenOp(); }
+    else { instellingen.orientatie = w; if (typeof pasOrientatieToe === 'function') pasOrientatieToe(); }
+  }
+  function zetVolg(m, doorKlik) {
+    volgModus = m;
+    opslaan('vaarkaart_volgen', m);
+    const info = { vrij: ['◎', 'Kaart vrij — tik om je positie te volgen'], volgen: ['⦿', 'Volgt je positie (noord boven) — tik voor koers boven'], koers: ['⮝', 'Volgt je positie, koers boven — tik voor vrij'] }[m];
+    if (volgKnop) { volgKnop.innerHTML = info[0]; volgKnop.title = info[1]; volgKnop.classList.toggle('aan', m !== 'vrij'); }
+    zetOrientatie(m === 'koers' ? 'course' : 'north');
+    if (doorKlik) {
+      if (m !== 'vrij' && typeof posMarker !== 'undefined' && posMarker) map.setView(posMarker.getLatLng(), Math.max(map.getZoom(), 14));
+      else if (m !== 'vrij' && typeof notify === 'function') notify('Nog geen GPS-positie — de kaart volgt zodra die er is');
+      if (typeof notify === 'function') notify({ vrij: 'Kaart vrij', volgen: 'Positie volgen', koers: 'Positie volgen, koers boven' }[m]);
+    }
+  }
+  zetVolg(volgModus, false);
+  map.on('dragstart', () => { if (volgModus !== 'vrij') zetVolg('vrij', false); });
+  // Instelling "oriëntatie" gewijzigd in Instellingen → knop meenemen
+  document.querySelectorAll('input[name="orientatie"]').forEach(el => el.addEventListener('change', () => {
+    if (instellingen.orientatie === 'course' && volgModus !== 'koers') { volgModus = 'koers'; zetVolg('koers', false); }
+    if (instellingen.orientatie !== 'course' && volgModus === 'koers') zetVolg('volgen', false);
+  }));
+
+  // ── FASE 3: NAVIGATIEBALK TIJDENS EEN ROUTE ───────────────
+  const nav = document.createElement('div');
+  nav.id = 'vk-nav';
+  nav.style.display = 'none';
+  nav.innerHTML = '<div class="vk-nav-hoofd" id="vk-nav-hoofd"></div><div class="vk-nav-sub" id="vk-nav-sub"></div><button type="button" id="vk-nav-x" title="Navigatiebalk verbergen">×</button>';
+  kaartEl.appendChild(nav);
+  L.DomEvent.disableClickPropagation(nav);
+  let _route = null, _cum = null, _bruggenS = [], _navVerborgen = false, _pos = null;
+  $('vk-nav-x').addEventListener('click', () => { _navVerborgen = true; nav.style.display = 'none'; });
+  nav.addEventListener('click', e => { if (e.target.id !== 'vk-nav-x') kiesTab('route', true); });
+
+  function projecteer(p, lijn, cum) {
+    const kx = 111320 * Math.cos(p[0] * Math.PI / 180), ky = 110540;
+    let best = { d: Infinity, s: 0 };
+    for (let i = 1; i < lijn.length; i++) {
+      const ax = (lijn[i - 1][1] - p[1]) * kx, ay = (lijn[i - 1][0] - p[0]) * ky;
+      const bx = (lijn[i][1] - p[1]) * kx, by = (lijn[i][0] - p[0]) * ky;
+      const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+      const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
+      const x = ax + t * dx, y = ay + t * dy, d = Math.sqrt(x * x + y * y);
+      if (d < best.d) best = { d, s: cum[i - 1] + t * (cum[i] - cum[i - 1]) };
+    }
+    return best;
+  }
+  function nieuweRoute(r) {
+    _route = r; _navVerborgen = false;
+    const l = r.lijn; _cum = [0];
+    for (let i = 1; i < l.length; i++) {
+      const kx = 111320 * Math.cos(l[i][0] * Math.PI / 180);
+      _cum.push(_cum[i - 1] + Math.hypot((l[i][1] - l[i - 1][1]) * kx, (l[i][0] - l[i - 1][0]) * 110540));
+    }
+    _bruggenS = (r.bruggen || []).map(b => ({ b, s: projecteer(b.p, l, _cum).s })).sort((a, b) => a.s - b.s);
+    _waarschRoute = r;
+    werkWaarschuwingenBij(r);
+    werkNavBij();
+  }
+  function routeActief() {
+    return typeof rpLaatsteRoute !== 'undefined' && rpLaatsteRoute && rpLaatsteRoute.lijn &&
+      typeof rpRouteGeom !== 'undefined' && rpRouteGeom === rpLaatsteRoute.lijn;
+  }
+  function werkNavBij() {
+    if (!routeActief()) {
+      if (_route) { _route = null; _waarschRoute = null; $('vk-s-waarsch').style.display = 'none'; }
+      nav.style.display = 'none'; return;
+    }
+    if (rpLaatsteRoute !== _route) { nieuweRoute(rpLaatsteRoute); return; }
+    if (!_pos || _navVerborgen) { nav.style.display = 'none'; return; }
+    const pr = projecteer([_pos.lat, _pos.lon], _route.lijn, _cum);
+    if (pr.d > 2000) { nav.style.display = 'none'; return; }
+    const totaal = _cum[_cum.length - 1], rest = Math.max(0, totaal - pr.s);
+    const boot = _route.boot || { kn: 5 };
+    const v = _pos.speed > 0.5 ? _pos.speed : boot.kn * 0.514444;
+    const eta = new Date(Date.now() + rest / v * 1000);
+    const volgende = _bruggenS.find(x => x.s > pr.s + 30);
+    let hoofd;
+    if (volgende) {
+      const b = volgende.b;
+      const st = { 'ok': '<span class="ok">past</span>', 'open': '<span class="let">moet open</span>', 'te laag': '<span class="nee">te laag!</span>', 'onbekend': '<span class="let">hoogte onbekend</span>' }[b.status] || '';
+      hoofd = 'Volgende: <b>' + b.naam + '</b> ' + formatAfstand(volgende.s - pr.s) + ' ' + eenheidAfstand() +
+        (b.h != null ? ' · H ' + komma(b.h.toFixed(1)) + ' m' : '') + ' · ' + st;
+    } else {
+      hoofd = 'Geen bruggen meer tot de bestemming';
+    }
+    $('vk-nav-hoofd').innerHTML = hoofd;
+    $('vk-nav-sub').innerHTML = 'Nog <b>' + formatAfstand(rest) + ' ' + eenheidAfstand() + '</b> · ETA <b>' + tijd(eta) + '</b> (' + duur(rest / v / 60) + ')' +
+      (pr.d > 150 ? ' · <span class="nee">' + Math.round(pr.d) + ' m naast de route</span>' : '');
+    nav.style.display = '';
+  }
+  setInterval(werkNavBij, 3000);
+
+  // Aangeroepen vanuit onPosition
+  window.layoutPositie = function (lat, lon, speed, heading) {
+    _pos = { lat, lon, speed: speed == null ? NaN : speed, heading };
+    $('vk-s-snel').textContent = (typeof formatSnelheid === 'function' ? formatSnelheid(speed) : '--') + ' ' + eenheidSnelheid();
+    $('vk-s-koers').textContent = 'KOG ' + (heading != null && !isNaN(heading) && speed > 0.3 ? Math.round(heading).toString().padStart(3, '0') + '°' : '---°');
+    if (volgModus !== 'vrij') map.panTo([lat, lon], { animate: true });
+    werkNavBij();
+  };
+
+  pasModusToe();
+  toonTab(actieveTab);
+  werkGetijBij();
+})();
