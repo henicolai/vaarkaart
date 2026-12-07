@@ -1,0 +1,27 @@
+name: Marrekrite-ligplaatsen ophalen
+on:
+  schedule:
+    - cron: '37 4 2 * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/marrekrite.py', '.github/workflows/marrekrite.yml']
+permissions:
+  contents: write
+jobs:
+  marrekrite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/marrekrite.py
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/marrekrite.json
+          git diff --cached --quiet || git commit -m "Marrekrite-ligplaatsen bijgewerkt"
+          git pull --rebase origin main
+          git push
