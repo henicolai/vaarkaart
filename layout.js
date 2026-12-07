@@ -262,7 +262,8 @@
         opslaan('vaarkaart_voorkeuze', naam);
         if (GEBIED[naam]) {
           if (volgModus !== 'vrij') zetVolg('vrij', false);
-          map.fitBounds(GEBIED[naam]);
+          if (naam === 'Friese meren') map.setView(L.latLngBounds(GEBIED[naam]).getCenter(), 12);
+          else map.fitBounds(GEBIED[naam]);
           if (telefoon.matches) zetPaneel(false);
         }
         rij.querySelectorAll('button').forEach(x => x.classList.toggle('actief', x === b));
