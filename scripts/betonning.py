@@ -127,11 +127,41 @@ def main():
     if len(rijen) < 12000:
         print('::warning::Te weinig boeien (%d); bestaand bestand blijft staan.' % len(rijen))
         return
+    # Provinciale betonning van Fryslân erbij (scripts/betonning_fryslan.py), zonder dubbele boeien
+    bron = 'Rijkswaterstaat, vaarwegmarkeringen (drijvend en vast)'
+    try:
+        fr = json.load(open('data/betonning-fryslan.json'))
+        raster = {}
+        for r in rijen:
+            raster.setdefault((round(r[0] * 400), round(r[1] * 250)), []).append(r)
+        def dichtbij(r):
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    for q in raster.get((round(r[0] * 400) + dy, round(r[1] * 250) + dx), ()):
+                        if abs(q[0] - r[0]) * 111000 < 25 and abs(q[1] - r[1]) * 67000 < 25:
+                            return True
+            return False
+        n = 0
+        for r in fr['boeien']:
+            if dichtbij(r):
+                continue
+            vw = fr['vaarwateren'][r[9]]
+            if vw not in idx:
+                idx[vw] = len(vaarwateren)
+                vaarwateren.append(vw)
+            rijen.append(r[:9] + [idx[vw]] + r[10:])
+            n += 1
+        bron += ' + Provincie Fryslân (publiek domein)'
+        print(n, 'provinciale boeien en bakens toegevoegd')
+    except FileNotFoundError:
+        pass
+    except Exception as e:  # noqa
+        print('::warning::Provinciale betonning niet toegevoegd: %s' % e)
     rijen.sort(key=lambda r: (r[0], r[1]))
     os.makedirs('data', exist_ok=True)
     with open('data/betonning.json', 'w') as f:
         json.dump({'gemaakt': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-                   'bron': 'Rijkswaterstaat, vaarwegmarkeringen (drijvend en vast)',
+                   'bron': bron,
                    'vaarwateren': vaarwateren, 'boeien': rijen},
                   f, ensure_ascii=False, separators=(',', ':'))
     print(len(rijen), 'boeien en bakens in', len(vaarwateren), 'vaarwateren')
