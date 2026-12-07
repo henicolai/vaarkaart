@@ -11,6 +11,9 @@ def is_water(t):
     cat = t.get('seamark:small_craft_facility:category', '')
     if 'fuel_station' in cat or 'fuel' in t.get('seamark:fuel_station:category', ''): return True
     if t.get('seamark:type') in ('fuel_station',): return True
+    # jachthaven met eigen tankplaats
+    if (t.get('leisure') == 'marina' or t.get('seamark:type') == 'harbour') and (t.get('fuel') == 'yes' or any(k.startswith('fuel:') and v == 'yes' for k, v in t)):
+        return True
     if t.get('amenity') == 'fuel' and (t.get('boat') in JA or t.get('motorboat') in JA or t.get('ship') in JA or t.get('fuel:marine') == 'yes'):
         return True
     return False

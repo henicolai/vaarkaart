@@ -21,7 +21,7 @@ jobs:
       - name: Nederland downloaden (Geofabrik)
         run: curl -sSL --retry 6 --retry-all-errors --retry-delay 20 -o nl.osm.pbf https://download.geofabrik.de/europe/netherlands-latest.osm.pbf
       - name: Filteren
-        run: osmium tags-filter nl.osm.pbf nw/waterway=fuel nw/seamark:type=small_craft_facility,fuel_station nw/amenity=fuel -o tank.osm.pbf --overwrite
+        run: osmium tags-filter nl.osm.pbf nw/waterway=fuel nw/seamark:type=small_craft_facility,fuel_station nw/amenity=fuel nw/leisure=marina nw/seamark:type=harbour -o tank.osm.pbf --overwrite
       - name: Uitpakken
         run: python3 scripts/tankstations.py tank.osm.pbf
       - name: Opslaan

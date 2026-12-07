@@ -908,6 +908,14 @@
       </div>
 
       <div class="toggle-row">
+        <span class="toggle-label">Tankstations aan het water</span>
+        <label class="toggle">
+          <input type="checkbox" id="toggle-tank" onchange="toggleTank(this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-row">
         <span class="toggle-label">Stroompijlen op kaart</span>
         <label class="toggle">
           <input type="checkbox" id="toggle-stroom" checked onchange="toggleStroomlaag(this.checked)">
@@ -3669,6 +3677,42 @@ async function tekenMarrekrite() {
   });
 }
 try { if (typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-marrekrite']) { document.getElementById('toggle-marrekrite').checked = true; setTimeout(() => toggleMarrekrite(true), 1400); } } catch (e) {}
+
+// ── TANKSTATIONS AAN HET WATER (OpenStreetMap) ──
+const tankLaag = L.layerGroup();
+let tankAan = false, _tank;
+async function toggleTank(aan) {
+  tankAan = aan;
+  if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-tank', aan);
+  if (!aan) { map.removeLayer(tankLaag); return; }
+  tankLaag.addTo(map);
+  if (_tank === undefined) {
+    try { const r = await fetch('./data/tankstations.json?d=' + new Date().toISOString().slice(0, 10)); _tank = r.ok ? (await r.json()).stations : null; }
+    catch (e) { _tank = null; }
+  }
+  if (!_tank) { notify('Tankstations konden niet worden geladen'); return; }
+  if (tankLaag.getLayers().length) return;
+  const veilig = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  _tank.forEach(r => {
+    const m = L.marker([r[0], r[1]], { zIndexOffset: 260, icon: L.divIcon({ className: '',
+      html: '<div style="width:20px;height:20px;border-radius:5px;background:#e65100;border:1.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.5);font-size:12px;line-height:19px;text-align:center">⛽</div>',
+      iconSize: [20, 20], iconAnchor: [10, 10] }) });
+    m.on('click', () => {
+      const naam = r[2] || 'Tankstation aan het water';
+      let h = `<b>⛽ ${veilig(naam)}</b>`;
+      h += `<br>Brandstof: ${r[3] ? veilig(r[3]) : 'onbekend'}`;
+      if (r[4]) h += `<br>Open: ${veilig(r[4])}`;
+      if (r[5]) h += `<br>Tel: <a href="tel:${veilig(r[5].replace(/\s/g, ''))}">${veilig(r[5])}</a>`;
+      if (r[7]) h += `<br>Marifoon: kanaal ${veilig(r[7])}`;
+      if (r[6] && /^https?:\/\//.test(r[6])) h += `<br><a href="${veilig(r[6])}" target="_blank" rel="noopener">Website</a>`;
+      h += `<br><small style="color:#5b6573">Bron: © OpenStreetMap-bijdragers. Bel vooraf: openingstijden en brandstof kunnen afwijken.</small>`;
+      h += `<br><button onclick="rpRouteHierheen(${r[0]},${r[1]},'${veilig(naam).replace(/'/g, '')}')" style="margin-top:6px;padding:4px 10px;border:none;border-radius:6px;background:#1d7fa8;color:#fff;font-weight:600;cursor:pointer">Route hierheen</button>`;
+      m.bindPopup(h, { maxWidth: 260 }).openPopup();
+    });
+    tankLaag.addLayer(m);
+  });
+}
+try { if (typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-tank']) { document.getElementById('toggle-tank').checked = true; setTimeout(() => toggleTank(true), 1400); } } catch (e) {}
 
 // Korte omschrijving voor lijsten: "rood stomp", "N-kardinaal", "Havenlicht"
 function betonKort(r) {
