@@ -2051,7 +2051,7 @@ function onPosition(pos) {
   // Marker
   if (!posMarker) {
     posMarker = L.marker([lat, lon], { icon: boatIcon, zIndexOffset: 1000 }).addTo(map);
-    map.setView([lat, lon], 10);
+    map.setView([lat, lon], 14);
   } else {
     posMarker.setLatLng([lat, lon]);
   }
@@ -2152,7 +2152,7 @@ function setGPSStatus(type, msg) {
 
 function centerOnMe() {
   if (posMarker) {
-    map.setView(posMarker.getLatLng(), 10);
+    map.setView(posMarker.getLatLng(), 15);
   } else {
     notify('Nog geen GPS positie bekend');
   }
@@ -6563,6 +6563,6 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW', e)));
 }
 </script>
-<script src="layout.js?v=12"></script>
+<script src="layout.js?v=11"></script>
 </body>
 </html>
