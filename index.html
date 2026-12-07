@@ -885,7 +885,7 @@
 
 
       <div class="toggle-row">
-        <span class="toggle-label">Boeien &amp; boeinamen (RWS)</span>
+        <span class="toggle-label">Boeien &amp; boeinamen (RWS, Fryslân)</span>
         <label class="toggle">
           <input type="checkbox" id="toggle-boeinamen" onchange="toggleBoeiNamen(this.checked)">
           <span class="slider"></span>
@@ -893,7 +893,7 @@
       </div>
 
       <div class="toggle-row">
-        <span class="toggle-label">Vaste bakens &amp; lichten (RWS)</span>
+        <span class="toggle-label">Vaste bakens &amp; lichten (RWS, Fryslân)</span>
         <label class="toggle">
           <input type="checkbox" id="toggle-vastebakens" onchange="toggleVasteBakens(this.checked)">
           <span class="slider"></span>
@@ -3633,7 +3633,7 @@ function betonPopup(r) {
   h += `<br>Licht: ${r[8] ? '<b>' + _htmlVeilig(r[8]) + '</b>' : 'geen'}`;
   if (r[11]) h += `<br>Sectoren: ${_htmlVeilig(r[11])}`;
   const dt = (_beton.gemaakt || '').slice(0, 10).split('-').reverse().join('-');
-  return h + `<br><small style="color:#5b6573">Bron: Rijkswaterstaat, vaarwegmarkeringen${dt ? ' (opgehaald ' + dt + ')' : ''}. Geen verantwoordelijkheid voor onjuistheid of onvolledigheid.</small>`;
+  return h + `<br><small style="color:#5b6573">Bron: ${r[12] === 'F' ? 'Provincie Fryslân' : 'Rijkswaterstaat'}, vaarwegmarkeringen${dt ? ' (opgehaald ' + dt + ')' : ''}. Geen verantwoordelijkheid voor onjuistheid of onvolledigheid.</small>`;
 }
 
 // ── MARREKRITE-LIGPLAATSEN (provincie Fryslân, publiek domein) ──

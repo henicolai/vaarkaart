@@ -149,7 +149,7 @@ def main():
             if vw not in idx:
                 idx[vw] = len(vaarwateren)
                 vaarwateren.append(vw)
-            rijen.append(r[:9] + [idx[vw]] + r[10:])
+            rijen.append(r[:9] + [idx[vw]] + r[10:12] + ['F'])   # 'F' = provincie Fryslân
             n += 1
         bron += ' + Provincie Fryslân (publiek domein)'
         print(n, 'provinciale boeien en bakens toegevoegd')
