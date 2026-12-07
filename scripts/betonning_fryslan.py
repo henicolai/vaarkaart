@@ -129,6 +129,7 @@ def main():
         if not (52.7 < lat < 53.6 and 4.8 < lon < 6.5):
             continue
         naam = (p.get('Naam') or '').strip()
+        naam = re.sub(r'^Lichtboei\s+', '', naam, flags=re.I)
         if naam.lower() in ('geen', '-'):
             naam = ''
         vw = (p.get('VAARWEGNAAM') or '').strip() or (p.get('GEBIED') or '').strip()
