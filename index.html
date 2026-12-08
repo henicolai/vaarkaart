@@ -2809,6 +2809,7 @@ function rpBerekenRoute() {
       if (r.fout) { rpTekenRecht(punten, '⚠ ' + r.fout + ' Daarom een rechte lijn.'); return; }
       rpRouteGeom = r.lijn;
       rpLijn = [L.polyline(r.lijn, {color:'#ffffff',weight:7,opacity:0.7}).addTo(map), L.polyline(r.lijn, {color:'#f5a623',weight:4,opacity:0.95}).addTo(map)];
+      rpLijn.push(rpMaakLijnVersleepbaar(r.lijn));
       rpBrugLaag = L.layerGroup().addTo(map);
       const kleur = { 'ok':'#34d399', 'open':'#f5a623', 'onbekend':'#9aa5b1', 'te laag':'#e84545' };
       r.bruggen.forEach(b => {
@@ -2907,6 +2908,7 @@ function rpTekenRecht(punten, melding) {
   const coords = punten.map(p=>[p.lat,p.lon]);
   const lijnen = [];
   for (let i=0; i<coords.length-1; i++) lijnen.push(L.polyline([coords[i],coords[i+1]], {color:'#f5a623',weight:3,dashArray:'8,6',opacity:0.9}).addTo(map));
+  lijnen.push(rpMaakLijnVersleepbaar(coords));
   rpLijn = lijnen;
   let totaalM = 0;
   for (let i=0; i<punten.length-1; i++) totaalM += haversine(punten[i].lat,punten[i].lon,punten[i+1].lat,punten[i+1].lon);
@@ -2949,6 +2951,67 @@ function rpWis() {
   notify('Route gewist');
 }
 
+
+// ── ROUTELIJN VERSLEPEN ───────────────────────────────────
+// Tussenpunten zijn versleepbaar; pak de routelijn ergens vast en sleep om er een tussenpunt van te maken.
+function rpMaakTussen(lat, lon) {
+  const icon = L.divIcon({className:'',html:`<div style="width:16px;height:16px;background:#f5a623;border:2px solid white;border-radius:50%;box-shadow:0 2px 4px rgba(0,0,0,0.5);"></div>`,iconSize:[16,16],iconAnchor:[8,8]});
+  const p = { lat, lon };
+  p.marker = L.marker([lat, lon], { icon, zIndexOffset: 650, draggable: true }).addTo(map);
+  p.marker.bindPopup(() => `🟡 Tussenpunt ${rpTussen.indexOf(p) + 1}<br><small>Sleep om te verplaatsen</small><br><button class="btn btn-ghost" style="margin-top:4px;font-size:11px" onclick="rpVerwijderTussen(${rpTussen.indexOf(p)});map.closePopup()">✕ Verwijderen</button>`);
+  p.marker.on('dragend', () => {
+    const ll = p.marker.getLatLng(); p.lat = ll.lat; p.lon = ll.lng;
+    rpRenderTussenLijst();
+    if (rpStart && rpEind) rpBerekenRoute();
+  });
+  return p;
+}
+function rpMaakLijnVersleepbaar(lijn) {
+  // brede onzichtbare lijn om makkelijk vast te pakken (ook met een vinger)
+  const greep = L.polyline(lijn, { color: '#000', weight: 22, opacity: 0, interactive: true }).addTo(map);
+  greep.bindTooltip('Sleep de lijn om de route te verleggen', { sticky: true, direction: 'top', opacity: 0.85 });
+  const start = (ev, ll) => {
+    if (!rpStart || !rpEind) return;
+    L.DomEvent.stop(ev);
+    map.dragging.disable();
+    // volgorde bepalen: tussen welke route-punten ligt het vastgepakte punt?
+    const punten = [rpStart, ...rpTussen, rpEind];
+    const langs = q => {   // index van het dichtstbijzijnde routepunt op de lijn
+      let best = 0, bd = Infinity;
+      lijn.forEach((c, i) => { const d = (c[0] - q.lat) ** 2 + ((c[1] - q.lon) * 0.6) ** 2; if (d < bd) { bd = d; best = i; } });
+      return best;
+    };
+    const s = langs({ lat: ll.lat, lon: ll.lng });
+    let pos = 0;
+    for (let i = 1; i < punten.length - 1; i++) if (langs(punten[i]) <= s) pos = i;
+    const geest = L.circleMarker(ll, { radius: 8, color: '#fff', weight: 2, fillColor: '#f5a623', fillOpacity: 1, interactive: false }).addTo(map);
+    const naarLL = e => map.mouseEventToLatLng(e.touches ? e.touches[0] : e);
+    let bewogen = false, laatste = ll;
+    const beweeg = e => { bewogen = true; laatste = naarLL(e); geest.setLatLng(laatste); if (e.cancelable) e.preventDefault(); };
+    const los = () => {
+      document.removeEventListener('pointermove', beweeg); document.removeEventListener('pointerup', los);
+      document.removeEventListener('touchmove', beweeg); document.removeEventListener('touchend', los);
+      document.removeEventListener('mousemove', beweeg); document.removeEventListener('mouseup', los);
+      map.dragging.enable(); map.removeLayer(geest);
+      if (!bewogen) return;
+      window._routeKlik = Date.now();
+      rpTussen.splice(pos, 0, rpMaakTussen(laatste.lat, laatste.lng));
+      rpRenderTussenLijst();
+      rpBerekenRoute();
+      notify('Route verlegd via een nieuw tussenpunt — sleep het punt om bij te stellen');
+    };
+    if (window.PointerEvent) { document.addEventListener('pointermove', beweeg, { passive: false }); document.addEventListener('pointerup', los); }
+    else { document.addEventListener('touchmove', beweeg, { passive: false }); document.addEventListener('touchend', los); document.addEventListener('mousemove', beweeg); document.addEventListener('mouseup', los); }
+  };
+  const el = greep.getElement && greep.getElement();
+  if (el) {
+    el.style.touchAction = 'none';
+    el.addEventListener(window.PointerEvent ? 'pointerdown' : 'mousedown', e => start(e, map.mouseEventToLatLng(e)));
+    if (!window.PointerEvent) el.addEventListener('touchstart', e => start(e, map.mouseEventToLatLng(e.touches[0])), { passive: false });
+  }
+  return greep;
+}
+
 // Kaart klik voor route planner
 map.on('click', function(e) {
   if (waypointModus) return;
@@ -2956,9 +3019,7 @@ map.on('click', function(e) {
   const lon = e.latlng.lng;
   if (rpTussenModus || rpModus) window._routeKlik = Date.now();   // de zeekaart toont dan geen info-ballon
   if (rpTussenModus) {
-    const icon = L.divIcon({className:'',html:`<div style="width:12px;height:12px;background:#f5a623;border:2px solid white;border-radius:50%;box-shadow:0 2px 4px rgba(0,0,0,0.5);"></div>`,iconSize:[12,12],iconAnchor:[6,6]});
-    const marker = L.marker([lat,lon],{icon,zIndexOffset:650}).bindPopup(`🟡 Tussenpunt ${rpTussen.length+1}`).addTo(map);
-    rpTussen.push({lat,lon,marker});
+    rpTussen.push(rpMaakTussen(lat, lon));
     rpRenderTussenLijst();
     // Modus blijft actief — geen reset
     if (rpStart && rpEind) rpBerekenRoute();
