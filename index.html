@@ -825,6 +825,7 @@
           <div style="display:flex;gap:4px;">
             <button class="btn btn-ghost" onclick="rpOpenGoogleMaps()" style="flex:1;font-size:11px;">🗺 Google Maps</button>
             <button class="btn btn-ghost" onclick="rpExportGPX()" style="flex:1;font-size:11px;">📥 Export GPX</button>
+            <button class="btn btn-ghost" onclick="rpOpslaan()" style="flex:1;font-size:11px;">💾 Opslaan</button>
           </div>
         </div>
 
@@ -2232,10 +2233,12 @@ function renderRoutesList() {
 
   el.innerHTML = savedRoutes.map((r, i) => `
     <div class="route-item" id="ri-${r.id}">
-      <div class="route-name">⚓ ${r.name}</div>
-      <div class="route-meta">${r.distKm} km · ${r.points.length} pts · ${new Date(r.date).toLocaleDateString('nl-NL')}</div>
+      <div class="route-name">${r.type === 'plan' ? '🧭' : '⚓'} ${_htmlVeilig(r.name)}</div>
+      <div class="route-meta">${r.type === 'plan' ? 'Geplande route · ' : ''}${r.distKm} km${r.type === 'plan' ? (r.plan.tussen.length ? ' · ' + r.plan.tussen.length + ' tussenpunt' + (r.plan.tussen.length > 1 ? 'en' : '') : '') : ' · ' + r.points.length + ' pts'} · ${new Date(r.date).toLocaleDateString('nl-NL')}</div>
       <div class="route-actions">
+        ${r.type === 'plan' ? `<button class="btn-sm" onclick="rpLaadOpgeslagen(${r.id})">🧭 Laden</button>` : ''}
         <button class="btn-sm" onclick="toggleRoute(${r.id})">👁 Toon</button>
+        <button class="btn-sm" onclick="hernoemRoute(${r.id})">✎ Naam</button>
         <button class="btn-sm" onclick="flyToRoute(${r.id})">🔍 Zoom</button>
         <button class="btn-sm del" onclick="deleteRoute(${r.id})">✕ Verwijder</button>
       </div>
@@ -2701,11 +2704,46 @@ function rpOpenOpenCPN() {
   rpExportGPX();
 }
 
-function rpOpenGoogleMaps() {
+// ── GEPLANDE ROUTE OPSLAAN EN LATER WEER LADEN ────────────
+function rpOpslaan() {
   if (!rpStart || !rpEind) { notify('Stel eerst start en eindpunt in'); return; }
-  const tussens = rpTussen.map(p => `${p.lat},${p.lon}`).join('/');
-  const via = tussens ? `/${tussens}` : '';
-  window.open(`https://www.google.com/maps/dir/${rpStart.lat},${rpStart.lon}${via}/${rpEind.lat},${rpEind.lon}`, '_blank');
+  const kort = s => String(s || '').split(',')[0].replace(/^[\d.\s°NOZW-]+$/, '').trim();
+  const naam = (kort(rpStart.naam) || 'Start') + ' → ' + (kort(rpEind.naam) || 'Bestemming');
+  const lijn = rpRouteGeom && rpRouteGeom.length > 1 ? rpRouteGeom : [rpStart, ...rpTussen, rpEind].map(p => [p.lat, p.lon]);
+  let m = 0; for (let i = 1; i < lijn.length; i++) m += haversine(lijn[i - 1][0], lijn[i - 1][1], lijn[i][0], lijn[i][1]);
+  const r = rpLaatsteRoute && rpLaatsteRoute.lijn === rpRouteGeom ? rpLaatsteRoute : null;
+  savedRoutes.unshift({
+    id: Date.now(), type: 'plan', name: naam,
+    points: lijn.map(c => [+c[0].toFixed(5), +c[1].toFixed(5)]),
+    distKm: ((r ? r.afstand : m) / 1000).toFixed(2), date: new Date().toISOString(),
+    plan: { start: { lat: rpStart.lat, lon: rpStart.lon, naam: rpStart.naam }, eind: { lat: rpEind.lat, lon: rpEind.lon, naam: rpEind.naam },
+            tussen: rpTussen.map(p => ({ lat: p.lat, lon: p.lon })), vaarweg: !!(document.getElementById('rp-vaarweg') || {}).checked }
+  });
+  try { localStorage.setItem('vaarkaart_routes', JSON.stringify(savedRoutes)); }
+  catch (e) { savedRoutes.shift(); notify('Opslaan mislukt: geheugen van de browser is vol'); return; }
+  renderRoutesList();
+  notify('Route opgeslagen: ' + naam + ' (bij Opnemen → Bewaarde tochten)');
+}
+function rpLaadOpgeslagen(id) {
+  const o = savedRoutes.find(r => r.id === id);
+  if (!o || !o.plan) return;
+  rpWis();
+  const vw = document.getElementById('rp-vaarweg'); if (vw) vw.checked = o.plan.vaarweg !== false;
+  rpZetPunt('start', o.plan.start.lat, o.plan.start.lon, o.plan.start.naam || formatCoord(o.plan.start.lat, o.plan.start.lon));
+  (o.plan.tussen || []).forEach(p => rpTussen.push(rpMaakTussen(p.lat, p.lon)));
+  rpRenderTussenLijst();
+  rpZetPunt('eind', o.plan.eind.lat, o.plan.eind.lon, o.plan.eind.naam || formatCoord(o.plan.eind.lat, o.plan.eind.lon));
+  map.fitBounds(L.latLngBounds(o.points), { padding: [30, 30] });
+  if (window.vkOpenTab) vkOpenTab('route');
+  notify('Route geladen: ' + o.name);
+}
+function hernoemRoute(id) {
+  const o = savedRoutes.find(r => r.id === id); if (!o) return;
+  const n = prompt('Nieuwe naam voor de route:', o.name);
+  if (!n || !n.trim()) return;
+  o.name = n.trim().slice(0, 60);
+  localStorage.setItem('vaarkaart_routes', JSON.stringify(savedRoutes));
+  renderRoutesList();
 }
 
 function rpExportGPX() {
