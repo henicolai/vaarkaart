@@ -2962,6 +2962,26 @@ async function rpToonBesteVertrek(r) {
   let a = null;
   if (r.kritiek && r.kritiek.length && typeof vrGetijAdvies === 'function') { try { a = await vrGetijAdvies(r, vertrek); } catch (e) {} }
   if (r !== rpLaatsteRoute) return;
+  // vertrektijd t.o.v. hoog- of laagwater bij het vertrekpunt (dichtstbijzijnd getijstation met gegevens)
+  let tov = () => '';
+  try {
+    const p0 = r.lijn[0];
+    const kand = GETIJ_STATIONS.map(s => ({ s, d: Math.hypot(s.lat - p0[0], (s.lon - p0[1]) * 0.6) })).sort((x, y) => x.d - y.d).slice(0, 4);
+    for (const k of kand) {
+      const rk = await getijReeks(k.s.code);
+      if (!rk || !rk.length) continue;
+      tov = t => {
+        let best = null;
+        for (const e of rk) { const d = t - e.tijd; if (Math.abs(d) < 7 * 3600000 && (!best || Math.abs(d) < Math.abs(best.d))) best = { e, d }; }
+        if (!best) return '';
+        const min = Math.round(Math.abs(best.d) / 60000), u = Math.floor(min / 60), m = min % 60;
+        const duur = min < 10 ? 'rond' : (u ? u + 'u' + (m ? String(m).padStart(2, '0') : '') : m + ' min') + (best.d < 0 ? ' voor' : ' na');
+        return `${duur} ${best.e.type === 'hoog' ? 'HW' : 'LW'} ${k.s.naam} (${rpUur(best.e.tijd)})`;
+      };
+      break;
+    }
+  } catch (e) {}
+  if (r !== rpLaatsteRoute) return;
   const opties = [];
   for (let q = 0; q <= 24 * 4; q++) {
     const t0 = new Date(start.getTime() + q * 900000), rit = m.rit(t0);
@@ -2977,7 +2997,8 @@ async function rpToonBesteVertrek(r) {
     const best = goed.reduce((x, y) => y.duur < x.duur ? y : x);
     const slechtst = goed.reduce((x, y) => y.duur > x.duur ? y : x);
     const aank = new Date(best.t0.getTime() + best.duur * 60000);
-    h += `<div style="margin-top:3px;font-size:13px;">Vertrek <b style="color:var(--teal)">${rpTijd(best.t0)}</b> → aankomst <b>${rpUur(aank)}</b>, vaartijd <b>${rpDuur(best.duur)}</b> <span style="color:var(--muted)">(gemiddeld ${best.stroom >= 0 ? '+' : ''}${best.stroom.toFixed(1).replace('.', ',')} kn stroom mee)</span></div>`;
+    h += `<div style="margin-top:3px;font-size:13px;">Vertrek <b style="color:var(--teal)">${rpTijd(best.t0)}</b> → aankomst <b>${rpUur(aank)}</b>, vaartijd <b>${rpDuur(best.duur)}</b> <span style="color:var(--muted)">(gemiddeld ${best.stroom >= 0 ? '+' : ''}${best.stroom.toFixed(1).replace('.', ',')} kn stroom mee)</span></div>` +
+      (tov(best.t0) ? `<div style="font-size:12px;margin-top:1px;">= <b>${tov(best.t0)}</b></div>` : '');
     h += `<div style="font-size:11px;color:var(--muted);margin-top:2px;">Zonder stroom ${rpDuur(zonder)} · ongunstigste vertrek (${rpTijd(slechtst.t0)}) ${rpDuur(slechtst.duur)}</div>`;
     // andere goede momenten: minstens 4 uur verder dan de beste, binnen 10% van de beste vaartijd
     const andere = [];
@@ -2986,12 +3007,12 @@ async function rpToonBesteVertrek(r) {
       if ([best, ...andere].some(x => Math.abs(x.t0 - o.t0) < 4 * 3600000)) return;
       andere.push(o);
     });
-    if (andere.length) h += `<div style="font-size:11px;margin-top:2px;">Ook goed: ${andere.slice(0, 3).map(o => `<b>${rpTijd(o.t0)}</b> (${rpDuur(o.duur)})`).join(', ')}</div>`;
+    if (andere.length) h += `<div style="font-size:11px;margin-top:2px;">Ook goed: ${andere.slice(0, 3).map(o => `<b>${rpTijd(o.t0)}</b> (${rpDuur(o.duur)}${tov(o.t0) ? ', ' + tov(o.t0) : ''})`).join('; ')}</div>`;
     // kleine balk: vaartijd per vertrektijd (groen = kort, rood = lang, grijs = te weinig water)
     const min = best.duur, max = Math.max(min + 1, slechtst.duur);
     h += '<div style="display:flex;height:14px;margin-top:5px;border-radius:3px;overflow:hidden;" title="Vaartijd per vertrektijd: groen = kort, rood = lang, grijs = te weinig water">' +
       opties.map(o => { const f = (o.duur - min) / (max - min); const kl = !o.ok ? '#3a4656' : `hsl(${Math.round(130 - 130 * f)},70%,45%)`;
-        return `<div style="flex:1;background:${kl};cursor:pointer" title="${rpTijd(o.t0)}: ${o.ok ? rpDuur(o.duur) : 'te weinig water'}" onclick="rpZetVertrek(${o.t0.getTime()})"></div>`; }).join('') + '</div>';
+        return `<div style="flex:1;background:${kl};cursor:pointer" title="${rpTijd(o.t0)}${tov(o.t0) ? ' (' + tov(o.t0) + ')' : ''}: ${o.ok ? rpDuur(o.duur) : 'te weinig water'}" onclick="rpZetVertrek(${o.t0.getTime()})"></div>`; }).join('') + '</div>';
     h += `<div style="display:flex;justify-content:space-between;font-size:9px;color:var(--muted);"><span>${rpUur(start)}</span><span>+6u</span><span>+12u</span><span>+18u</span><span>+24u</span></div>`;
     h += `<button class="btn btn-ghost" style="margin-top:5px;font-size:11px;padding:4px;" onclick="rpZetVertrek(${best.t0.getTime()})">Gebruik ${rpTijd(best.t0)} als vertrektijd</button>`;
   }
