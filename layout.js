@@ -199,11 +199,10 @@
     try {
       const w = Math.max(-6, Math.min(72, u));
       if (typeof windUurStap === 'function' && w !== windUurOffset) windUurStap(w - windUurOffset);
-      const s = Math.max(-12, Math.min(12, u));
+      const s = Math.max(-12, Math.min(48, u));
       if (typeof stroomUurStap === 'function' && s !== stroomUurOffset) stroomUurStap(s - stroomUurOffset);
     } catch (e) {}
     const noot = [];
-    if (u > 12) noot.push('stroom toont de stand van +12 u (verder vooruit is er geen stroomverwachting)');
     if (u < -6) noot.push('wind toont −6 u');
     $('vk-tijd-noot').textContent = noot.length ? 'Let op: ' + noot.join('; ') + '.' : 'Geldt voor stroompijlen, stroom bij jou en windpijlen.';
   }

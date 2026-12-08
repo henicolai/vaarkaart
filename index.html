@@ -4459,7 +4459,7 @@ function maakStroomPijlIcon(richtingGr, snelheidKn, isLive) {
 let stroomUurOffset = 0; // 0 = nu, -1 = 1 uur geleden, +1 = 1 uur vooruit
 
 function stroomUurStap(stap) {
-  stroomUurOffset = Math.max(-12, Math.min(12, stroomUurOffset + stap));
+  stroomUurOffset = Math.max(-12, Math.min(48, stroomUurOffset + stap));
   updateStroomUurLabel();
   if (stroomActief) laadStroomPijlen();
   // Update grote pijl in sidebar
@@ -6771,6 +6771,6 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW', e)));
 }
 </script>
-<script src="layout.js?v=16"></script>
+<script src="layout.js?v=17"></script>
 </body>
 </html>
