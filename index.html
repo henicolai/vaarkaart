@@ -2281,6 +2281,8 @@ function deleteRoute(id) {
   renderRoutesList();
   notify('Route verwijderd');
 }
+// lijst met bewaarde tochten en routes meteen bij het openen tonen
+renderRoutesList();
 
 // ── DIEPTELAGEN ───────────────────────────────────────────
 
@@ -2737,13 +2739,20 @@ function rpLaadOpgeslagen(id) {
   if (window.vkOpenTab) vkOpenTab('route');
   notify('Route geladen: ' + o.name);
 }
-function hernoemRoute(id) {
+function hernoemRoute(id) {   // naam ter plekke wijzigen in de lijst
   const o = savedRoutes.find(r => r.id === id); if (!o) return;
-  const n = prompt('Nieuwe naam voor de route:', o.name);
-  if (!n || !n.trim()) return;
-  o.name = n.trim().slice(0, 60);
-  localStorage.setItem('vaarkaart_routes', JSON.stringify(savedRoutes));
-  renderRoutesList();
+  const el = document.querySelector('#ri-' + id + ' .route-name'); if (!el) return;
+  el.innerHTML = `<div style="display:flex;gap:4px;"><input type="text" maxlength="60" style="flex:1;min-width:0;padding:4px 6px;font-size:13px;" value="${_htmlVeilig(o.name)}">
+    <button class="btn-sm" type="button">✓</button><button class="btn-sm" type="button">✕</button></div>`;
+  const inp = el.querySelector('input'), [ok, nee] = el.querySelectorAll('button');
+  const bewaar = () => {
+    const n = inp.value.trim();
+    if (n) { o.name = n.slice(0, 60); localStorage.setItem('vaarkaart_routes', JSON.stringify(savedRoutes)); }
+    renderRoutesList();
+  };
+  ok.onclick = bewaar; nee.onclick = () => renderRoutesList();
+  inp.onkeydown = e => { if (e.key === 'Enter') bewaar(); if (e.key === 'Escape') renderRoutesList(); };
+  inp.focus(); inp.select();
 }
 
 function rpExportGPX() {
