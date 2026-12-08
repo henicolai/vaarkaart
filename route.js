@@ -411,7 +411,7 @@
       }
       function kan(v0) {
         for (var i = 0; i < getij.length; i++) {
-          var g = getij[i], t = new Date(v0.getTime() + g.k.s / vMs * 1000), n = niveau(g, t);
+          var g = getij[i], t = r.tijdOp ? r.tijdOp(v0, g.k.s) : new Date(v0.getTime() + g.k.s / vMs * 1000), n = niveau(g, t);
           if (n == null || n < g.k.tekort) return false;
         }
         return true;
@@ -426,10 +426,10 @@
       if (open) vensters.push([open, new Date(start.getTime() + 36 * 3600000)]);
       // detail bij het gekozen vertrek
       var detail = getij.map(function (g) {
-        var t = new Date(vertrek.getTime() + g.k.s / vMs * 1000), n = niveau(g, t);
+        var t = r.tijdOp ? r.tijdOp(vertrek, g.k.s) : new Date(vertrek.getTime() + g.k.s / vMs * 1000), n = niveau(g, t);
         return { p: g.k.p, diepte: g.k.diepte, nodig: g.k.tekort, tijd: t, water: n, ok: n != null && n >= g.k.tekort, station: g.stNamen };
       }).sort(function (a, b) { return (a.water - a.nodig) - (b.water - b.nodig); });
-      return { vensters: vensters, detail: detail, nietGetij: nietGetij, okNu: getij.length ? kan(vertrek) : true, metWind: metWind, metModel: metModel, verwTot: verw && verw._tot };
+      return { kan: function (v0) { return getij.length ? kan(v0) : true; }, vensters: vensters, detail: detail, nietGetij: nietGetij, okNu: getij.length ? kan(vertrek) : true, metWind: metWind, metModel: metModel, verwTot: verw && verw._tot };
     });
   };
 

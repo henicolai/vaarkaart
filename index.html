@@ -2840,7 +2840,7 @@ function rpBerekenRoute() {
       if (r.sluizen.length) h += `<div><b>Sluizen (${r.sluizen.length}):</b> ${r.sluizen.join(', ')}</div>`;
       if (onb.length) h += `<div style="color:var(--muted)"><span style="color:#9aa5b1">●</span> ${onb.length} vaste brug(gen) zonder bekende hoogte — controleer onderweg</div>`;
       h += `<div style="color:var(--muted);margin-top:4px;font-size:10px;">Voorstel op basis van de ENC. Op open water is de kaartdiepte meegenomen, op binnenwater niet. Geulen en platen verschuiven: volg de betonning en controleer de route zelf.</div>`;
-      det.innerHTML = h + '<div id="rp-getij"></div><div id="rp-betonning"></div>';
+      det.innerHTML = h + '<div id="rp-getij"></div><div id="rp-vertrek-advies"></div><div id="rp-betonning"></div>';
       rpLaatsteRoute = r; rpToonGetijAdvies(); rpToonBetonning(r, nr);
       document.getElementById('rp-extern').style.display = 'flex';
       map.fitBounds(L.latLngBounds(r.lijn), {padding:[40,40]});
@@ -2872,9 +2872,145 @@ function rpTijd(d) {
   return dag + ' ' + d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
 }
 function rpUur(d) { return d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }); }
+// ── STROOMMODEL LANGS DE ROUTE (Wadden en kust) ───────────
+// Schatting van de stroom per stuk route met de schattingspunten van de stroompijlen (eb/vloed-richting, topsnelheid,
+// hoog- en laagwatertijden van RWS). Daarmee: vaartijd per vertrektijd en de beste vertrektijd.
+const _RP_VLOED = { 'HARVT': 125, 'DENHDR': 160, 'IJMDBTHVN': 170, 'HOEKVHLD': 95, 'VLISSGN': 70, 'WESTTSLG': 110,
+  'DELFZL': 250, 'LAUWOG': 210, 'KORNWDZBTN': 130, 'OUDSD': 145, 'SCHEVNGN': 175, 'HUIBGT': 230 };
+const _RP_IJSSELMEER = [[52.93, 5.03], [53.083, 5.345], [53.0, 5.46], [52.75, 5.92], [52.25, 5.62], [52.3, 4.98], [52.45, 4.98]];
+function _rpInPoly(lat, lon, P) {
+  let c = false;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++)
+    if (((P[i][0] > lat) !== (P[j][0] > lat)) && (lon < (P[j][1] - P[i][1]) * (lat - P[i][0]) / (P[j][0] - P[i][0]) + P[i][1])) c = !c;
+  return c;
+}
+function rpStroomVector(st, t) {   // {kn, gr}: geschatte stroom bij schattingspunt st op tijd t (zelfde model als de stroompijlen)
+  const ev = bepaalEbVloed(st, t);
+  const kust = st.kust || (!st.vloed && _KUST_STATIONS[st.code]);
+  const v = ev.voortgang === undefined ? 0.5 : ev.voortgang;
+  const vorm = kust ? Math.abs(Math.cos(v * Math.PI)) : Math.abs(Math.sin(v * Math.PI));
+  const eb = kust ? (ev.isEb ? v >= 0.5 : v < 0.5) : ev.isEb;
+  const vloed = st.vloed ?? _RP_VLOED[st.code] ?? 90;
+  return { kn: vorm * (st.max || 1.2) * (ev.factor || 1), gr: eb ? (vloed + 180) % 360 : vloed };
+}
+async function rpStroomModel(r) {
+  if (r._stroomModel !== undefined) return r._stroomModel;
+  r._stroomModel = null;
+  if (!r.zee || !r.lijn || r.lijn.length < 2) return null;
+  try { await laadGetijData(); } catch (e) {}
+  // stukken van ~1 km met richting en dichtstbijzijnd schattingspunt (binnen 12 km, niet op het IJsselmeer)
+  const l = r.lijn, stukken = [];
+  let acc = null, totaal = 0;
+  const afst = (a, b) => Math.hypot((b[1] - a[1]) * 111320 * Math.cos(a[0] * Math.PI / 180), (b[0] - a[0]) * 110540);
+  for (let i = 1; i < l.length; i++) {
+    const d = afst(l[i - 1], l[i]); if (!d) continue;
+    if (!acc) acc = { a: l[i - 1], len: 0 };
+    acc.len += d; acc.b = l[i];
+    if (acc.len >= 1000 || i === l.length - 1) { stukken.push(acc); totaal += acc.len; acc = null; }
+  }
+  const schaal = totaal ? r.afstand / totaal : 1;
+  let metStroom = 0, s = 0;
+  stukken.forEach(k => {
+    const m = [(k.a[0] + k.b[0]) / 2, (k.a[1] + k.b[1]) / 2];
+    k.len *= schaal; k.s0 = s; s += k.len;
+    k.koers = (Math.atan2((k.b[1] - k.a[1]) * Math.cos(m[0] * Math.PI / 180), k.b[0] - k.a[0]) * 180 / Math.PI + 360) % 360;
+    k.st = null;
+    if (!_rpInPoly(m[0], m[1], _RP_IJSSELMEER)) {
+      let best = null, bd = 12000;
+      KAART_STROOM_STATIONS.forEach(st => { const d = afst(m, [st.lat, st.lon]); if (d < bd) { bd = d; best = st; } });
+      k.st = best;
+    }
+    if (k.st) metStroom += k.len;
+  });
+  if (metStroom < 0.2 * s) return null;   // te weinig getijwater op de route
+  const kn = r.boot.kn || 5, cache = new Map();
+  function rit(v0) {   // tijden per stuk bij vertrek v0
+    const sleutel = Math.round(v0.getTime() / 60000);
+    if (cache.has(sleutel)) return cache.get(sleutel);
+    let t = v0.getTime(); const tijden = [t]; let mee = 0;
+    for (const k of stukken) {
+      let c = 0;
+      if (k.st) { const v = rpStroomVector(k.st, new Date(t)); c = v.kn * Math.cos((v.gr - k.koers) * Math.PI / 180); }
+      const sog = Math.max(1, kn + c);
+      const dt = k.len / (sog * 1852 / 3600) * 1000;
+      mee += c * dt; t += dt; tijden.push(t);
+    }
+    const uit = { tijden, duur: (t - v0.getTime()) / 60000, gemStroom: mee / Math.max(1, t - v0.getTime()) };
+    cache.set(sleutel, uit);
+    if (cache.size > 2000) cache.clear();
+    return uit;
+  }
+  function tijdOp(v0, sm) {   // aankomsttijd op afstand sm (m) vanaf de start
+    const rr = rit(v0);
+    let i = 0; while (i < stukken.length - 1 && stukken[i].s0 + stukken[i].len < sm) i++;
+    const k = stukken[i]; if (!k) return new Date(rr.tijden[rr.tijden.length - 1]);
+    const f = Math.max(0, Math.min(1, (sm - k.s0) / k.len));
+    return new Date(rr.tijden[i] + f * (rr.tijden[i + 1] - rr.tijden[i]));
+  }
+  r._stroomModel = { rit, tijdOp, aandeel: metStroom / s };
+  r.tijdOp = tijdOp;
+  return r._stroomModel;
+}
+function rpDuur(min) { min = Math.round(min); const u = Math.floor(min / 60); return (u ? u + 'u ' : '') + String(min % 60).padStart(u ? 2 : 1, '0') + 'm'; }
+async function rpToonBesteVertrek(r) {
+  const el = document.getElementById('rp-vertrek-advies'); if (!el) return;
+  const m = await rpStroomModel(r);
+  if (r !== rpLaatsteRoute) return;
+  if (!m) { el.innerHTML = ''; return; }
+  const vertrek = rpVertrekWaarde();
+  const start = new Date(Math.ceil(vertrek.getTime() / 900000) * 900000);
+  let a = null;
+  if (r.kritiek && r.kritiek.length && typeof vrGetijAdvies === 'function') { try { a = await vrGetijAdvies(r, vertrek); } catch (e) {} }
+  if (r !== rpLaatsteRoute) return;
+  const opties = [];
+  for (let q = 0; q <= 24 * 4; q++) {
+    const t0 = new Date(start.getTime() + q * 900000), rit = m.rit(t0);
+    opties.push({ t0, duur: rit.duur, stroom: rit.gemStroom, ok: a && a.kan ? a.kan(t0) : true });
+  }
+  const goed = opties.filter(o => o.ok);
+  const zonder = r.afstand / ((r.boot.kn || 5) * 1852 / 60);
+  let h = '<div style="margin-top:6px;padding:6px 8px;border:1px solid rgba(0,200,200,0.35);border-radius:6px;">';
+  h += `<div><b>🧭 Beste vertrektijd</b> <span style="color:var(--muted)">(stroom${a ? ' en getij' : ''}, komende 24 uur vanaf ${rpTijd(start)})</span></div>`;
+  if (!goed.length) {
+    h += '<div style="color:var(--danger);margin-top:3px;">In de komende 24 uur is er geen vertrektijd met genoeg water op alle ondiepe stukken.</div>';
+  } else {
+    const best = goed.reduce((x, y) => y.duur < x.duur ? y : x);
+    const slechtst = goed.reduce((x, y) => y.duur > x.duur ? y : x);
+    const aank = new Date(best.t0.getTime() + best.duur * 60000);
+    h += `<div style="margin-top:3px;font-size:13px;">Vertrek <b style="color:var(--teal)">${rpTijd(best.t0)}</b> → aankomst <b>${rpUur(aank)}</b>, vaartijd <b>${rpDuur(best.duur)}</b> <span style="color:var(--muted)">(gemiddeld ${best.stroom >= 0 ? '+' : ''}${best.stroom.toFixed(1).replace('.', ',')} kn stroom mee)</span></div>`;
+    h += `<div style="font-size:11px;color:var(--muted);margin-top:2px;">Zonder stroom ${rpDuur(zonder)} · ongunstigste vertrek (${rpTijd(slechtst.t0)}) ${rpDuur(slechtst.duur)}</div>`;
+    // andere goede momenten: minstens 4 uur verder dan de beste, binnen 10% van de beste vaartijd
+    const andere = [];
+    goed.slice().sort((x, y) => x.duur - y.duur).forEach(o => {
+      if (o.duur > best.duur * 1.1) return;
+      if ([best, ...andere].some(x => Math.abs(x.t0 - o.t0) < 4 * 3600000)) return;
+      andere.push(o);
+    });
+    if (andere.length) h += `<div style="font-size:11px;margin-top:2px;">Ook goed: ${andere.slice(0, 3).map(o => `<b>${rpTijd(o.t0)}</b> (${rpDuur(o.duur)})`).join(', ')}</div>`;
+    // kleine balk: vaartijd per vertrektijd (groen = kort, rood = lang, grijs = te weinig water)
+    const min = best.duur, max = Math.max(min + 1, slechtst.duur);
+    h += '<div style="display:flex;height:14px;margin-top:5px;border-radius:3px;overflow:hidden;" title="Vaartijd per vertrektijd: groen = kort, rood = lang, grijs = te weinig water">' +
+      opties.map(o => { const f = (o.duur - min) / (max - min); const kl = !o.ok ? '#3a4656' : `hsl(${Math.round(130 - 130 * f)},70%,45%)`;
+        return `<div style="flex:1;background:${kl};cursor:pointer" title="${rpTijd(o.t0)}: ${o.ok ? rpDuur(o.duur) : 'te weinig water'}" onclick="rpZetVertrek(${o.t0.getTime()})"></div>`; }).join('') + '</div>';
+    h += `<div style="display:flex;justify-content:space-between;font-size:9px;color:var(--muted);"><span>${rpUur(start)}</span><span>+6u</span><span>+12u</span><span>+18u</span><span>+24u</span></div>`;
+    h += `<button class="btn btn-ghost" style="margin-top:5px;font-size:11px;padding:4px;" onclick="rpZetVertrek(${best.t0.getTime()})">Gebruik ${rpTijd(best.t0)} als vertrektijd</button>`;
+  }
+  h += '<div style="color:var(--muted);font-size:10px;margin-top:4px;">Schatting met de stroompijlen van de app (eb/vloed per geul, hoog- en laagwatertijden van Rijkswaterstaat, springtij/doodtij) en je kruissnelheid. Wantijen, wind en golven zitten er niet in; zie het als richtlijn. Tik op de balk om een vertrektijd te kiezen.</div>';
+  h += '</div>';
+  el.innerHTML = h;
+}
+function rpZetVertrek(ms) {
+  const el = document.getElementById('rp-vertrek'); if (!el) return;
+  const d = new Date(ms); const p = n => String(n).padStart(2, '0');
+  el.value = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+  rpToonGetijAdvies();
+}
 async function rpToonGetijAdvies() {
   const el = document.getElementById('rp-getij'); if (!el || !rpLaatsteRoute || typeof vrGetijAdvies !== 'function') return;
   const r = rpLaatsteRoute;
+  rpToonBesteVertrek(r);
+  await rpStroomModel(r);
+  if (r !== rpLaatsteRoute) return;
   if (!r.kritiek || !r.kritiek.length) { el.innerHTML = ''; return; }
   const vertrek = rpVertrekWaarde();
   el.innerHTML = '<div style="color:var(--muted)">Getij-advies berekenen…</div>';
@@ -6465,7 +6601,7 @@ function verwerkKaartBestand(file) {
 <script src="enc.js?v=7"></script>
 <script src="ais.js?v=5"></script>
 <script src="zee.js?v=21"></script>
-<script src="route.js?v=19"></script>
+<script src="route.js?v=20"></script>
 <script>
 // ---- Wantijen: ondiepste doorgang tussen twee getijdegeulen (bepaald uit de zeekaart-ENC, data/wantijen.json)
 let _wantijLaag = null, _wantijData = null;
