@@ -267,6 +267,13 @@
     if (dec && a < 31) { g.font = 'italic 8px sans-serif'; g.fillText(String(dec), x - tot / 2 + w, y + 3); }
   }
 
+  function inVlak(ringen, x, y) {   // punt in vlak (even-odd over alle ringen)
+    let c = false;
+    for (const r of ringen) for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2)
+      if (((r[i + 1] > y) !== (r[j + 1] > y)) && (x < (r[j] - r[i]) * (y - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i])) c = !c;
+    return c;
+  }
+
   // ── een tegel tekenen ──
   function tekenTegel(canvas, z, tx, ty, cellen) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -315,7 +322,26 @@
           label(g, f.p.OBJNAM, X((f.x0 + f.x1) / 2), Y((f.y0 + f.y1) / 2), { midden: true, schuin: c === 'SEAARE' || c === 'FAIRWY', px: c === 'BUAARE' ? 11 : 10, kleur: c === 'SEAARE' || c === 'FAIRWY' ? '#2f5f86' : '#3a2f10', vet: c === 'BUAARE' });
         }
       }
-      // bruggen: doorvaarthoogte
+      // binnenwater: de binnenvaartkaart (RWS) heeft geen dieptecijfers; toon de minimale diepte van dieptevlakken
+      // en de baggerdiepte van gebaggerde vlakken, waar die is opgegeven
+      if (detail >= 2 && isBinnen(cel.n || '')) {
+        for (const f of cel.vl) {
+          if ((f.c !== 'DEPARE' && f.c !== 'DRGARE') || !(f.p.DRVAL1 > 0) || !raakt(f)) continue;
+          if ((f.x1 - f.x0) * S < 18 && (f.y1 - f.y0) * S < 18) continue;
+          const t = (f.c === 'DRGARE' ? '⚒ ' : '≥ ') + String(f.p.DRVAL1).replace('.', ',') + ' m';
+          // klein vlak: in het midden; groot vlak (vaarweg): één keer per tegel, op een punt van de tegel dat in het vlak ligt
+          let px = (f.x0 + f.x1) / 2, py = (f.y0 + f.y1) / 2;
+          if (px < bx0 || px > bx1 || py < by0 || py > by1) {
+            px = null;
+            for (const [fx, fy] of [[0.5, 0.5], [0.3, 0.3], [0.7, 0.7], [0.3, 0.7], [0.7, 0.3], [0.5, 0.2], [0.5, 0.8], [0.2, 0.5], [0.8, 0.5]]) {
+              const qx = bx0 + fx * (bx1 - bx0), qy = by0 + fy * (by1 - by0);
+              if (inVlak(f.r, qx, qy)) { px = qx; py = qy; break; }
+            }
+            if (px === null) continue;
+          }
+          label(g, t, X(px), Y(py), { midden: true, px: 10, vet: true, kleur: '#2f5f86' });
+        }
+      }
       if (detail >= 2) {
         for (const lijst of [cel.vl, cel.ln]) for (const f of lijst) {
           if (f.c !== 'BRIDGE' || !raakt(f)) continue;
