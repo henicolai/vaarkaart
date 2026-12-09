@@ -419,7 +419,7 @@
   nav.innerHTML = '<div class="vk-nav-hoofd" id="vk-nav-hoofd"></div><div class="vk-nav-sub" id="vk-nav-sub"></div><button type="button" id="vk-nav-x" title="Navigatiebalk verbergen">×</button>';
   kaartEl.appendChild(nav);
   L.DomEvent.disableClickPropagation(nav);
-  let _route = null, _cum = null, _bruggenS = [], _navVerborgen = false, _pos = null;
+  let _route = null, _cum = null, _bruggenS = [], _navVerborgen = false, _pos = null, _navInfo = null;
   $('vk-nav-x').addEventListener('click', () => { _navVerborgen = true; nav.style.display = 'none'; });
   nav.addEventListener('click', e => { if (e.target.id !== 'vk-nav-x') kiesTab('route', true); });
 
@@ -454,13 +454,14 @@
   }
   function werkNavBij() {
     if (!routeActief()) {
+      _navInfo = null;
       if (_route) { _route = null; _waarschRoute = null; $('vk-s-waarsch').style.display = 'none'; }
       nav.style.display = 'none'; return;
     }
     if (rpLaatsteRoute !== _route) { nieuweRoute(rpLaatsteRoute); return; }
     if (!_pos || _navVerborgen) { nav.style.display = 'none'; return; }
     const pr = projecteer([_pos.lat, _pos.lon], _route.lijn, _cum);
-    if (pr.d > 2000) { nav.style.display = 'none'; return; }
+    if (pr.d > 2000) { nav.style.display = 'none'; _navInfo = null; return; }
     const totaal = _cum[_cum.length - 1], rest = Math.max(0, totaal - pr.s);
     const boot = _route.boot || { kn: 5 };
     const v = _pos.speed > 0.5 ? _pos.speed : boot.kn * 0.514444;
@@ -475,12 +476,73 @@
     } else {
       hoofd = 'Geen bruggen meer tot de bestemming';
     }
+    _navInfo = { volgende: volgende ? volgende.b : null, afst: volgende ? volgende.s - pr.s : null, rest, eta, naast: pr.d };
     $('vk-nav-hoofd').innerHTML = hoofd;
     $('vk-nav-sub').innerHTML = 'Nog <b>' + formatAfstand(rest) + ' ' + eenheidAfstand() + '</b> · ETA <b>' + tijd(eta) + '</b> (' + duur(rest / v / 60) + ')' +
       (pr.d > 150 ? ' · <span class="nee">' + Math.round(pr.d) + ' m naast de route</span>' : '');
     nav.style.display = '';
   }
   setInterval(werkNavBij, 3000);
+
+  // ── HORLOGE: MELDING OP DE TELEFOON, GESPIEGELD NAAR GALAXY WATCH / WEAR OS ──
+  let horlogeAan = lees('vaarkaart_horloge', '') === '1', _laatsteMelding = 0, _laatsteWaarsch = '';
+  (function instellingHorloge() {
+    const groep = document.getElementById('inst-naamzoom') && document.getElementById('inst-naamzoom').closest('.setting-group');
+    if (!groep) return;
+    const g = document.createElement('div');
+    g.className = 'setting-group';
+    g.innerHTML = '<div class="setting-group-title">Horloge</div>' +
+      '<div class="setting-option" style="display:grid;grid-template-columns:1fr auto;gap:8px 10px;align-items:center;">' +
+      '<div><div class="setting-label">Melding voor je horloge</div><div class="setting-sublabel">Toont snelheid, COG, volgende brug, ETA en getij in een melding op de telefoon; die verschijnt vanzelf op een gekoppeld horloge (Galaxy Watch, Wear OS). Werkt zolang VaarKaart op de telefoon open staat.</div></div>' +
+      '<label class="toggle"><input type="checkbox" id="inst-horloge"' + (horlogeAan ? ' checked' : '') + '><span class="slider"></span></label></div>';
+    groep.parentNode.insertBefore(g, groep.nextSibling);
+    $('inst-horloge').addEventListener('change', async e => {
+      if (e.target.checked) {
+        if (!('Notification' in window) || !navigator.serviceWorker) { e.target.checked = false; notify('Meldingen worden op dit apparaat niet ondersteund'); return; }
+        const p = await Notification.requestPermission();
+        if (p !== 'granted') { e.target.checked = false; notify('Geen toestemming voor meldingen — zet die aan in de instellingen van je telefoon'); return; }
+        horlogeAan = true; opslaan('vaarkaart_horloge', '1');
+        _laatsteMelding = 0; werkHorlogeBij(true);
+        notify('Horlogemelding aan');
+      } else {
+        horlogeAan = false; opslaan('vaarkaart_horloge', '');
+        try { const reg = await navigator.serviceWorker.ready; (await reg.getNotifications({ tag: 'vaarkaart-horloge' })).forEach(n => n.close()); } catch (err) {}
+      }
+    });
+  })();
+  async function werkHorlogeBij(direct) {
+    if (!horlogeAan || !('Notification' in window) || Notification.permission !== 'granted') return;
+    const nu = Date.now();
+    if (!direct && nu - _laatsteMelding < 15000) return;
+    _laatsteMelding = nu;
+    const snel = $('vk-s-snel').textContent, koers = $('vk-s-koers').textContent;
+    const regels = [];
+    let waarsch = '';
+    if (_navInfo) {
+      const v = _navInfo.volgende;
+      if (v) {
+        const st = { 'ok': 'past', 'open': 'moet open', 'te laag': 'TE LAAG', 'onbekend': 'hoogte ?' }[v.status] || '';
+        regels.push(v.naam + ' ' + formatAfstand(_navInfo.afst) + ' ' + eenheidAfstand() + (v.h != null ? ' · H ' + komma(v.h.toFixed(1)) : '') + ' · ' + st);
+        if ((v.status === 'te laag' || v.status === 'open') && _navInfo.afst < 1500) waarsch = v.naam + ' ' + st;
+      }
+      regels.push('Nog ' + formatAfstand(_navInfo.rest) + ' ' + eenheidAfstand() + ' · ETA ' + tijd(_navInfo.eta));
+      if (_navInfo.naast > 150) { regels.push('⚠ ' + Math.round(_navInfo.naast) + ' m naast de route'); waarsch = waarsch || 'naast de route'; }
+    }
+    const getij = $('vk-s-getij').textContent.replace(/\s+/g, ' ').trim();
+    if (getij && !/--:--/.test(getij)) regels.push(getij);
+    const nieuweWaarsch = waarsch && waarsch !== _laatsteWaarsch;
+    _laatsteWaarsch = waarsch;
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      await reg.showNotification((waarsch ? '⚠ ' : '') + snel + ' · ' + koers, {
+        body: regels.join('\n') || 'VaarKaart',
+        tag: 'vaarkaart-horloge', renotify: !!nieuweWaarsch, silent: !nieuweWaarsch,
+        vibrate: nieuweWaarsch ? [300, 150, 300] : undefined,
+        icon: 'icon-192.png', badge: 'icon-192.png', requireInteraction: true, data: { url: location.href }
+      });
+    } catch (err) {}
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') werkHorlogeBij(true); });
 
   // Aangeroepen vanuit onPosition
   window.layoutPositie = function (lat, lon, speed, heading) {
@@ -489,6 +551,7 @@
     $('vk-s-koers').textContent = 'COG ' + (heading != null && !isNaN(heading) && speed > 0.3 ? Math.round(heading).toString().padStart(3, '0') + '°' : '---°');
     if (volgModus !== 'vrij') map.panTo([lat, lon], { animate: true });
     werkNavBij();
+    werkHorlogeBij(false);
   };
 
   // ── EERSTE KEER: WELKOM MET INSTELLINGEN EN HANDLEIDING ──

@@ -1,6 +1,6 @@
 // VaarKaart Service Worker
 // Altijd eerst het netwerk (zodat updates meteen zichtbaar zijn); alleen zonder verbinding uit de cache.
-const CACHE = 'vaarkaart-v4';
+const CACHE = 'vaarkaart-v5';
 const SCHIL = ['./', './index.html', './enc.js', './ais.js', './layout.js', './layout.css', './handleiding.html', './icon-192.png', './icon-512.png', './app.webmanifest'];
 const CDN = ['cdnjs.cloudflare.com', 'cdn.jsdelivr.net'];
 
@@ -37,4 +37,13 @@ self.addEventListener('fetch', e => {
     if (res.ok) { const k = res.clone(); caches.open(CACHE).then(c => c.put(sleutel, k)); }
     return res;
   }).catch(() => caches.match(sleutel).then(r => r || caches.match(req))));
+});
+
+// Tik op de VaarKaart-melding (ook op het horloge): app openen
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cl => {
+    for (const c of cl) if ('focus' in c) return c.focus();
+    return self.clients.openWindow((e.notification.data && e.notification.data.url) || './');
+  }));
 });
