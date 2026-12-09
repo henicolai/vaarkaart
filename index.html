@@ -910,6 +910,21 @@
       </div>
 
       <div class="toggle-row">
+        <span class="toggle-label">Vaarwaterkaart Overijssel</span>
+        <label class="toggle">
+          <input type="checkbox" id="toggle-overijssel" onchange="toggleOverijssel(this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div id="overijssel-legenda" style="display:none;font-size:10px;color:var(--muted);margin:-2px 0 6px 2px;line-height:1.6;">
+        <span style="display:inline-block;width:14px;height:4px;background:#e8590c;vertical-align:middle"></span> max 6 km/u
+        <span style="display:inline-block;width:14px;height:4px;background:#2f9e44;vertical-align:middle;margin-left:6px"></span> max 9 km/u
+        <span style="display:inline-block;width:14px;height:4px;background:#7048e8;vertical-align:middle;margin-left:6px"></span> max diepgang<br>
+        <span style="display:inline-block;width:12px;height:12px;background:#1565c0;border-radius:2px;vertical-align:middle;color:#fff;font-size:8px;text-align:center;line-height:12px">L</span> ligplaats
+        <span style="display:inline-block;width:12px;height:12px;background:#f08c00;border-radius:2px;vertical-align:middle;color:#fff;font-size:8px;text-align:center;line-height:12px;margin-left:6px">W</span> wachtplaats (brug/sluis)
+      </div>
+
+      <div class="toggle-row">
         <span class="toggle-label">Tankstations aan het water</span>
         <label class="toggle">
           <input type="checkbox" id="toggle-tank" onchange="toggleTank(this.checked)">
@@ -3956,6 +3971,67 @@ async function tekenMarrekrite() {
 }
 try { if (typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-marrekrite']) { document.getElementById('toggle-marrekrite').checked = true; setTimeout(() => toggleMarrekrite(true), 1400); } } catch (e) {}
 
+// ── VAARWATERKAART OVERIJSSEL (provincie, CC-0) ───────────
+let _overijssel, overijsselAan = false;
+const overijsselLaag = L.layerGroup(), _ovLabels = L.layerGroup();
+async function toggleOverijssel(aan) {
+  overijsselAan = aan;
+  if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-overijssel', aan);
+  document.getElementById('overijssel-legenda').style.display = aan ? '' : 'none';
+  if (!aan) { map.removeLayer(overijsselLaag); map.removeLayer(_ovLabels); map.off('zoomend', _ovZoom); return; }
+  if (_overijssel === undefined) {
+    try { const r = await fetch('./data/overijssel.json?d=' + new Date().toISOString().slice(0, 10)); _overijssel = r.ok ? await r.json() : null; }
+    catch (e) { _overijssel = null; }
+    if (_overijssel) tekenOverijssel();
+  }
+  if (!_overijssel) { notify('Vaarwaterkaart Overijssel niet beschikbaar'); return; }
+  if (!overijsselAan) return;
+  overijsselLaag.addTo(map); map.on('zoomend', _ovZoom); _ovZoom();
+  const c = map.getCenter();
+  if (!(c.lat > 52.2 && c.lat < 52.9 && c.lng > 5.7 && c.lng < 7.1)) notify('Vaarwaterkaart Overijssel: Noordwest-Overijssel (Weerribben, Wieden, Giethoorn) en de kanalen in Overijssel');
+}
+function _ovZoom() { if (overijsselAan && map.getZoom() >= 13) _ovLabels.addTo(map); else map.removeLayer(_ovLabels); }
+function _ovMidden(l) { return l[Math.floor(l.length / 2)]; }
+function tekenOverijssel() {
+  const d = _overijssel, v = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const k = x => String(x).replace('.', ',');
+  const bron = '<br><small style="color:#5b6573">Bron: provincie Overijssel, vaarwaterkaart (CC-0).</small>';
+  const lbl = (ll, t, kl) => _ovLabels.addLayer(L.marker(ll, { interactive: false, icon: L.divIcon({ className: '', iconSize: [0, 0],
+    html: `<span style="position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:700 10px system-ui,sans-serif;color:#fff;background:${kl};padding:0 4px;border-radius:3px;box-shadow:0 1px 2px rgba(0,0,0,.4)">${t}</span>` }) }));
+  // provinciale vaarwegen (as)
+  d.routes.forEach(([l, naam, nr]) => overijsselLaag.addLayer(L.polyline(l, { color: '#1971c2', weight: 2, opacity: 0.6, dashArray: '6 5' })
+    .bindPopup(`<b>${v(naam || 'Provinciale vaarweg')}</b>${nr ? ' (' + v(nr) + ')' : ''}${bron}`)));
+  // maximale diepgang (vaarwegen voor de beroepsvaart)
+  d.diepgang.filter(r => r[1]).forEach(([l, dg, br, lg, naam]) => {
+    overijsselLaag.addLayer(L.polyline(l, { color: '#7048e8', weight: 3, opacity: 0.7 })
+      .bindPopup(`<b>${v(naam || 'Vaarweg')}</b><br>Max. diepgang ${k(dg)} m${br ? ' · breedte ' + k(br) + ' m' : ''}${lg ? ' · lengte ' + k(lg) + ' m' : ''}${bron}`));
+    lbl(_ovMidden(l), 'D ' + k(dg) + ' m', '#7048e8');
+  });
+  // maximale vaarsnelheid Noordwest-Overijssel (label niet te vaak: hooguit één per ~1,3 km met dezelfde snelheid)
+  const _ovGezet = [];
+  d.snelheid.forEach(([l, kmh]) => {
+    const kl = kmh <= 6 ? '#e8590c' : '#2f9e44';
+    overijsselLaag.addLayer(L.polyline(l, { color: kl, weight: 4, opacity: 0.55 })
+      .bindPopup(`<b>Maximaal ${kmh} km/u</b> (${k((kmh / 1.852).toFixed(1))} kn)${bron}`));
+    let m = 0; for (let i = 1; i < l.length; i++) m += haversine(l[i - 1][0], l[i - 1][1], l[i][0], l[i][1]);
+    const p = _ovMidden(l);
+    if (m > 700 && !_ovGezet.some(q => q[2] === kmh && Math.abs(q[0] - p[0]) < 0.012 && Math.abs(q[1] - p[1]) < 0.02)) { _ovGezet.push([p[0], p[1], kmh]); lbl(p, kmh + ' km/u', kl); }
+  });
+  // ligplaatsen, wachtplaatsen, loswallen
+  d.afmeer.forEach(([l, type, naam, doel, vw, url]) => {
+    const wacht = /^Wacht/.test(type), los = /Loswal/.test(type);
+    const kl = wacht ? '#f08c00' : los ? '#6c757d' : '#1565c0';
+    const popup = `<b>${v(type || 'Afmeerplaats')}</b>${naam ? ' — ' + v(naam) : ''}<br>Voor: ${v(doel || '?')}${vw ? ' · vaarweg ' + v(vw) : ''}` +
+      (url ? `<br><a href="${v(url)}" target="_blank" rel="noopener">Verkeersbesluit (ligduur)</a>` : '') +
+      (wacht ? '<br><small>Wachtplaats: alleen om te wachten op een brug of sluis.</small>' : '') + bron +
+      `<br><button onclick="rpRouteHierheen(${_ovMidden(l)[0]},${_ovMidden(l)[1]},'${v((type || 'Afmeerplaats') + (naam ? ' ' + naam : '')).replace(/'/g, '')}')" style="margin-top:6px;padding:4px 10px;border:none;border-radius:6px;background:#1d7fa8;color:#fff;font-weight:600;cursor:pointer">Route hierheen</button>`;
+    overijsselLaag.addLayer(L.polyline(l, { color: kl, weight: 7, opacity: 0.85 }).bindPopup(popup, { maxWidth: 260 }));
+    overijsselLaag.addLayer(L.marker(_ovMidden(l), { zIndexOffset: 240, icon: L.divIcon({ className: '', iconSize: [15, 15], iconAnchor: [7, 7],
+      html: `<div style="width:15px;height:15px;border-radius:3px;background:${kl};border:1.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.45);color:#fff;font:700 10px/15px system-ui,sans-serif;text-align:center">${wacht ? 'W' : los ? 'S' : 'L'}</div>` }) }).bindPopup(popup, { maxWidth: 260 }));
+  });
+}
+try { if (typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-overijssel']) { document.getElementById('toggle-overijssel').checked = true; setTimeout(() => toggleOverijssel(true), 1500); } } catch (e) {}
+
 // ── TANKSTATIONS AAN HET WATER (OpenStreetMap) ──
 const tankLaag = L.layerGroup();
 let tankAan = false, _tank;
@@ -6839,6 +6915,6 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW', e)));
 }
 </script>
-<script src="layout.js?v=19"></script>
+<script src="layout.js?v=20"></script>
 </body>
 </html>
