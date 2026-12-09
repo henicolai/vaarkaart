@@ -1,0 +1,27 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for W in B23_waterwegen B22_wegen; do
+            U="https://services.geodataoverijssel.nl/geoserver/$W/wfs"
+            echo "== $W"; curl -s "$U?service=WFS&version=2.0.0&request=GetCapabilities" | grep -o '<Name>[^<]*</Name>\|<Title>[^<]*</Title>' | paste - - | head -80
+          done
+          U="https://services.geodataoverijssel.nl/geoserver/B23_waterwegen/wfs"
+          for T in $(curl -s "$U?service=WFS&version=2.0.0&request=GetCapabilities" | grep -o '<Name>B23_waterwegen:[^<]*</Name>' | sed 's/<[^>]*>//g'); do
+            echo "### $T"
+            curl -s "$U?service=WFS&version=2.0.0&request=GetFeature&typeNames=$T&count=400&outputFormat=application/json&srsName=EPSG:4326" -o t.json
+            python3 -c "
+          import json,collections
+          try: d=json.load(open('t.json'))
+          except Exception as e: print('geen json'); raise SystemExit
+          f=d.get('features',[]); print('n=',len(f), d.get('numberMatched'))
+          if f:
+            print(f[0]['geometry']['type'], str(f[0]['geometry']['coordinates'])[:80])
+            for k in f[0]['properties']:
+              c=collections.Counter(str(x['properties'].get(k))[:40] for x in f)
+              print('  ',k, c.most_common(8) if len(c)<30 else (len(c),'vb',c.most_common(4)))
+          "
+          done
