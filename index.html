@@ -892,6 +892,7 @@
           <span class="slider"></span>
         </label>
       </div>
+      <div id="beton-wijz" style="display:none;margin:-2px 0 6px 0;"></div>
 
       <div class="toggle-row">
         <span class="toggle-label">Vaste bakens &amp; lichten (RWS, Fryslân)</span>
@@ -3829,6 +3830,7 @@ function toggleBoeiNamen(aan) {
     notify('Zeetekens (OpenSeaMap) uitgezet: de boeien komen nu van Rijkswaterstaat');
   }
   _betonLaagBijwerken();
+  toonBetonWijzigingen(aan);
 }
 function toggleVasteBakens(aan) {
   vasteBakensAan = aan;
@@ -3909,6 +3911,62 @@ function _vaarwaterNaam(s) {
   return String(s || '').toLowerCase().replace(/(^|[\s(\-/])([a-zà-ÿ])/g, (m, a, b) => a + b.toUpperCase()).replace(/\bIj/g, 'IJ');
 }
 
+
+// ── VERLEGDE, NIEUWE EN WEGGEHAALDE BOEIEN (laatste 30 dagen) ──
+let _betonWijz, _betonWijzLaag = L.layerGroup();
+const _wijzKleur = { verlegd: '#ff7a00', nieuw: '#2fb344', weg: '#8a94a3' };
+async function laadBetonWijzigingen() {
+  if (_betonWijz !== undefined) return _betonWijz;
+  try { const r = await fetch('./data/betonning-wijzigingen.json?d=' + new Date().toISOString().slice(0, 10)); _betonWijz = r.ok ? (await r.json()).items || [] : []; }
+  catch (e) { _betonWijz = []; }
+  return _betonWijz;
+}
+function _wijzDatum(d) { return new Date(d + 'T12:00:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' }); }
+function _wijzTekst(w) {
+  return w.t === 'verlegd' ? `verlegd op ${_wijzDatum(w.d)}, ${w.m} m naar het ${({ N: 'noorden', NO: 'noordoosten', O: 'oosten', ZO: 'zuidoosten', Z: 'zuiden', ZW: 'zuidwesten', W: 'westen', NW: 'noordwesten' })[w.r] || w.r}`
+    : w.t === 'nieuw' ? `nieuw gelegd op ${_wijzDatum(w.d)}` : `weggehaald op ${_wijzDatum(w.d)}`;
+}
+function betonWijzigingBij(r) {   // wijziging voor deze boei (zelfde naam, binnen 30 m van de huidige positie)?
+  if (!_betonWijz || !r[2]) return null;
+  return _betonWijz.find(w => w.p && w.n === r[2] && Math.abs(w.p[0] - r[0]) < 0.0003 && Math.abs(w.p[1] - r[1]) < 0.0005) || null;
+}
+async function toonBetonWijzigingen(aan) {
+  const el = document.getElementById('beton-wijz');
+  if (!aan) { map.removeLayer(_betonWijzLaag); if (el) el.style.display = 'none'; return; }
+  const lijst = await laadBetonWijzigingen();
+  if (!boeiNamenAan) return;
+  _betonWijzLaag.clearLayers();
+  const v = s => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  lijst.forEach(w => {
+    const kl = _wijzKleur[w.t], pos = w.p || w.o;
+    const popup = `<b>${v(w.n)}</b> · ${v((w.vw || '').toLowerCase())}<br><b style="color:${kl}">${_wijzTekst(w)}</b>${w.b === 'F' ? '<br><small>Provincie Fryslân</small>' : ''}<br><small style="color:#5b6573">Gevonden bij de dagelijkse vergelijking van de boeienbestanden.</small>`;
+    if (w.t === 'verlegd') {
+      _betonWijzLaag.addLayer(L.polyline([w.o, w.p], { color: kl, weight: 2, dashArray: '4 4', interactive: false }));
+      _betonWijzLaag.addLayer(L.circleMarker(w.o, { radius: 5, color: kl, weight: 2, fill: false, dashArray: '2 2' }).bindPopup(popup + '<br><small>Gestippelde cirkel: de oude plek.</small>'));
+    }
+    if (w.t === 'weg') {
+      _betonWijzLaag.addLayer(L.marker(pos, { icon: L.divIcon({ className: '', iconSize: [16, 16], iconAnchor: [8, 8],
+        html: `<div style="width:16px;height:16px;color:${kl};font:700 16px/16px system-ui;text-align:center;text-shadow:0 0 2px #fff">✕</div>` }) }).bindPopup(popup));
+    } else {
+      _betonWijzLaag.addLayer(L.circleMarker(pos, { radius: 13, color: kl, weight: 3, fill: false, opacity: 0.9 }).bindPopup(popup));
+    }
+  });
+  _betonWijzLaag.addTo(map);
+  if (!el) return;
+  if (!lijst.length) { el.style.display = 'none'; return; }
+  const n = t => lijst.filter(w => w.t === t).length;
+  el.innerHTML = `<details><summary style="cursor:pointer;font-size:11px;color:var(--amber)">Gewijzigd in 30 dagen: ${n('verlegd')} verlegd · ${n('nieuw')} nieuw · ${n('weg')} weg</summary>
+    <div style="max-height:220px;overflow-y:auto;margin-top:4px">` +
+    lijst.map((w, i) => `<div onclick="betonWijzNaar(${i})" style="cursor:pointer;font-size:11px;padding:3px 2px;border-bottom:1px solid rgba(0,200,200,0.08)">
+      <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${_wijzKleur[w.t]};margin-right:4px"></span><b>${v(w.n)}</b> <span style="color:var(--muted)">${v((w.vw || '').toLowerCase())}</span><br>
+      <span style="color:var(--muted);margin-left:12px">${_wijzTekst(w)}</span></div>`).join('') + '</div></details>';
+  el.style.display = '';
+}
+function betonWijzNaar(i) {
+  const w = _betonWijz && _betonWijz[i]; if (!w) return;
+  map.setView(w.p || w.o, Math.max(map.getZoom(), 15));
+  if (window.vkOpenTab && document.body.classList.contains('vk-telefoon')) document.body.classList.remove('vk-paneel-open');
+}
 function betonPopup(r) {
   const klr = String(r[4] || '').split(',');
   const uniek = klr.filter((k, i) => klr.indexOf(k) === i || (klr.length <= 3));
@@ -3924,6 +3982,8 @@ function betonPopup(r) {
   h += `<br>Licht: ${r[8] ? '<b>' + _htmlVeilig(r[8]) + '</b>' : 'geen'}`;
   if (r[11]) h += `<br>Sectoren: ${_htmlVeilig(r[11])}`;
   const dt = (_beton.gemaakt || '').slice(0, 10).split('-').reverse().join('-');
+  const wz = betonWijzigingBij(r);
+  if (wz) h += `<br><b style="color:${_wijzKleur[wz.t]}">⚠ ${_wijzTekst(wz)}</b>`;
   return h + `<br><small style="color:#5b6573">Bron: ${r[12] === 'F' ? 'Provincie Fryslân' : 'Rijkswaterstaat'}, vaarwegmarkeringen${dt ? ' (opgehaald ' + dt + ')' : ''}. Geen verantwoordelijkheid voor onjuistheid of onvolledigheid.</small>`;
 }
 

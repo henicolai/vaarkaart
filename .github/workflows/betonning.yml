@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['scripts/betonning.py', 'scripts/betonning_fryslan.py', '.github/workflows/betonning.yml']
+    paths: ['scripts/betonning.py', 'scripts/betonning_fryslan.py', 'scripts/betonning_wijzigingen.py', '.github/workflows/betonning.yml']
 permissions:
   contents: write
 jobs:
@@ -19,10 +19,11 @@ jobs:
           python-version: '3.12'
       - run: python scripts/betonning_fryslan.py
       - run: python scripts/betonning.py
+      - run: python scripts/betonning_wijzigingen.py
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/betonning.json data/betonning-fryslan.json 2>/dev/null || git add data/betonning.json
+          git add data/betonning.json data/betonning-wijzigingen.json; git add data/betonning-fryslan.json 2>/dev/null || true
           git diff --cached --quiet || git commit -m "Betonning bijgewerkt"
           git pull --rebase origin main
           git push
