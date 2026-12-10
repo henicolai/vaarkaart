@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Wadvaarders dieptestaat (xlsx) -> data/dieptestaat.json, met plaats uit de betonning (Rijkswaterstaat, anders OpenStreetMap).
 Gebruik: python3 scripts/dieptestaat.py <bestand.xlsx>"""
-import json, re, sys, math, os
+import os, json, re, sys, math
 import openpyxl
 
 BB = (4.6, 52.85, 7.3, 53.65)   # Waddenzee + Eems/Dollard
@@ -99,6 +99,18 @@ out = {'bron': 'De Wadvaarders dieptestaat (Nautin)', 'bijgewerkt': bijgewerkt,
        'noot': 'Diepte in m t.o.v. LAT (negatief = droogvallend); nap = waterdiepte bij NAP (ongeveer halftij). '
                'Voor schade en/of ongemak door onjuistheid of onvolledigheid van deze informatie wordt geen verantwoordelijkheid aanvaard.',
        'geulen': items}
+# wijzigingen t.o.v. de vorige versie markeren (alleen als de staat zelf nieuw is)
+try:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import ds_wijzig
+    oud = json.load(open('data/dieptestaat.json'))
+    if oud.get('bijgewerkt') != bijgewerkt:
+        print(ds_wijzig.markeer(items, oud), 'geulen gewijzigd of nieuw')
+    else:
+        out['geulen'] = items = [dict(it, **{k: o[k] for k in ('vorig', 'gewijzigd', 'nieuw') if k in o})
+                                 for it in items for o in [next((g for g in oud['geulen'] if ds_wijzig.sleutel(g) == ds_wijzig.sleutel(it)), {})]]
+except FileNotFoundError:
+    pass
 json.dump(out, open('data/dieptestaat.json', 'w'), ensure_ascii=False, indent=0)
 print(len(items), 'geulen,', len(items) - len(geen), 'met plaats; zonder plaats:')
 for g in geen: print('  ', g)

@@ -6934,6 +6934,11 @@ async function dsPopup(g) {
   const f = v => v.toFixed(1).replace('.', ',');
   let h = `<b>📏 ${g.n.trim()}</b><br><small style="color:#1d7fa8">${g.loc} · ${g.regio}</small><br>
     Minste diepte: <b>${g.d < 0 ? 'droogvallend ' + f(-g.d) : f(g.d)} m</b> t.o.v. LAT${g.nap != null ? ` (bij NAP ≈ halftij: ${f(g.nap)} m water)` : ''}<br>Gelood: ${g.datum}`;
+  const dt = v => v < 0 ? 'droogvallend ' + f(-v) : f(v);
+  if (g.gewijzigd && g.vorig && g.vorig.d != null) {
+    const delta = g.d - g.vorig.d;
+    h += `<br><b style="color:${delta < 0 ? '#e8590c' : '#1aa37a'}">${delta < 0 ? '▼ ondieper' : delta > 0 ? '▲ dieper' : '● opnieuw gelood'}</b>: was ${dt(g.vorig.d)} m${g.vorig.datum ? ' (gelood ' + g.vorig.datum + ')' : ''}, gewijzigd ${_wijzDatum(g.gewijzigd)}`;
+  } else if (g.nieuw) h += `<br><b style="color:#2fb344">Nieuw in de dieptestaat</b> sinds ${_wijzDatum(g.nieuw)}`;
   if (nodig > 0) {
     h += `<br>Nodig voor ${b.diepgang.toFixed(2).replace('.', ',')} m diepgang + 0,30 m: <b>${f(nodig)} m</b> boven LAT`;
     try {
@@ -6944,23 +6949,39 @@ async function dsPopup(g) {
   } else h += `<br><span style="color:#1aa37a">Ook bij laagwater (LAT) diep genoeg voor ${b.diepgang.toFixed(2).replace('.', ',')} m + 0,30 m.</span>`;
   return h + `<br><small style="color:#5b6573">Bron: De Wadvaarders dieptestaat (Nautin); waterstand: verwachting van Rijkswaterstaat met wind (ca. 2 dagen), daarna astronomisch getij. Plaats geschat uit de betonning. Geen verantwoordelijkheid voor onjuistheid of onvolledigheid.</small>`;
 }
+function dsToonWijzigingen(gew) {
+  let el = document.getElementById('ds-wijz');
+  const cb = document.getElementById('toggle-dieptestaat');
+  if (!el && cb) { el = document.createElement('div'); el.id = 'ds-wijz'; el.style.margin = '-2px 0 6px 0'; cb.closest('.toggle-row').after(el); }
+  if (!el) return;
+  if (!gew || !gew.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  const f = v => (v < 0 ? '−' : '') + Math.abs(v).toFixed(1).replace('.', ',');
+  window._dsGew = gew;
+  el.innerHTML = `<details><summary style="cursor:pointer;font-size:11px;color:var(--amber)">Gewijzigd in 60 dagen: ${gew.length} geul${gew.length > 1 ? 'en' : ''}</summary><div style="max-height:220px;overflow-y:auto;margin-top:4px">` +
+    gew.map((g, i) => `<div onclick="map.setView([_dsGew[${i}].lat,_dsGew[${i}].lon],Math.max(map.getZoom(),13))" style="cursor:pointer;font-size:11px;padding:3px 2px;border-bottom:1px solid rgba(0,200,200,0.08)">
+      <b>${g.n.trim()}</b> <span style="color:var(--muted)">${g.loc}</span><br><span style="margin-left:8px;color:var(--muted)">${g.vorig ? f(g.vorig.d) + ' → <b style="color:' + (g.d < g.vorig.d ? '#ff8a3d' : '#3ddc97') + '">' + f(g.d) + ' m</b>, ' + _wijzDatum(g.gewijzigd) : 'nieuw, ' + f(g.d) + ' m, ' + _wijzDatum(g.nieuw)}</span></div>`).join('') + '</div></details>';
+  el.style.display = '';
+}
 async function toggleDieptestaat(aan) {
   if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-dieptestaat', aan);
   if (_dsLaag) { map.removeLayer(_dsLaag); _dsLaag = null; }
-  if (!aan) return;
+  if (!aan) { dsToonWijzigingen(null); return; }
   let ds; try { ds = await vrDieptestaat(); } catch (e) { notify('Dieptestaat kon niet geladen worden'); return; }
   _dsLaag = L.layerGroup().addTo(map);
   ds.geulen.filter(g => g.lat != null).forEach(g => {
     const kl = g.d < 0 ? '#f5a623' : g.d < 1.5 ? '#38bdf8' : '#1d7fa8';
     const t = (g.d < 0 ? '−' : '') + Math.abs(g.d).toFixed(1).replace('.', ',');
+    const wz = g.gewijzigd && g.vorig && g.vorig.d != null ? (g.d < g.vorig.d ? '▼' : g.d > g.vorig.d ? '▲' : '●') : g.nieuw ? '✦' : '';
     const m = L.marker([g.lat, g.lon], { zIndexOffset: 640, icon: L.divIcon({ className: '', iconSize: [44, 20], iconAnchor: [22, 10], popupAnchor: [0, -10],
-      html: `<div style="background:${kl};color:#fff;border:2px solid #fff;border-radius:10px;font:600 11px sans-serif;padding:1px 5px;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.6);white-space:nowrap;">${t}</div>` }) });
+      html: `<div style="background:${kl};color:#fff;border:2px ${wz ? 'solid #ff7a00' : 'solid #fff'};border-radius:10px;font:600 11px sans-serif;padding:1px 5px;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.6);white-space:nowrap;">${t}${wz ? ' <span style="color:#ffe08a">' + wz + '</span>' : ''}</div>` }) });
     m.bindTooltip(g.n.trim(), { direction: 'right', offset: [14, 0] });
     m.bindPopup('<b>📏 ' + g.n.trim() + '</b>', { maxWidth: 270 });
     m.on('popupopen', async () => m.setPopupContent(await dsPopup(g)));
     m.addTo(_dsLaag);
   });
-  if (ds.bijgewerkt) notify('Dieptestaat bijgewerkt tot ' + ds.bijgewerkt);
+  const gew = ds.geulen.filter(g => g.lat != null && (g.gewijzigd || g.nieuw));
+  if (ds.bijgewerkt) notify('Dieptestaat bijgewerkt tot ' + ds.bijgewerkt + (gew.length ? ' · ' + gew.length + ' gewijzigd' : ''));
+  dsToonWijzigingen(gew);
 }
 try { if (typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-dieptestaat']) { document.getElementById('toggle-dieptestaat').checked = true; setTimeout(() => toggleDieptestaat(true), 1600); } } catch (e) {}
 try { ['toggle-boeinamen', 'toggle-vastebakens'].forEach((id, i) => { if (typeof _lagenStaten !== 'undefined' && _lagenStaten[id]) { document.getElementById(id).checked = true; setTimeout(() => (i ? toggleVasteBakens : toggleBoeiNamen)(true), 1400); } }); } catch (e) {}
