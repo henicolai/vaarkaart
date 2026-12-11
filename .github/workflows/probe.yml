@@ -1,0 +1,26 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          cat > p.py <<'PY'
+          import json, urllib.request, re
+          B='https://geoservices.provinciegroningen.nl/server/rest/services'
+          def g(u):
+              try: return json.load(urllib.request.urlopen(u+('&' if '?' in u else '?')+'f=json', timeout=60))
+              except Exception as e: print('ERR',u,e); return {}
+          root=g(B); svcs=[(s['name'],s['type']) for s in root.get('services',[])]
+          for f in root.get('folders',[]):
+              svcs+=[(s['name'],s['type']) for s in g(B+'/'+f).get('services',[])]
+          print(len(svcs),'services')
+          pat=re.compile(r'vaar|ligpl|brug|beton|diept|aanleg|sluis|haven|recrea|water|kano|boot|marke', re.I)
+          for n,t in svcs:
+              if t!='MapServer': continue
+              d=g(f'{B}/{n}/MapServer')
+              for l in d.get('layers',[]):
+                  if pat.search(l['name']) or pat.search(n):
+                      print(f"{n} | {l['id']} | {l['name']}")
+          PY
+          python3 p.py
