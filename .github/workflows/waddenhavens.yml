@@ -1,0 +1,22 @@
+name: Ligplaatsen Waddeneilanden ophalen
+on:
+  schedule:
+    - cron: '23 4-20 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/waddenhavens.py', '.github/workflows/waddenhavens.yml']
+permissions:
+  contents: write
+jobs:
+  waddenhavens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/waddenhavens.py
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/waddenhavens.json 2>/dev/null || true
+          git diff --cached --quiet || (git commit -m "Ligplaatsen Waddeneilanden bijgewerkt" && git pull --rebase origin main && git push)
