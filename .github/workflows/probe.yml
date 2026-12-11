@@ -6,30 +6,16 @@ jobs:
     steps:
       - run: |
           cat > p.py <<'PY'
-          import json, urllib.request, re, collections
-          def get(u, t=90):
-              try:
-                  r=urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent':'Mozilla/5.0 VaarKaart'}), timeout=t); return r.read()
-              except Exception as e: print('ERR',u[:120],e); return b''
-          print('=== GRONINGEN')
-          for u in ['https://geoservices.provinciegroningen.nl/server/services/Beleidsplannen/Omgevingsvisie/MapServer/WFSServer?request=GetCapabilities&service=WFS',
-                    'https://geoservices.provinciegroningen.nl/server/rest/services?f=json',
-                    'https://geoservices.provinciegroningen.nl/arcgis/rest/services?f=json']:
-              s=get(u).decode('utf8','ignore'); print(u[:90], len(s)); print(re.findall(r'<(?:wfs:)?Name>([^<]*)</', s)[:80] or s[:600])
-          print('=== ZUID-HOLLAND')
+          import json, urllib.request, collections
           W='https://geodata.zuid-holland.nl/geoserver/verkeer/wfs'
-          s=get(W+'?service=WFS&version=2.0.0&request=GetCapabilities').decode('utf8','ignore')
-          names=[n for n in re.findall(r'<(?:wfs:)?Name>([^<]*)</', s) if re.search(r'VW|VAAR|BRUG|SLUIS|LIGPL',n,re.I)]
-          print(names)
-          for n in names:
-              b=get(W+f'?service=WFS&version=2.0.0&request=GetFeature&typeNames={n}&count=300&outputFormat=application/json&srsName=EPSG:4326')
-              try: d=json.loads(b)
-              except Exception: print('###',n,'geen json'); continue
-              f=d.get('features',[]); print('###',n,'n=',len(f), d.get('numberMatched'))
-              if f:
-                  print('  ',f[0]['geometry']['type'] if f[0].get('geometry') else None)
-                  for k in f[0]['properties']:
-                      c=collections.Counter(str(x['properties'].get(k))[:40] for x in f)
-                      print('    ',k, c.most_common(6) if len(c)<25 else (len(c),'vb',c.most_common(3)))
+          for n in ['verkeer:ABS_VW_LB_LIGPLAATSEN_OPENBAAR','verkeer:ABS_VW_STEIGERS','verkeer:DBI_TRAJECT_VAARWEGEN','verkeer:ABS_VW_LB_VAARSTROOK_AS']:
+              u=W+f'?service=WFS&version=2.0.0&request=GetFeature&typeNames={n}&outputFormat=application/json&srsName=EPSG:4326'
+              d=json.load(urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'VaarKaart'}),timeout=120))
+              f=d['features']; print('###',n,len(f), collections.Counter((x.get('geometry') or {}).get('type') for x in f))
+              print(json.dumps(f[0]['properties'],ensure_ascii=False)[:1500])
+              print(json.dumps(f[0]['geometry'])[:200])
+              for k in f[0]['properties']:
+                  c=collections.Counter(str(x['properties'].get(k))[:50] for x in f)
+                  print('   ',k,len(c),c.most_common(8))
           PY
           python3 p.py
