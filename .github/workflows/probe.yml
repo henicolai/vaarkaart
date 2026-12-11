@@ -1,0 +1,14 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -sL -A "Mozilla/5.0 VaarKaart" https://www.waddenhavens.nl/nl/ -o h.html; wc -c h.html
+          python3 - <<'PY'
+          import re
+          s=open('h.html',encoding='utf8',errors='ignore').read()
+          i=s.find('Actueel'); print(s[i-3000:i+9000])
+          print('=====LEGENDA'); j=s.find('Ruim voldoende'); print(s[j-1500:j+800])
+          PY
