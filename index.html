@@ -967,6 +967,13 @@
         </label>
       </div>
       <div id="wind-status" style="display:none;font-size:11px;color:var(--muted);margin-top:2px;margin-bottom:4px;"></div>
+      <div class="toggle-row">
+        <span class="toggle-label">Weerbericht per vaargebied (KNMI)</span>
+        <label class="toggle">
+          <input type="checkbox" id="toggle-weerbericht" onchange="toggleWeerbericht(this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
 
       <div class="toggle-row">
         <span class="toggle-label">Havens op kaart</span>
@@ -4150,6 +4157,7 @@ async function mfLaad(forceer) {
   if (!forceer && _marifoon && Date.now() - _mfGeladen < 15 * 60000) return mfToon();
   try { const r = await fetch('./data/marifoon.json?t=' + Math.floor(Date.now() / 600000)); if (r.ok) { _marifoon = await r.json(); _mfGeladen = Date.now(); } } catch (e) {}
   mfToon();
+  if (typeof weerberichtAan !== 'undefined' && weerberichtAan) tekenWeerbericht();
 }
 function mfKies(v) { try { localStorage.setItem('vaarkaart_mf', v); } catch (e) {} mfToon(); }
 function mfToon() {
@@ -4177,6 +4185,42 @@ function mfToon() {
   setInterval(() => mfLaad(), 15 * 60000);
   map.on('moveend', () => { if (sel.value === 'auto') mfToon(); });
 })();
+
+// Weerbericht als kaartlaag: per district een label met windkracht, popup met de verwachting
+let weerberichtAan = false;
+const weerberichtLaag = L.layerGroup();
+async function toggleWeerbericht(aan) {
+  weerberichtAan = aan;
+  if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-weerbericht', aan);
+  if (!aan) { map.removeLayer(weerberichtLaag); return; }
+  await mfLaad();
+  if (!_marifoon) { notify('Weerbericht niet beschikbaar'); return; }
+  if (!weerberichtAan) return;
+  tekenWeerbericht(); weerberichtLaag.addTo(map);
+}
+function tekenWeerbericht() {
+  weerberichtLaag.clearLayers();
+  const m = _marifoon; if (!m) return;
+  const v = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const bft = t => { const g = (String(t).match(/\b(\d{1,2})(?:-(\d{1,2}))?\b/g) || []).map(x => Math.max(...x.split('-').map(Number))).filter(x => x <= 12); return g.length ? Math.max(...g) : 0; };
+  const kleur = b => b >= 7 ? '#e03131' : b >= 6 ? '#f76707' : b >= 5 ? '#f59f00' : '#2f9e44';
+  const RICHT = { noord: 'N', noordoost: 'NO', oost: 'O', zuidoost: 'ZO', zuid: 'Z', zuidwest: 'ZW', west: 'W', noordwest: 'NW', variabel: 'var' };
+  const richting = t => { const w = (String(t).toLowerCase().match(/^[a-z]+/) || [''])[0]; return RICHT[w] || ''; };
+  const ww = m.waarschuwingen.join(' ');
+  Object.entries(MF_DISTRICTEN).forEach(([n, [la, lo, gebied]]) => {
+    const t0 = (m.perioden[0] && m.perioden[0].d[n]) || '', b = bft(t0);
+    const waarsch = ww && ww.includes(n);
+    const label = `${richting(t0)} ${b || '?'}`.trim();
+    const icon = L.divIcon({ className: '', iconSize: [0, 0], html:
+      `<div style="position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:700 12px system-ui,sans-serif;color:#fff;background:${kleur(b)};padding:2px 7px;border-radius:12px;border:2px solid ${waarsch ? '#fff200' : '#fff'};box-shadow:0 1px 4px rgba(0,0,0,.5)">${waarsch ? '⚠ ' : '⛅ '}${v(n)} ${label}</div>` });
+    const popup = `<b>Weerbericht ${v(n)}</b><br><small>${v(gebied)}</small>` +
+      (m.waarschuwingen.length ? `<div style="color:#c92a2a;margin-top:4px"><b>⚠ Waarschuwing:</b> ${m.waarschuwingen.map(v).join('<br>')}</div>` : '<div style="color:#2f9e44;margin-top:4px">Geen waarschuwingen voor de scheepvaart</div>') +
+      m.perioden.map(p => `<div style="margin-top:6px"><small style="color:#5b6573">${v(p.geldig)}</small><br>${v(p.d[n] || '—')}</div>`).join('') +
+      `<div style="margin-top:6px"><small style="color:#5b6573">Windkracht in Beaufort. Opgesteld ${v(m.opgesteld)}. Bron: KNMI marifoonbericht.</small></div>`;
+    weerberichtLaag.addLayer(L.marker([la, lo], { icon, zIndexOffset: 700 }).bindPopup(popup, { maxWidth: 280 }));
+  });
+}
+try { if (typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-weerbericht']) { document.getElementById('toggle-weerbericht').checked = true; setTimeout(() => toggleWeerbericht(true), 3000); } } catch (e) {}
 
 // ── LIGPLAATSEN WADDENEILANDEN (waddenhavens.nl, elk uur) ─────────────────
 let _waddenhavens, waddenhavensAan = false;
@@ -7190,6 +7234,6 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW', e)));
 }
 </script>
-<script src="layout.js?v=28"></script>
+<script src="layout.js?v=29"></script>
 </body>
 </html>
