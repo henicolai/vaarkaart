@@ -217,14 +217,14 @@
     ['Ondergrond', ['toggle-overzicht', 'toggle-enc', 'toggle-enc-binnen', 'toggle-pdok', 'toggle-sat', 'toggle-sea', 'toggle-bathy']],
     ['Navigatie', ['toggle-boeinamen', 'toggle-vastebakens', 'toggle-ais', 'toggle-ais-varend']],
     ['Wad, getij en weer', ['toggle-dieptestaat', 'toggle-wantijen', 'toggle-stroom', 'toggle-wind']],
-    ['Voorzieningen', ['toggle-havens', 'toggle-marrekrite', 'toggle-overijssel', 'toggle-tank']],
+    ['Voorzieningen', ['toggle-havens', 'toggle-marrekrite', 'toggle-overijssel', 'toggle-zuidholland', 'toggle-tank']],
     ['Waarschuwingen', ['toggle-stremmingen', 'toggle-hinder']],
   ];
   const VOORKEUZES = {
-    'Wadden':       { 'toggle-overzicht': 1, 'toggle-enc': 0, 'toggle-pdok': 0, 'toggle-bathy': 0, 'toggle-boeinamen': 1, 'toggle-vastebakens': 1, 'toggle-dieptestaat': 1, 'toggle-wantijen': 1, 'toggle-stroom': 1, 'toggle-wind': 1, 'toggle-havens': 0, 'toggle-marrekrite': 0, 'toggle-overijssel': 0 },
-    'Friese meren': { 'toggle-overzicht': 0, 'toggle-enc': 0, 'toggle-pdok': 1, 'toggle-bathy': 1, 'toggle-boeinamen': 1, 'toggle-vastebakens': 1, 'toggle-dieptestaat': 0, 'toggle-wantijen': 0, 'toggle-stroom': 0, 'toggle-havens': 1, 'toggle-marrekrite': 1, 'toggle-overijssel': 1, 'toggle-tank': 1, 'toggle-stremmingen': 1 },
-    'IJsselmeer':   { 'toggle-overzicht': 1, 'toggle-enc': 0, 'toggle-pdok': 0, 'toggle-bathy': 0, 'toggle-boeinamen': 1, 'toggle-vastebakens': 1, 'toggle-dieptestaat': 0, 'toggle-wantijen': 0, 'toggle-stroom': 0, 'toggle-wind': 1, 'toggle-havens': 0, 'toggle-marrekrite': 0, 'toggle-overijssel': 0, 'toggle-tank': 1 },
-    'Zee':          { 'toggle-overzicht': 0, 'toggle-enc': 1, 'toggle-pdok': 0, 'toggle-bathy': 0, 'toggle-boeinamen': 0, 'toggle-vastebakens': 0, 'toggle-dieptestaat': 1, 'toggle-wantijen': 0, 'toggle-stroom': 1, 'toggle-wind': 1, 'toggle-havens': 0, 'toggle-marrekrite': 0, 'toggle-overijssel': 0 },
+    'Wadden':       { 'toggle-overzicht': 1, 'toggle-enc': 0, 'toggle-pdok': 0, 'toggle-bathy': 0, 'toggle-boeinamen': 1, 'toggle-vastebakens': 1, 'toggle-dieptestaat': 1, 'toggle-wantijen': 1, 'toggle-stroom': 1, 'toggle-wind': 1, 'toggle-havens': 0, 'toggle-marrekrite': 0, 'toggle-overijssel': 0, 'toggle-zuidholland': 0 },
+    'Friese meren': { 'toggle-overzicht': 0, 'toggle-enc': 0, 'toggle-pdok': 1, 'toggle-bathy': 1, 'toggle-boeinamen': 1, 'toggle-vastebakens': 1, 'toggle-dieptestaat': 0, 'toggle-wantijen': 0, 'toggle-stroom': 0, 'toggle-havens': 1, 'toggle-marrekrite': 1, 'toggle-overijssel': 1, 'toggle-tank': 1, 'toggle-stremmingen': 1, 'toggle-zuidholland': 0 },
+    'IJsselmeer':   { 'toggle-overzicht': 1, 'toggle-enc': 0, 'toggle-pdok': 0, 'toggle-bathy': 0, 'toggle-boeinamen': 1, 'toggle-vastebakens': 1, 'toggle-dieptestaat': 0, 'toggle-wantijen': 0, 'toggle-stroom': 0, 'toggle-wind': 1, 'toggle-havens': 0, 'toggle-marrekrite': 0, 'toggle-overijssel': 0, 'toggle-tank': 1, 'toggle-zuidholland': 0 },
+    'Zee':          { 'toggle-overzicht': 0, 'toggle-enc': 1, 'toggle-pdok': 0, 'toggle-bathy': 0, 'toggle-boeinamen': 0, 'toggle-vastebakens': 0, 'toggle-dieptestaat': 1, 'toggle-wantijen': 0, 'toggle-stroom': 1, 'toggle-wind': 1, 'toggle-havens': 0, 'toggle-marrekrite': 0, 'toggle-overijssel': 0, 'toggle-zuidholland': 0 },
   };
   // Bij deze voorkeuzes ook de kaart naar het gebied verplaatsen
   const GEBIED = {

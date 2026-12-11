@@ -926,6 +926,20 @@
       </div>
 
       <div class="toggle-row">
+        <span class="toggle-label">Vaarwegen Zuid-Holland</span>
+        <label class="toggle">
+          <input type="checkbox" id="toggle-zuidholland" onchange="toggleZuidHolland(this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div id="zuidholland-legenda" style="display:none;font-size:10px;color:var(--muted);margin:-2px 0 6px 2px;line-height:1.6;">
+        <span style="display:inline-block;width:14px;height:4px;background:#e8590c;vertical-align:middle"></span> max 9 km/u
+        <span style="display:inline-block;width:14px;height:4px;background:#2f9e44;vertical-align:middle;margin-left:6px"></span> max 12 km/u
+        <span style="display:inline-block;width:14px;height:4px;background:#7048e8;vertical-align:middle;margin-left:6px"></span> diepte vaarweg<br>
+        <span style="display:inline-block;width:12px;height:12px;background:#f08c00;border-radius:2px;vertical-align:middle;color:#fff;font-size:8px;text-align:center;line-height:12px;margin-left:0">W</span> wachtplaats <span style="display:inline-block;width:12px;height:12px;background:#1565c0;border-radius:2px;vertical-align:middle;color:#fff;font-size:8px;text-align:center;line-height:12px;margin-left:6px">L</span> ligplaats <span style="display:inline-block;width:12px;height:12px;background:#6c757d;border-radius:2px;vertical-align:middle;color:#fff;font-size:8px;text-align:center;line-height:12px;margin-left:6px">S</span> loswal <span style="display:inline-block;width:12px;height:12px;background:#0b7285;border-radius:2px;vertical-align:middle;color:#fff;font-size:8px;text-align:center;line-height:12px;margin-left:6px">N</span> overnachtingssteiger <span style="display:inline-block;width:12px;height:12px;background:#5c940d;border-radius:2px;vertical-align:middle;color:#fff;font-size:8px;text-align:center;line-height:12px;margin-left:6px">A</span> aanlegsteiger
+      </div>
+
+      <div class="toggle-row">
         <span class="toggle-label">Tankstations aan het water</span>
         <label class="toggle">
           <input type="checkbox" id="toggle-tank" onchange="toggleTank(this.checked)">
@@ -4092,6 +4106,77 @@ function tekenOverijssel() {
 }
 try { if (typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-overijssel']) { document.getElementById('toggle-overijssel').checked = true; setTimeout(() => toggleOverijssel(true), 1500); } } catch (e) {}
 
+// ── VAARWEGEN ZUID-HOLLAND (provincie, geodata.zuid-holland.nl) ───────────
+let _zuidholland, zuidhollandAan = false;
+const zuidhollandLaag = L.layerGroup(), _zhLabels = L.layerGroup(), _zhPunten = L.layerGroup();
+async function toggleZuidHolland(aan) {
+  zuidhollandAan = aan;
+  if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-zuidholland', aan);
+  document.getElementById('zuidholland-legenda').style.display = aan ? '' : 'none';
+  if (!aan) { map.removeLayer(zuidhollandLaag); map.removeLayer(_zhLabels); map.removeLayer(_zhPunten); map.off('zoomend', _zhZoom); return; }
+  if (_zuidholland === undefined) {
+    try { const r = await fetch('./data/zuidholland.json?d=' + new Date().toISOString().slice(0, 10)); _zuidholland = r.ok ? await r.json() : null; }
+    catch (e) { _zuidholland = null; }
+    if (_zuidholland) tekenZuidHolland();
+  }
+  if (!_zuidholland) { notify('Vaarwegen Zuid-Holland niet beschikbaar'); return; }
+  if (!zuidhollandAan) return;
+  zuidhollandLaag.addTo(map); map.on('zoomend', _zhZoom); _zhZoom();
+  const c = map.getCenter();
+  if (!(c.lat > 51.75 && c.lat < 52.35 && c.lng > 4.0 && c.lng < 5.1)) notify('Vaarwegen Zuid-Holland: provinciale vaarwegen (o.a. Oude Rijn, Gouwe, Rijn-Schiekanaal, Delftse Schie)');
+}
+function _zhZoom() { const z = map.getZoom();
+  if (zuidhollandAan && z >= 13) _zhLabels.addTo(map); else map.removeLayer(_zhLabels);
+  if (zuidhollandAan && z >= 12) _zhPunten.addTo(map); else map.removeLayer(_zhPunten); }
+function tekenZuidHolland() {
+  const d = _zuidholland, v = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const k = x => String(x).replace('.', ',');
+  const bron = '<br><small style="color:#5b6573">Bron: provincie Zuid-Holland, vaarwegen.</small>';
+  const lbl = (ll, t, kl) => _zhLabels.addLayer(L.marker(ll, { interactive: false, icon: L.divIcon({ className: '', iconSize: [0, 0],
+    html: `<span style="position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:700 10px system-ui,sans-serif;color:#fff;background:${kl};padding:0 4px;border-radius:3px;box-shadow:0 1px 2px rgba(0,0,0,.4)">${t}</span>` }) }));
+  const lengte = l => { let m = 0; for (let i = 1; i < l.length; i++) m += haversine(l[i - 1][0], l[i - 1][1], l[i][0], l[i][1]); return m; };
+  const dichtbij = (lijst, p, sleutel) => lijst.some(q => q[2] === sleutel && Math.abs(q[0] - p[0]) < 0.012 && Math.abs(q[1] - p[1]) < 0.02);
+  const knop = (ll, naam) => `<br><button onclick="rpRouteHierheen(${ll[0]},${ll[1]},'${v(naam).replace(/'/g, '')}')" style="margin-top:6px;padding:4px 10px;border:none;border-radius:6px;background:#1d7fa8;color:#fff;font-weight:600;cursor:pointer">Route hierheen</button>`;
+  // maximale snelheid per traject
+  const gezetS = [];
+  d.snelheid.filter(r => r[1]).forEach(([l, kmh, vw, van, tot]) => {
+    const kl = kmh <= 9 ? '#e8590c' : '#2f9e44';
+    zuidhollandLaag.addLayer(L.polyline(l, { color: kl, weight: 4, opacity: 0.5 })
+      .bindPopup(`<b>${v(vw || 'Vaarweg')}: maximaal ${kmh} km/u</b> (${k((kmh / 1.852).toFixed(1))} kn)${van || tot ? '<br>' + v(van) + ' – ' + v(tot) : ''}${bron}`));
+    const p = l[Math.floor(l.length / 2)];
+    if (lengte(l) > 700 && !dichtbij(gezetS, p, kmh)) { gezetS.push([p[0], p[1], kmh]); lbl(p, kmh + ' km/u', kl); }
+  });
+  // vaarwegprofiel: leggerdiepte en maximale diepgang
+  const gezetD = [];
+  d.vaarweg.forEach(([l, naam, diep, dg, cemt, schip]) => {
+    if (!diep && !dg) return;
+    const krap = dg && typeof vrBoot === 'function' && vrBoot().diepgang > dg;
+    zuidhollandLaag.addLayer(L.polyline(l, { color: '#7048e8', weight: 2.5, opacity: 0.7 })
+      .bindPopup(`<b>${v(naam || 'Provinciale vaarweg')}</b>` +
+        (diep ? `<br>Leggerdiepte ${k(diep)} m` : '') + (dg ? `<br>Max. diepgang ${k(dg)} m` : '') +
+        (cemt ? `<br>${v(cemt)}${schip ? ' · maatgevend schip ' + v(schip) + ' m' : ''}` : '') + bron));
+    const p = l[Math.floor(l.length / 2)];
+    if (diep && lengte(l) > 400 && !dichtbij(gezetD, p, diep)) { gezetD.push([p[0], p[1], diep]); lbl(p, 'D ' + k(diep) + ' m', krap ? '#c92a2a' : '#7048e8'); }
+  });
+  // lig- en wachtplaatsen, loswallen
+  const blok = (kl, t) => L.divIcon({ className: '', iconSize: [15, 15], iconAnchor: [7, 7],
+    html: `<div style="width:15px;height:15px;border-radius:3px;background:${kl};border:1.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.45);color:#fff;font:700 10px/15px system-ui,sans-serif;text-align:center">${t}</div>` });
+  d.plaatsen.forEach(([lat, lon, obj, voor, loc, beperking, cap]) => {
+    const wacht = /^Wacht/.test(obj), los = /loswal/i.test(obj), op = /stap/i.test(obj);
+    const kl = wacht ? '#f08c00' : los ? '#6c757d' : op ? '#868e96' : '#1565c0';
+    const popup = `<b>${v(obj)}</b>${loc ? ' — ' + v(loc) : ''}${voor ? '<br>Voor: ' + v(voor) : ''}${cap ? ' · ' + v(cap) + (cap === '1' ? ' plaats' : ' plaatsen') : ''}` +
+      (beperking ? '<br>' + v(beperking) : '') + (wacht ? '<br><small>Wachtplaats: alleen om te wachten op een brug of sluis.</small>' : '') + bron + knop([lat, lon], obj + (loc ? ' ' + loc : ''));
+    _zhPunten.addLayer(L.marker([lat, lon], { zIndexOffset: 240, icon: blok(kl, wacht ? 'W' : los ? 'S' : 'L') }).bindPopup(popup, { maxWidth: 260 }));
+  });
+  // overnachtings- en aanlegsteigers
+  d.steigers.forEach(([lat, lon, typ, gebruik]) => {
+    const nacht = typ === 'Overnachtingssteiger';
+    const popup = `<b>${v(typ)}</b>${gebruik ? '<br>Voor: ' + v(gebruik) : ''}${bron}` + knop([lat, lon], typ);
+    _zhPunten.addLayer(L.marker([lat, lon], { zIndexOffset: 230, icon: blok(nacht ? '#0b7285' : '#5c940d', nacht ? 'N' : 'A') }).bindPopup(popup, { maxWidth: 240 }));
+  });
+}
+try { if (typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-zuidholland']) { document.getElementById('toggle-zuidholland').checked = true; setTimeout(() => toggleZuidHolland(true), 1500); } } catch (e) {}
+
 // ── TANKSTATIONS AAN HET WATER (OpenStreetMap) ──
 const tankLaag = L.layerGroup();
 let tankAan = false, _tank;
@@ -6996,6 +7081,6 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW', e)));
 }
 </script>
-<script src="layout.js?v=21"></script>
+<script src="layout.js?v=22"></script>
 </body>
 </html>
