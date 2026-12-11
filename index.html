@@ -632,6 +632,10 @@
         <div><input id="rp-hoogte" type="number" step="0.05" min="0.5" style="width:70px;" onchange="vrZetBoot('hoogte',this.value)"> m</div>
         <div><div class="setting-label">Kruissnelheid</div><div class="setting-sublabel">Voor vaartijd en getij-advies</div></div>
         <div><input id="rp-kn" type="number" step="0.5" min="1" style="width:70px;" onchange="vrZetBoot('kn',this.value)"> kn</div>
+        <div><div class="setting-label">Lengte</div><div class="setting-sublabel">Voor vrije ligplaatsen op de Waddeneilanden</div></div>
+        <div><input id="rp-lengte" type="number" step="0.1" min="2" style="width:70px;" onchange="vrZetBoot('lengte',this.value)"> m</div>
+        <div><div class="setting-label">Soort boot</div></div>
+        <div><select id="rp-soort" style="width:90px;" onchange="vrZetBoot('soort',this.value)"><option value="1">Zeilboot</option><option value="2">Motorboot</option></select></div>
       </div>
     </div>
 
@@ -968,6 +972,14 @@
         <span class="toggle-label">Havens op kaart</span>
         <label class="toggle">
           <input type="checkbox" id="toggle-havens" onchange="toggleHavens(this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-row">
+        <span class="toggle-label">Ligplaatsen Waddeneilanden</span>
+        <label class="toggle">
+          <input type="checkbox" id="toggle-waddenhavens" onchange="toggleWaddenhavens(this.checked)">
           <span class="slider"></span>
         </label>
       </div>
@@ -4106,6 +4118,43 @@ function tekenOverijssel() {
 }
 try { if (typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-overijssel']) { document.getElementById('toggle-overijssel').checked = true; setTimeout(() => toggleOverijssel(true), 1500); } } catch (e) {}
 
+// ── LIGPLAATSEN WADDENEILANDEN (waddenhavens.nl, elk uur) ─────────────────
+let _waddenhavens, waddenhavensAan = false;
+const waddenhavensLaag = L.layerGroup();
+const WH_TXT = { RV: 'Ruim voldoende', V: 'Voldoende', B: 'Beperkt', ZB: 'Zeer beperkt', G: 'Geen plek', NVT: 'n.v.t.' };
+const WH_KL = { RV: '#2f9e44', V: '#74b816', B: '#f59f00', ZB: '#e8590c', G: '#c92a2a', NVT: '#868e96' };
+async function toggleWaddenhavens(aan) {
+  waddenhavensAan = aan;
+  if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-waddenhavens', aan);
+  if (!aan) { map.removeLayer(waddenhavensLaag); return; }
+  try { const r = await fetch('./data/waddenhavens.json?t=' + Math.floor(Date.now() / 600000)); _waddenhavens = r.ok ? await r.json() : null; }
+  catch (e) { if (_waddenhavens === undefined) _waddenhavens = null; }
+  if (!_waddenhavens) { notify('Ligplaatsen Waddeneilanden niet beschikbaar'); return; }
+  if (!waddenhavensAan) return;
+  tekenWaddenhavens(); waddenhavensLaag.addTo(map);
+}
+function whKlasse(l) { return l < 8 ? 0 : l < 10 ? 1 : l < 12 ? 2 : l <= 15 ? 3 : 4; }
+function tekenWaddenhavens() {
+  waddenhavensLaag.clearLayers();
+  const d = _waddenhavens, b = (typeof vrBoot === 'function') ? vrBoot() : { lengte: 9.6, soort: 2 };
+  const ki = whKlasse(b.lengte || 9.6), si = (b.soort === 1) ? 0 : 1, soortTxt = si ? 'motorboot' : 'zeilboot';
+  const tijd = new Date(d.gewijzigd).toLocaleString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const cel = c => `<td style="padding:1px 4px"><span style="display:inline-block;min-width:26px;text-align:center;border-radius:3px;color:#fff;font-weight:700;font-size:10px;background:${WH_KL[c] || '#868e96'}" title="${WH_TXT[c] || c}">${c === 'NVT' ? '–' : c}</span></td>`;
+  Object.entries(d.havens).forEach(([naam, h]) => {
+    const nu = h.nu[ki][si], later = h.later[ki][si];
+    const tabel = '<table style="border-collapse:collapse;font-size:11px;margin-top:4px"><tr style="color:#5b6573"><td></td><td colspan="2" style="text-align:center">Nu</td><td colspan="2" style="text-align:center">Komende dagen</td></tr>' +
+      '<tr style="color:#5b6573;font-size:10px"><td>Lengte</td><td>Zeil</td><td>Motor</td><td>Zeil</td><td>Motor</td></tr>' +
+      d.lengtes.map((l, i) => `<tr${i === ki ? ' style="font-weight:700;background:rgba(29,127,168,.12)"' : ''}><td style="padding-right:6px">${l}</td>${cel(h.nu[i][0])}${cel(h.nu[i][1])}${cel(h.later[i][0])}${cel(h.later[i][1])}</tr>`).join('') + '</table>';
+    const popup = `<b>Waddenhaven ${naam}</b> (${h.plaats})<br>Voor jouw ${soortTxt} van ${String(b.lengte || 9.6).replace('.', ',')} m: <b style="color:${WH_KL[nu]}">${WH_TXT[nu] || nu}</b>, komende dagen <b style="color:${WH_KL[later]}">${WH_TXT[later] || later}</b>` +
+      tabel + `<small style="color:#5b6573">RV ruim voldoende · V voldoende · B beperkt · ZB zeer beperkt · G geen<br>Stand ${tijd}, elk uur gecontroleerd. Bron: <a href="https://www.waddenhavens.nl/nl/" target="_blank" rel="noopener">waddenhavens.nl</a> (Stichting Jachthavens Waddeneilanden).</small>` +
+      `<br><button onclick="rpRouteHierheen(${h.pos[0]},${h.pos[1]},'Waddenhaven ${naam}')" style="margin-top:6px;padding:4px 10px;border:none;border-radius:6px;background:#1d7fa8;color:#fff;font-weight:600;cursor:pointer">Route hierheen</button>`;
+    const icon = L.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [13, 13],
+      html: `<div style="width:26px;height:26px;border-radius:50%;background:${WH_KL[nu] || '#868e96'};border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5);color:#fff;font:800 12px/22px system-ui,sans-serif;text-align:center">P</div>` });
+    waddenhavensLaag.addLayer(L.marker(h.pos, { icon, zIndexOffset: 600, title: `Ligplaatsen ${naam}: ${WH_TXT[nu] || nu}` }).bindPopup(popup, { maxWidth: 300 }));
+  });
+}
+try { if (typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-waddenhavens']) { document.getElementById('toggle-waddenhavens').checked = true; setTimeout(() => toggleWaddenhavens(true), 1500); } } catch (e) {}
+
 // ── VAARWEGEN ZUID-HOLLAND (provincie, geodata.zuid-holland.nl) ───────────
 let _zuidholland, zuidhollandAan = false;
 const zuidhollandLaag = L.layerGroup(), _zhLabels = L.layerGroup(), _zhPunten = L.layerGroup();
@@ -6890,7 +6939,7 @@ function verwerkKaartBestand(file) {
 <script src="enc.js?v=9"></script>
 <script src="ais.js?v=5"></script>
 <script src="zee.js?v=21"></script>
-<script src="route.js?v=20"></script>
+<script src="route.js?v=21"></script>
 <script>
 // ---- Wantijen: ondiepste doorgang tussen twee getijdegeulen (bepaald uit de zeekaart-ENC, data/wantijen.json)
 let _wantijLaag = null, _wantijData = null;
@@ -7073,7 +7122,7 @@ try { ['toggle-boeinamen', 'toggle-vastebakens'].forEach((id, i) => { if (typeof
 try { if (typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-wantijen']) { document.getElementById('toggle-wantijen').checked = true; setTimeout(() => toggleWantijen(true), 1500); } } catch (e) {}
 </script>
 <script>
-(function(){ try { const b = vrBoot(); document.getElementById('rp-diepgang').value=b.diepgang; document.getElementById('rp-hoogte').value=b.hoogte; document.getElementById('rp-kn').value=b.kn; rpBootSamenvatting(); document.getElementById('rp-rechts').checked = vrRechtsHouden(); rpVertrekNu(); } catch(e){} })();
+(function(){ try { const b = vrBoot(); document.getElementById('rp-diepgang').value=b.diepgang; document.getElementById('rp-hoogte').value=b.hoogte; document.getElementById('rp-kn').value=b.kn; document.getElementById('rp-lengte').value=b.lengte; document.getElementById('rp-soort').value=b.soort; rpBootSamenvatting(); document.getElementById('rp-rechts').checked = vrRechtsHouden(); rpVertrekNu(); } catch(e){} })();
 </script>
 <script>
 // Service worker: maakt de app installeerbaar en bruikbaar zonder verbinding
@@ -7081,6 +7130,6 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW', e)));
 }
 </script>
-<script src="layout.js?v=26"></script>
+<script src="layout.js?v=27"></script>
 </body>
 </html>

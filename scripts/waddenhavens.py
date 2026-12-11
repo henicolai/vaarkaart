@@ -20,11 +20,12 @@ def main():
         html = urllib.request.urlopen(req, timeout=60).read().decode('utf8', 'ignore')
     except Exception as e:
         print('::warning::waddenhavens.nl niet bereikbaar:', e); return
-    delen = re.split(r'<h2[^>]*>\s*Waddenhaven\s+', html)[1:]
+    delen = re.split(r'<h2[^>]*>', html)[1:]
     havens = {}
     for d in delen:
-        naam = re.match(r'([A-Za-z]+)', d).group(1)
-        if naam not in POS:
+        kop = d.split('</h2>')[0]
+        naam = next((n for n in POS if n.lower() in kop.lower()), None)
+        if not naam or naam in havens:
             continue
         lab = [CODE.get(c.lower(), 'NVT') for c in re.findall(r'harbour-label\s+harbour-label([a-z]*)', d)]
         if len(lab) < 20:

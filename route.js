@@ -8,7 +8,7 @@
   var MAX_AANLOOP = 3000;  // m: verder van een vaarweg = geen route
 
   function boot() {
-    var b = { diepgang: 1.10, hoogte: 2.70, kn: 5 };
+    var b = { diepgang: 1.10, hoogte: 2.70, kn: 5, lengte: 9.6, soort: 2 };
     try { var o = JSON.parse(localStorage.getItem('vaarkaart_boot') || '{}'); for (var k in o) if (o[k] > 0) b[k] = +o[k]; } catch (e) {}
     return b;
   }
@@ -19,6 +19,7 @@
     b[k] = v;
     try { localStorage.setItem('vaarkaart_boot', JSON.stringify(b)); } catch (e) {}
     if (typeof rpBootSamenvatting === 'function') rpBootSamenvatting();
+    if ((k === 'lengte' || k === 'soort') && typeof waddenhavensAan !== 'undefined' && waddenhavensAan && typeof tekenWaddenhavens === 'function') tekenWaddenhavens();
     if (typeof rpStart !== 'undefined' && rpStart && rpEind && typeof rpBerekenRoute === 'function') rpBerekenRoute();
   };
 
