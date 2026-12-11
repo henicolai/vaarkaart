@@ -6,36 +6,21 @@ jobs:
     steps:
       - run: |
           cat > p.py <<'PY'
-          import json, urllib.request, re, collections, time
+          import json, urllib.request, re, collections
           def get(u, t=60):
               try: return urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent':'Mozilla/5.0 VaarKaart'}), timeout=t).read().decode('utf8','ignore')
               except Exception as e: print('ERR',u[:110],e); return ''
           s=get('https://services.geodata-utrecht.nl/geoserver/ows?service=WFS&request=GetCapabilities')
           names=re.findall(r'<(?:wfs:)?Name>([^<]*)</',s)
-          sel=[n for n in names if re.search(r'vaar|lig|brug|sluis|haven|steiger|betonn|toervaart|recreatievaart|kunstwerk|scheepv',n,re.I)]
-          print('UTRECHT', len(names), sel)
-          for n in sel[:25]:
+          print([n for n in names if n.startswith('v01') or re.search(r'vaarw|vaart|recreat|haven|sluis|brug|toer|water_rec',n,re.I)])
+          sel=[n for n in names if re.search(r'vaarw|vaarweg|toervaart|sluis|ligpla|haven',n,re.I)]
+          for n in sel[:15]:
               b=get(f'https://services.geodata-utrecht.nl/geoserver/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames={n}&count=400&outputFormat=application/json&srsName=EPSG:4326')
               try: d=json.loads(b)
               except Exception: print('###',n,'geen json'); continue
               f=d.get('features',[]); print('###',n,len(f),d.get('numberMatched'), f[0]['geometry']['type'] if f and f[0].get('geometry') else '')
               for k in (f[0]['properties'] if f else {}):
                   c=collections.Counter(str(x['properties'].get(k))[:40] for x in f)
-                  print('    ',k,len(c),c.most_common(5))
-          print('=== NH')
-          for u in ['https://geoservices.noord-holland.nl/ags/services/oi_dataservice_povnh2020/MapServer/WFSServer?request=GetCapabilities&service=WFS',
-                    'https://geoservices.noord-holland.nl/ags/rest/services?f=json',
-                    'https://maps.noord-holland.nl/arcgis/rest/services?f=json',
-                    'https://opendata.noord-holland.nl/']:
-              for a in range(2):
-                  s=get(u); 
-                  if s: break
-                  time.sleep(10)
-              print(u,len(s)); print([n for n in re.findall(r'<(?:wfs:)?Name>([^<]*)</',s) if re.search(r'vaar|lig|brug|sluis|haven|steiger|betonn|passant',n,re.I)] or s[:1200])
-          s=get('https://data.overheid.nl/data/api/3/action/package_search?q=organization:provincie-noord-holland%20vaarweg&rows=50')
-          if not s: s=get('https://data.overheid.nl/data/api/3/action/package_search?q=noord-holland%20vaarwegen&rows=50')
-          try:
-              for r in json.loads(s)['result']['results']: print('-',r['title'],'|',(r.get('organization') or {}).get('title'),'|',[x.get('url','')[:140] for x in r.get('resources',[])][:2])
-          except Exception as e: print(e, s[:300])
+                  print('    ',k,len(c),c.most_common(6))
           PY
           python3 p.py
