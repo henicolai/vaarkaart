@@ -1,0 +1,37 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          cat > p.py <<'PY'
+          import json, urllib.request, re
+          def get(u, t=60):
+              try: return urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent':'Mozilla/5.0 VaarKaart'}), timeout=t).read().decode('utf8','ignore')
+              except Exception as e: print('ERR',u[:110],e); return ''
+          P=r'vaar|lig|brug|sluis|water|haven|steiger|betonn|toervaart|kunstwerk|recreat'
+          print('=== NOORD-HOLLAND')
+          s=get('https://geoservices.noord-holland.nl/ags/services/oi_dataservice_povnh2020/MapServer/WFSServer?request=GetCapabilities&service=WFS')
+          print(len(s), [n for n in re.findall(r'<(?:wfs:)?Name>([^<]*)</',s) if re.search(P,n,re.I)])
+          s=get('https://geoservices.noord-holland.nl/ags/rest/services?f=json'); print(s[:1500])
+          for d in re.findall(r'"name":"([^"]+)","type":"MapServer"', s):
+              if re.search(P+r'|beheer|infra|verkeer|mobil',d,re.I):
+                  j=get(f'https://geoservices.noord-holland.nl/ags/rest/services/{d}/MapServer?f=json')
+                  try: print(d,[l['name'] for l in json.loads(j).get('layers',[])][:60])
+                  except Exception: pass
+          for f in re.findall(r'"folders":\[([^\]]*)\]', s)[:1]: print('folders',f)
+          print('=== UTRECHT')
+          for u in ['https://geoservices.provincie-utrecht.nl/arcgis/rest/services?f=json','https://services.geodata-utrecht.nl/geoserver/ows?service=WFS&request=GetCapabilities','https://geoservices.provincie-utrecht.nl/geoserver/ows?service=WFS&request=GetCapabilities']:
+              s=get(u); print(u, len(s))
+              print([n for n in re.findall(r'<(?:wfs:)?Name>([^<]*)</',s) if re.search(P,n,re.I)][:80] or s[:800])
+          s=get('https://data.overheid.nl/data/api/3/action/package_search?q=vaarweg%20utrecht&rows=40')
+          try:
+              for r in json.loads(s)['result']['results']: print('-',r['title'],'|',r.get('organization',{}).get('title'),'|',[x.get('url','')[:120] for x in r.get('resources',[])][:3])
+          except Exception as e: print(e, s[:300])
+          s=get('https://data.overheid.nl/data/api/3/action/package_search?q=vaarweg%20noord-holland&rows=40')
+          try:
+              for r in json.loads(s)['result']['results']: print('-',r['title'],'|',r.get('organization',{}).get('title'),'|',[x.get('url','')[:120] for x in r.get('resources',[])][:3])
+          except Exception as e: print(e, s[:300])
+          PY
+          python3 p.py
