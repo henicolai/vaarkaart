@@ -568,7 +568,7 @@
       '<p>Stel eerst je boot (diepgang, hoogte, snelheid) en eenheden in en kijk even in de handleiding. Je vindt ze later altijd terug onder <b>☰ Meer</b>.</p>' +
       '<button type="button" class="btn" data-a="inst">⚙ Instellingen</button>' +
       '<button type="button" class="btn" data-a="hand">📖 Handleiding</button>' +
-      '<button type="button" class="btn btn-ghost" data-a="lagen">🗂 Kaartlagen kiezen (Wadden, Friese meren, IJsselmeer, Zee)</button>' +
+      '<button type="button" class="btn btn-ghost" data-a="lagen">🗂 Kaartlagen kiezen (Wadden, Friese meren, IJsselmeer, Binnenwateren, Zee(land))</button>' +
       '<button type="button" class="btn btn-ghost vk-welkom-later" data-a="later">Later</button>' +
       '</div>';
     document.body.appendChild(w);
