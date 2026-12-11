@@ -25,7 +25,7 @@
   const TAB_VAN = {
     'Kaartlagen': 'kaart',
     'Route plannen': 'route',
-    'Stroom en getij': 'getij', 'Wind': 'getij',
+    'Stroom en getij': 'getij', 'Wind': 'getij', 'Weerbericht': 'getij',
     'Mijn positie': 'opnemen', 'Tocht opnemen': 'opnemen', 'Bewaarde tochten': 'opnemen',
   };
   const VOLGORDE_MEER = ['Havens', 'Bruggen en sluizen', 'Stremmingen', 'Wadplanner', 'GPX-bestand laden', 'Mijn zeekaarten'];

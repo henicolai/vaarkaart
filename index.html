@@ -1062,6 +1062,17 @@
       <div id="wind-24u" style="display:flex;gap:3px;overflow-x:auto;padding-bottom:4px;"></div>
     </div>
 
+    <!-- Weerbericht KNMI per vaargebied -->
+    <div class="sidebar-section">
+      <div class="sidebar-title">⛅ Weerbericht</div>
+      <div style="display:flex;gap:6px;align-items:center;margin:2px 0 6px;">
+        <select id="mf-district" onchange="mfKies(this.value)" style="flex:1;min-width:0;font-size:12px;padding:4px 6px;background:rgba(255,255,255,0.06);color:var(--white);border:1px solid var(--border);border-radius:6px;">
+          <option value="auto">📍 Automatisch (mijn positie of kaartmidden)</option>
+        </select>
+      </div>
+      <div id="mf-inhoud" style="font-size:12px;line-height:1.45;">Laden…</div>
+    </div>
+
     <!-- Havens -->
     <div class="sidebar-section">
       <div class="sidebar-title" onclick="toggleSectie('havens-inhoud', this)"
@@ -1521,6 +1532,7 @@ window.addEventListener('error', function(e) {
     ['Stroom & Getijden', 'Stroom en getij',     'Hoog- en laagwater, stroming',           'Water en weer'],
     ['Wad',               'Wadplanner',          'Wanneer kan ik over het wantij?',        'Water en weer'],
     ['Wind',              'Wind',                'Windpijlen en verwachting',              'Water en weer'],
+    ['Weerbericht',       'Weerbericht',         'KNMI marifoonbericht per vaargebied',    'Water en weer'],
     ['Havens',            'Havens',              'Jachthavens op de kaart',                'Onderweg'],
     ['Bruggen',           'Bruggen en sluizen',  'Hoogtes en bediening',                   'Onderweg'],
     ['Stremmingen',       'Stremmingen',         'Actuele vaarwegmeldingen',               'Onderweg'],
@@ -4117,6 +4129,54 @@ function tekenOverijssel() {
   });
 }
 try { if (typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-overijssel']) { document.getElementById('toggle-overijssel').checked = true; setTimeout(() => toggleOverijssel(true), 1500); } } catch (e) {}
+
+// ── WEERBERICHT PER VAARGEBIED (KNMI marifoonbericht) ─────────────────────
+const MF_DISTRICTEN = {
+  'Vlissingen': [51.42, 3.45, 'Westerschelde en kust Zeeland'], 'Zierikzee': [51.62, 3.95, 'Oosterschelde, Grevelingen, Veerse Meer'],
+  'Hoek van Holland': [51.98, 4.05, 'Kust Zuid-Holland, Haringvliet'], 'IJmuiden': [52.45, 4.50, 'Kust Noord-Holland'],
+  'Texel': [53.05, 4.62, 'Kust Den Helder–Vlieland'], 'Harlingen': [53.20, 5.20, 'Westelijke Waddenzee'],
+  'Rottum': [53.62, 6.35, 'Kust Ameland–Rottum'], 'Delfzijl': [53.40, 6.55, 'Oostelijke Waddenzee en Eems'],
+  'IJsselmeer': [52.85, 5.35, 'IJsselmeer en Friese meren'], 'Marken': [52.45, 5.20, 'Markermeer en randmeren'] };
+let _marifoon, _mfGeladen = 0, _mfLaatste = '';
+function mfDistrict() {
+  const keuze = (document.getElementById('mf-district') || {}).value || 'auto';
+  if (keuze !== 'auto') return keuze;
+  const g = window._laatsteGpsPositie, p = (g && window._gpsTijd && Date.now() - window._gpsTijd < 5 * 60000) ? { lat: g.lat, lon: g.lon } : { lat: map.getCenter().lat, lon: map.getCenter().lng };
+  let best = 'Harlingen', bd = 1e12;
+  for (const [n, [la, lo]] of Object.entries(MF_DISTRICTEN)) { const d = haversine(p.lat, p.lon, la, lo); if (d < bd) { bd = d; best = n; } }
+  return best;
+}
+async function mfLaad(forceer) {
+  if (!forceer && _marifoon && Date.now() - _mfGeladen < 15 * 60000) return mfToon();
+  try { const r = await fetch('./data/marifoon.json?t=' + Math.floor(Date.now() / 600000)); if (r.ok) { _marifoon = await r.json(); _mfGeladen = Date.now(); } } catch (e) {}
+  mfToon();
+}
+function mfKies(v) { try { localStorage.setItem('vaarkaart_mf', v); } catch (e) {} mfToon(); }
+function mfToon() {
+  const el = document.getElementById('mf-inhoud'); if (!el) return;
+  if (!_marifoon) { el.textContent = 'Weerbericht niet beschikbaar (geen verbinding?).'; return; }
+  const d = mfDistrict(), m = _marifoon, v = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const sleutel = d + m.opgesteld; if (sleutel === _mfLaatste && el.dataset.ok) return; _mfLaatste = sleutel; el.dataset.ok = 1;
+  const bft = t => { const g = (t.match(/\b(\d{1,2})(?:-(\d{1,2}))?\b/g) || []).map(x => Math.max(...x.split('-').map(Number))); return g.length ? Math.max(...g) : 0; };
+  const kleur = b => b >= 7 ? '#ff6b6b' : b >= 6 ? '#ffa94d' : b >= 5 ? '#ffd43b' : '#69db7c';
+  const ww = m.waarschuwingen.length
+    ? `<div style="background:rgba(255,80,80,.15);border:1px solid #ff6b6b;border-radius:6px;padding:6px 8px;margin-bottom:8px"><b style="color:#ff8787">⚠ Waarschuwing scheepvaart</b><br>${m.waarschuwingen.map(v).join('<br>')}</div>`
+    : '<div style="color:#69db7c;margin-bottom:6px">✓ Geen waarschuwingen voor de scheepvaart</div>';
+  const per = m.perioden.map(p => { const t = p.d[d] || '—', b = bft(t);
+    return `<div style="margin:6px 0;padding:6px 8px;border-left:3px solid ${kleur(b)};background:rgba(255,255,255,.04);border-radius:4px"><div style="color:var(--muted);font-size:11px">${v(p.geldig)}</div>${v(t)}</div>`; }).join('');
+  el.innerHTML = `<div style="font-family:'Teko',sans-serif;font-size:20px;color:var(--teal);line-height:1">${v(d)}</div>` +
+    `<div style="color:var(--muted);font-size:11px;margin-bottom:6px">${v(MF_DISTRICTEN[d][2])}</div>` + ww + per +
+    (m.overzicht ? `<div style="color:var(--muted);font-size:11px;margin-top:6px">${v(m.overzicht)}</div>` : '') +
+    `<div style="color:var(--muted);font-size:10px;margin-top:6px">Windkracht in Beaufort. Opgesteld ${v(m.opgesteld)}${m.volgend ? ', volgend bericht ' + v(m.volgend) : ''}. Bron: KNMI marifoonbericht.</div>`;
+}
+(function () {
+  const sel = document.getElementById('mf-district'); if (!sel) return;
+  Object.entries(MF_DISTRICTEN).forEach(([n, x]) => { const o = document.createElement('option'); o.value = n; o.textContent = n + ' — ' + x[2]; sel.appendChild(o); });
+  try { const k = localStorage.getItem('vaarkaart_mf'); if (k && (k === 'auto' || MF_DISTRICTEN[k])) sel.value = k; } catch (e) {}
+  setTimeout(() => mfLaad(), 2500);
+  setInterval(() => mfLaad(), 15 * 60000);
+  map.on('moveend', () => { if (sel.value === 'auto') mfToon(); });
+})();
 
 // ── LIGPLAATSEN WADDENEILANDEN (waddenhavens.nl, elk uur) ─────────────────
 let _waddenhavens, waddenhavensAan = false;
@@ -7130,6 +7190,6 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW', e)));
 }
 </script>
-<script src="layout.js?v=27"></script>
+<script src="layout.js?v=28"></script>
 </body>
 </html>
