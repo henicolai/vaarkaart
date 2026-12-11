@@ -12,7 +12,7 @@ SCENES = [
   ('2-boeien-verlegd', {'width': 1400, 'height': 900}, """
      vkOpenTab('kaart');
      ['toggle-overzicht','toggle-boeinamen','toggle-vastebakens'].forEach(id=>{const c=document.getElementById(id); if(!c.checked){c.checked=true;c.dispatchEvent(new Event('change'))}});
-     map.setView([53.372,5.205],14);""", "const d=document.querySelector('#beton-wijz details'); if(d) d.open=true;", None),
+     map.setView([53.3275,5.1745],15);""", "const d=document.querySelector('#beton-wijz details'); if(d) d.open=true; const s=document.getElementById('sidebar'); const b=document.getElementById('beton-wijz'); if(s&&b) s.scrollTop=b.offsetTop-200;", None),
   ('3-friese-meren', {'width': 1400, 'height': 900}, """
      vkOpenTab('kaart');
      document.querySelectorAll('.vk-voorkeuze-knoppen button')[1].click();""", "map.setView([53.01,5.70],13);", None),
@@ -29,7 +29,10 @@ SCENES = [
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
+        import os
+        alleen = os.environ.get('ALLEEN', '')
         for naam, vp, js, js2, el in SCENES:
+            if alleen and not naam.startswith(alleen): continue
             ctx = await b.new_context(viewport=vp, device_scale_factor=2, is_mobile=vp['width'] < 500, has_touch=vp['width'] < 500,
                                       locale='nl-NL', timezone_id='Europe/Amsterdam')
             await ctx.add_init_script("localStorage.setItem('vaarkaart_welkom','1');")

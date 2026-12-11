@@ -1,5 +1,10 @@
 name: Schermafbeeldingen
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      alleen:
+        description: 'Alleen scènes die hiermee beginnen'
+        default: ''
 permissions:
   contents: write
 jobs:
@@ -9,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q playwright && python -m playwright install --with-deps chromium
-      - run: mkdir -p shots && python scripts/schermafbeeldingen.py
+      - run: mkdir -p shots && ALLEEN='${{ inputs.alleen }}' python scripts/schermafbeeldingen.py
       - name: Op aparte tak zetten
         run: |
           cd shots
