@@ -1,6 +1,6 @@
 // VaarKaart Service Worker
 // Altijd eerst het netwerk (zodat updates meteen zichtbaar zijn); alleen zonder verbinding uit de cache.
-const CACHE = 'vaarkaart-v13';
+const CACHE = 'vaarkaart-v14';
 const SCHIL = ['./', './index.html', './enc.js', './ais.js', './layout.js', './layout.css', './handleiding.html', './icon-192.png', './icon-512.png', './app.webmanifest'];
 const CDN = ['cdnjs.cloudflare.com', 'cdn.jsdelivr.net'];
 
