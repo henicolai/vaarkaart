@@ -2,7 +2,8 @@
 """Bedieningstijden en marifoonkanalen van bruggen en sluizen uit de FIS-dataservice van Rijkswaterstaat
 (vaarweginformatie.nl, VIN-database) -> data/bediening.json.
 
-o: [lat, lon, naam, soort ('b' brug / 's' sluis), telefoon, marifoon ('20' of '18,20'), tijden-id of -1, beweegbaar (0/1), plaats]
+o: [lat, lon, naam, soort ('b' brug / 's' sluis), telefoon, marifoon ('20' of '18,20'), tijden-id of -1, beweegbaar (0/1), plaats,
+    hoogte dicht (m, hoogste opening), breedte (m)]
 t: {id: [toelichting, [[van 'MMDD', tot 'MMDD', [[dagen, van-minuut, tot-minuut, geen], ...]], ...]]}
    dagen: bitmasker ma=1 di=2 wo=4 do=8 vr=16 za=32 zo=64 feestdag=128; geen=1 betekent: geen bediening.
 """
@@ -47,7 +48,17 @@ def minuut(ms):
 
 def main():
     gen = get(B + '/geogeneration')['GeoGeneration']
-    bruggen, sluizen, tijden, meld = (alles(gen, t) for t in ('bridge', 'lock', 'operatingtimes', 'radiocallinpoint'))
+    bruggen, sluizen, tijden, meld, opn = (alles(gen, t) for t in ('bridge', 'lock', 'operatingtimes', 'radiocallinpoint', 'opening'))
+    # doorvaarthoogte dicht en breedte per brug: de hoogste opening (daar kom je het makkelijkst onderdoor)
+    maat = {}
+    for q in opn:
+        if q.get('ParentGeoType') != 'bridge' or q.get('HeightClosed') is None:
+            continue
+        k, h = q['ParentId'], q['HeightClosed']
+        if h < 0 or h > 80:
+            continue
+        if k not in maat or h > maat[k][0]:
+            maat[k] = [round(h, 2), round(q.get('Width') or 0, 1) or None]
     print('bruggen', len(bruggen), 'sluizen', len(sluizen), 'tijden', len(tijden), 'meldpunten', len(meld))
     vhf = {}
     for m in meld:
@@ -85,8 +96,10 @@ def main():
                 continue
             if ti and str(ti) in T:
                 gebruikt.add(str(ti))
+            mh = maat.get(x['Id']) if soort == 'b' else None
             o.append(p + [x.get('Name') or '', soort, x.get('PhoneNumber') or '', kanalen,
-                          int(ti) if ti and str(ti) in T else -1, kan, x.get('City') or ''])
+                          int(ti) if ti and str(ti) in T else -1, kan, x.get('City') or '',
+                          mh[0] if mh else None, mh[1] if mh else None])
     T = {k: v for k, v in T.items() if k in gebruikt}
     if len(o) < 1000:
         print('::warning::te weinig objecten; bestaand bestand blijft staan'); return
