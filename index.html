@@ -2955,7 +2955,7 @@ function rpBerekenRoute() {
         if (b.status === 'ok') return;
         const h = b.h == null ? 'onbekend' : b.h.toFixed(2) + ' m';
         L.circleMarker(b.p, {radius:7,color:'#fff',weight:2,fillColor:kleur[b.status],fillOpacity:1}).addTo(rpBrugLaag)
-          .bindPopup(`<b>${b.naam}</b><br>${b.vaarweg||''}<br>${b.soort==='beweegbaar'?'Beweegbare brug, dicht':'Doorvaarthoogte'}: <b>${h}</b><br>${b.status==='open'?'Moet open voor jouw hoogte ('+r.boot.hoogte.toFixed(2)+' m)':b.status==='te laag'?'<span style="color:#e84545">TE LAAG voor jouw hoogte</span>':'Hoogte niet bekend in de ENC'}`);
+          .bindPopup(`<b>${b.naam}</b><br>${b.vaarweg||''}<br>${b.soort==='beweegbaar'?'Beweegbare brug, dicht':'Doorvaarthoogte'}: <b>${h}</b><br>${b.status==='open'?'Moet open voor jouw hoogte ('+r.boot.hoogte.toFixed(2)+' m)':b.status==='te laag'?'<span style="color:#e84545">TE LAAG voor jouw hoogte</span>':'Hoogte niet bekend in de ENC'}${window.Bediening && Bediening.klaar() && Bediening.zoek(b.p[0], b.p[1], 'b', 120) ? Bediening.html(Bediening.zoek(b.p[0], b.p[1], 'b', 120)) : ''}`);
       });
       document.getElementById('rp-afstand').textContent = `${formatAfstand(r.afstand)} ${eenheid}`;
       document.getElementById('rp-koers').textContent = r.zee ? (r.namen.length > 1 ? 'Route over vaarwegen en open water (ENC)' : 'Route over open water (zeekaart-ENC)') : 'Route over vaarwegen (binnenvaart-ENC)';
@@ -3025,11 +3025,26 @@ function rpToonBediening() {
       const x = o.x, ok = Bediening.bediend(x, o.t), tijd = Bediening.hm(o.t.getHours() * 60 + o.t.getMinutes());
       let st = ok == null ? '<span style="color:var(--muted)">tijden onbekend</span>' : ok ? '<span style="color:#34d399">✓ bediend</span>' : '<span style="color:#f5a623">✗ niet bediend</span>';
       if (ok === false) { const v = Bediening.volgende(x, o.t); if (v) st += ' <span style="color:var(--muted)">(weer ' + Bediening.dagLabel(v, o.t) + ' ' + Bediening.hm(v.getHours() * 60 + v.getMinutes()) + ')</span>'; }
-      return `<div style="padding:2px 0;cursor:pointer" onclick="map.setView([${x[0]},${x[1]}],16)">${x[3] === 's' ? '🔒' : '🌉'} ${x[2]}${x[5] ? ' · <b>kan. ' + x[5].split(',').join('/') + '</b>' : ''} · ±${tijd} ${st}</div>`;
+      return `<div style="padding:2px 0;cursor:pointer" onclick="rpOpenBediening(${rij.indexOf(o)})">${x[3] === 's' ? '🔒' : '🌉'} ${x[2]}${x[5] ? ' · <b>kan. ' + x[5].split(',').join('/') + '</b>' : ''} · ±${tijd} ${st}</div>`;
     }).join('');
+    window._rpBedRij = rij;
     const nee = rij.filter(o => Bediening.bediend(o.x, o.t) === false).length;
     el.innerHTML = `<div style="margin:6px 0 4px"><b>📻 Bediening onderweg</b> <span style="color:var(--muted)">(passeertijd bij ${String(kn).replace('.', ',')} kn vanaf ${Bediening.dagLabel(v0, new Date())} ${Bediening.hm(v0.getHours() * 60 + v0.getMinutes())}, zonder wachttijd)</span>${nee ? `<div style="color:#f5a623">⚠ ${nee} brug/sluis niet bediend op het verwachte moment</div>` : ''}${kort}${rij.length > 25 ? '<div style="color:var(--muted)">…</div>' : ''}<div style="color:var(--muted);font-size:10px">Bedieningstijden: Rijkswaterstaat Vaarweginformatie. Tik op een regel om ernaartoe te gaan.</div></div>`;
   });
+}
+// tik op een brug/sluis in 'Bediening onderweg': erheen en de gegevens openen
+async function rpOpenBediening(i) {
+  const o = (window._rpBedRij || [])[i]; if (!o) return;
+  const x = o.x, soort = x[3] === 's' ? 'sluis' : 'brug';
+  if (typeof vkSluitPaneel === 'function') vkSluitPaneel();
+  map.setView([x[0], x[1]], 16);
+  try { await laadBruggen(); } catch (e) {}
+  let b = null, bd = 80;
+  (BRUGGEN || []).forEach(q => { if (q.t !== soort) return; const d = haversine(x[0], x[1], q.lat, q.lon); if (d < bd) { bd = d; b = q; } });
+  const pas = `<div style="margin-top:6px"><b>Op je route:</b> ±${Bediening.hm(o.t.getHours() * 60 + o.t.getMinutes())} (${Bediening.dagLabel(o.t, new Date())})` +
+    (Bediening.bediend(x, o.t) === false ? ' <span style="color:#e8590c">niet bediend</span>' : Bediening.bediend(x, o.t) ? ' <span style="color:#2f9e44">bediend</span>' : '') + '</div>';
+  const inhoud = b ? brugPopup(b) + pas : `<b>${soort === 'sluis' ? '🔒' : '🌉'} ${x[2]}</b>${x[8] ? '<br>' + x[8] : ''}${Bediening.html(x)}${pas}`;
+  L.popup({ maxWidth: 300 }).setLatLng([x[0], x[1]]).setContent(inhoud).openOn(map);
 }
 function rpVertrekWaarde() {
   const el = document.getElementById('rp-vertrek');
@@ -7308,6 +7323,6 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW', e)));
 }
 </script>
-<script src="layout.js?v=30"></script>
+<script src="layout.js?v=31"></script>
 </body>
 </html>

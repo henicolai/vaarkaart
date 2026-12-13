@@ -113,6 +113,7 @@
     toonTab(id);
   }
   window.vkOpenTab = id => kiesTab(id, false);
+  window.vkSluitPaneel = () => { if (telefoon.matches && paneelOpen) zetPaneel(false); };
 
   // Paneel slepen (telefoon): hoogte aanpassen, naar beneden vegen = sluiten
   (function () {
