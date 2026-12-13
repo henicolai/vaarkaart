@@ -3769,9 +3769,36 @@ function laadBruggen() {
       BRUGGEN_DATA.forEach(h => { if (!h.vhf || h.type !== b.t) return; const dd = haversine(h.lat, h.lon, b.lat, b.lon); if (dd < bd) { bd = dd; best = h; } });
       if (best) b.vhf = best.vhf;
     });
-    BRUGGEN = d; return d;
+    BRUGGEN = d;
+    return (window.Bediening ? Bediening.laad() : Promise.resolve(null)).then(bd => { if (bd) brugVerrijk(d, bd); return d; });
   }).catch(e => { _brugLaden = null; throw e; });
   return _brugLaden;
+}
+// Bruggen en sluizen aanvullen met Rijkswaterstaat Vaarweginformatie: naam, beweegbaar, hoogte, breedte; ontbrekende toevoegen
+function brugVerrijk(d, bd) {
+  const rooster = {}, sleutel = (la, lo) => Math.floor(la * 200) + '_' + Math.floor(lo * 120);
+  d.forEach((b, i) => { const k = sleutel(b.lat, b.lon); (rooster[k] = rooster[k] || []).push(i); });
+  const kaal = n => !n || /^(vaste|beweegbare)? ?brug\b|^sluis$|^brug$/i.test(n);
+  let bij = 0, nieuw = 0;
+  bd.o.forEach(x => {
+    const t = x[3] === 's' ? 'sluis' : 'brug', kl = Math.floor(x[0] * 200), ko = Math.floor(x[1] * 120);
+    let best = null, afst = 100;
+    for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) (rooster[(kl + a) + '_' + (ko + c)] || []).forEach(i => {
+      const b = d[i]; if (b.t !== t) return; const q = haversine(x[0], x[1], b.lat, b.lon); if (q < afst) { afst = q; best = b; } });
+    if (best) {
+      if (best.nn || kaal(best.n)) { best.n = best.naam = x[2]; delete best.nn; best.fisNaam = 1; }
+      if (t === 'brug' && x[7] && !best.bw) { best.bw = 1; best.s = 'beweegbare brug'; best.fisType = 1; }
+      if (t === 'brug' && best.h == null && x[9] != null) { best.h = x[9]; best.fisH = 1; }
+      if (t === 'brug' && !best.b && x[10]) best.b = x[10];
+      if (!best.v && x[8]) best.v = x[8];
+      bij++;
+    } else if (t === 'sluis' || x[7]) {
+      d.push({ t, type: t, n: x[2], naam: x[2], lat: x[0], lon: x[1], h: t === 'brug' ? x[9] : undefined, b: t === 'brug' ? x[10] : undefined,
+        bw: t === 'brug' ? 1 : undefined, s: t === 'brug' ? 'beweegbare brug' : undefined, v: x[8], bron: 'fis' });
+      nieuw++;
+    }
+  });
+  console.log('bruggen aangevuld uit Vaarweginformatie:', bij, 'bijgewerkt,', nieuw, 'toegevoegd');
 }
 function brugTekst(b) {
   const delen = [];
@@ -3789,7 +3816,7 @@ function brugPopup(b) {
   const boot = typeof vrBoot === 'function' ? vrBoot() : null;
   let past = '';
   if (boot && b.t === 'brug' && b.h != null) past = b.h >= boot.hoogte ? `<br><span style="color:#34d399">✓ Past voor jouw hoogte (${boot.hoogte.toFixed(2)} m)</span>` : (b.bw ? `<br><span style="color:#f5a623">Moet open voor jouw hoogte (${boot.hoogte.toFixed(2)} m)</span>` : `<br><span style="color:#e84545">Te laag voor jouw hoogte (${boot.hoogte.toFixed(2)} m)</span>`);
-  return `<b>${b.t === 'sluis' ? '🔒' : '🌉'} ${b.n}</b>${b.v ? '<br>' + b.v : ''}<br>${brugTekst(b)}${b.i ? '<br><small>Hoogte t.o.v.: ' + b.i + '</small>' : ''}${past}<br><small style="color:#888">Bron: ${b.bron === 'osm' ? '© OpenStreetMap-bijdragers' : 'ENC Rijkswaterstaat / Dienst der Hydrografie'}</small>${brugBediening(b)}`;
+  return `<b>${b.t === 'sluis' ? '🔒' : '🌉'} ${b.n}</b>${b.v ? '<br>' + b.v : ''}<br>${brugTekst(b)}${b.i ? '<br><small>Hoogte t.o.v.: ' + b.i + '</small>' : ''}${past}<br><small style="color:#888">Bron: ${b.bron === 'fis' ? 'Rijkswaterstaat Vaarweginformatie' : (b.bron === 'osm' ? '© OpenStreetMap-bijdragers' : 'ENC Rijkswaterstaat / Dienst der Hydrografie') + (b.fisNaam || b.fisType || b.fisH ? '; naam/type/hoogte aangevuld uit Rijkswaterstaat Vaarweginformatie' : '')}</small>${brugBediening(b)}`;
 }
 function brugBediening(b) {
   if (!window.Bediening) return '';
