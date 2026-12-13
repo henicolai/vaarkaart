@@ -195,10 +195,11 @@ if len(pts) > 3:
 VN = os.path.join(os.path.dirname(UIT.rstrip('/')) or '.', 'vaarnet.json')
 if os.path.exists(VN):
     vn = json.load(open(VN)); n = 0
+    D0 = D.copy()   # alleen echte wateren uit de ENC tellen; anders gaan ingebrande passages als 'water' doorwoekeren door stadsgrachten
     def water(x, y, r=3):
         x, y = int(x), int(y)
         if not (0 <= x < W and 0 <= y < H): return False
-        return D[max(0, y - r):y + r + 1, max(0, x - r):x + r + 1].max() > 0
+        return D0[max(0, y - r):y + r + 1, max(0, x - r):x + r + 1].max() > 0
     for e in vn['e']:
         sluis = bool(e[6])
         if e[2] > (6000 if sluis else 4000): continue
@@ -222,8 +223,8 @@ if os.path.exists(VN):
                 xx, yy = int(round(pb[0] + vx * k)), int(round(pb[1] + vy * k))
                 if not (2 <= yy < H - 2 and 2 <= xx < W - 2): break
                 cel.append((yy, xx))
-                if D[yy - 2:yy + 3, xx - 2:xx + 3].min() > 0: break   # open water bereikt
-        droog = [c for c in cel if D[c] == 0]
+                if D0[yy - 2:yy + 3, xx - 2:xx + 3].min() > 0: break   # open water bereikt
+        droog = [c for c in cel if D0[c] == 0]
         if not droog or len(droog) > (220 if sluis else 120): continue
         for (cy, cx) in cel:      # 3 cellen breed, zodat de doorgang niet door een hoek wordt afgesneden
             for yy in range(cy - 1, cy + 2):

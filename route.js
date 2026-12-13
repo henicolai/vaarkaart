@@ -176,7 +176,7 @@
   var POORTEN = null;
   function poorten() {
     if (POORTEN) return Promise.resolve(POORTEN);
-    return fetch('route/zee/poorten.json?v=1').then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }).then(function (p) { POORTEN = p; return p; });
+    return fetch('route/zee/poorten.json?v=2').then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }).then(function (p) { POORTEN = p; return p; });
   }
 
   // lijn evenwijdig naar stuurboord verschuiven (m), in rijrichting
@@ -264,7 +264,7 @@
             var bl = [[P.lat, P.lon]];
             if (s.d > 15) uit.afstand += s.d;
             var zl, bd;
-            if (omgekeerd) { zl = zeeDeel(best.r, uit); bd = binnenDeel(all.pad(best.c.k), uit, b); }
+            if (omgekeerd) { zl = zeeDeel(best.r, uit); var n0 = uit.namen.length; bd = binnenDeel(all.pad(best.c.k), uit, b); uit.namen = uit.namen.slice(0, n0).concat(uit.namen.slice(n0).reverse()); }
             else { bd = binnenDeel(all.pad(best.c.k), uit, b); zl = zeeDeel(best.r, uit); }
             bl = bl.concat(bd);
             if (omgekeerd) { bl.reverse(); return zl.concat(bl); }
@@ -279,7 +279,24 @@
           throw new Error(r.fout + ' (' + naam(A, ia, n) + ' → ' + naam(B, ia + 1, n) + ')');
         });
       }
-      if (bA && bB) { var l = binnen(); if (l) return l; }
+      if (bA && bB) {
+        // ligt een van beide punten ook aan open water, vergelijk dan met een route deels over open water
+        if (!(zA || zB)) { var l = binnen(); if (l) return l; }
+        else {
+          var kopie = function (u) { return JSON.parse(JSON.stringify(u, function (k, v) { return k === 'boot' ? undefined : v; })); };
+          var voor = kopie(uit), lb = binnen(), naB = kopie(uit), blok = !!uit.geblokkeerd, afB = uit.afstand - voor.afstand;
+          var zet = function (st) { Object.keys(uit).forEach(function (k) { if (k !== 'boot') delete uit[k]; }); Object.keys(st).forEach(function (k) { uit[k] = st[k]; }); };
+          zet(kopie(voor));
+          var mix = zA ? gemengd(B, sB, A, true) : gemengd(A, sA, B, false);
+          return mix.catch(function () { return null; }).then(function (lm) {
+            var afM = uit.afstand - voor.afstand;
+            if (lm && (!lb || blok || afM < afB * 0.75)) return lm;
+            if (lb) { zet(naB); return lb; }
+            if (lm) return lm;
+            throw new Error('Geen route gevonden (' + naam(A, ia, n) + ' → ' + naam(B, ia + 1, n) + ').');
+          });
+        }
+      }
       if (bA && zB) return gemengd(A, sA, B, false).then(function (l) { if (!l) throw new Error('Geen verbinding gevonden van ' + naam(A, ia, n) + ' naar open water.'); return l; });
       if (zA && bB) return gemengd(B, sB, A, true).then(function (l) { if (!l) throw new Error('Geen verbinding gevonden van open water naar ' + naam(B, ia + 1, n) + '.'); return l; });
       var ver = (!bA && !zA) ? naam(A, ia, n) : naam(B, ia + 1, n);
