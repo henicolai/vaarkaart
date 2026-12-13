@@ -380,6 +380,9 @@
       const d = L.DomUtil.create('div', 'leaflet-bar vk-knoppen');
       const lagen = L.DomUtil.create('a', 'vk-knop', d);
       lagen.href = '#'; lagen.title = 'Kaartlagen'; lagen.innerHTML = '🗂';
+      const zoek = L.DomUtil.create('a', 'vk-knop', d);
+      zoek.href = '#'; zoek.title = 'Zoek plaats, adres, water of haven'; zoek.innerHTML = '🔍';
+      L.DomEvent.on(zoek, 'click', e => { L.DomEvent.preventDefault(e); vkZoekOpen(); });
       volgKnop = L.DomUtil.create('a', 'vk-knop', d);
       volgKnop.href = '#';
       L.DomEvent.on(lagen, 'click', e => { L.DomEvent.preventDefault(e); kiesTab('kaart', true); });
@@ -389,6 +392,69 @@
     }
   });
   new KnoppenCtl().addTo(map);
+
+  // ── ZOEKEN OP PLAATS, ADRES, WATER OF HAVEN ───────────────
+  // Plaatsen en adressen: PDOK Locatieserver; meren en wateren: OpenStreetMap (Nominatim); havens: eigen lijst.
+  let zoekPaneel = null, zoekTimer = null, zoekVolg = 0, zoekMarker = null;
+  const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function vkZoekOpen() {
+    if (!zoekPaneel) {
+      zoekPaneel = document.createElement('div');
+      zoekPaneel.id = 'vk-zoek';
+      zoekPaneel.innerHTML = '<div class="vk-zoek-rij"><input type="search" id="vk-zoek-in" placeholder="Plaats, adres, meer of haven…" autocomplete="off" enterkeyhint="search"><button type="button" id="vk-zoek-dicht" title="Sluiten">✕</button></div><div id="vk-zoek-lijst"></div>';
+      document.body.appendChild(zoekPaneel);
+      L.DomEvent.disableClickPropagation(zoekPaneel); L.DomEvent.disableScrollPropagation(zoekPaneel);
+      const inp = zoekPaneel.querySelector('#vk-zoek-in');
+      inp.addEventListener('input', () => { clearTimeout(zoekTimer); zoekTimer = setTimeout(() => vkZoek(inp.value), 300); });
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') { const eerste = zoekPaneel.querySelector('.vk-zoek-item'); if (eerste) eerste.click(); } if (e.key === 'Escape') vkZoekDicht(); });
+      zoekPaneel.querySelector('#vk-zoek-dicht').addEventListener('click', vkZoekDicht);
+    }
+    zoekPaneel.style.display = 'block';
+    const inp = zoekPaneel.querySelector('#vk-zoek-in'); inp.focus(); inp.select();
+  }
+  function vkZoekDicht() { if (zoekPaneel) zoekPaneel.style.display = 'none'; }
+  window.vkZoekOpen = vkZoekOpen;
+  async function vkZoek(q) {
+    q = q.trim(); const lijst = zoekPaneel.querySelector('#vk-zoek-lijst'); const volg = ++zoekVolg;
+    if (q.length < 2) { lijst.innerHTML = ''; return; }
+    const ql = q.toLowerCase(), uit = [];
+    try { (typeof HAVENS !== 'undefined' ? HAVENS : []).filter(h => h.naam && h.naam.toLowerCase().includes(ql)).slice(0, 5)
+      .forEach(h => uit.push({ naam: h.naam, soort: 'haven', lat: h.lat, lon: h.lon, z: 15 })); } catch (e) {}
+    lijst.innerHTML = vkZoekHtml(uit) + '<div class="vk-zoek-leeg">Zoeken…</div>';
+    const pdok = fetch('https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?q=' + encodeURIComponent(q) +
+      '&fq=type:(woonplaats OR gemeente OR weg OR adres OR postcode)&fl=weergavenaam,type,centroide_ll&rows=7')
+      .then(r => r.json()).then(j => (j.response && j.response.docs || []).map(d => {
+        const m = /POINT\(([-\d.]+) ([-\d.]+)\)/.exec(d.centroide_ll || ''); if (!m) return null;
+        return { naam: d.weergavenaam, soort: { woonplaats: 'plaats', gemeente: 'gemeente', weg: 'straat', adres: 'adres', postcode: 'postcode' }[d.type] || d.type,
+          lat: +m[2], lon: +m[1], z: d.type === 'gemeente' ? 12 : d.type === 'woonplaats' ? 13 : 16 }; }).filter(Boolean)).catch(() => []);
+    const osm = fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=nl,be,de&limit=6&accept-language=nl&q=' + encodeURIComponent(q))
+      .then(r => r.json()).then(a => a.filter(x => ['natural', 'waterway', 'water', 'leisure', 'place', 'harbour'].includes(x.category) || /water|bay|strait|lake|river|canal|marina|harbour|island|islet/.test(x.type))
+        .map(x => ({ naam: x.display_name.split(',').slice(0, 3).join(','), soort: { lake: 'meer', water: 'water', river: 'rivier', canal: 'kanaal', bay: 'baai', strait: 'zeegat', marina: 'jachthaven', island: 'eiland', islet: 'eiland', harbour: 'haven' }[x.type] || 'water',
+          lat: +x.lat, lon: +x.lon, z: ['lake', 'water', 'bay', 'island'].includes(x.type) ? 12 : 14 }))).catch(() => []);
+    const [a, b] = await Promise.all([pdok, osm]);
+    if (volg !== zoekVolg) return;
+    const gezien = new Set(uit.map(x => x.naam.toLowerCase()));
+    [...b, ...a].forEach(x => { const k = x.naam.toLowerCase(); if (!gezien.has(k)) { gezien.add(k); uit.push(x); } });
+    const rang = x => (x.naam.toLowerCase() === ql ? 0 : x.naam.toLowerCase().startsWith(ql) ? 1 : 2) * 2 + (['plaats', 'gemeente', 'meer', 'water'].includes(x.soort) ? 0 : 1);
+    uit.sort((x, y) => rang(x) - rang(y));
+    lijst.innerHTML = uit.length ? vkZoekHtml(uit) : '<div class="vk-zoek-leeg">Niets gevonden</div>';
+  }
+  function vkZoekHtml(uit) {
+    window._vkZoekUit = uit;
+    return uit.map((x, i) => `<div class="vk-zoek-item" onclick="vkZoekGa(${i})"><span>${esc(x.naam)}</span><small>${esc(x.soort)}</small></div>`).join('');
+  }
+  window.vkZoekGa = function (i) {
+    const x = (window._vkZoekUit || [])[i]; if (!x) return;
+    if (volgModus !== 'vrij') zetVolg('vrij', false);
+    map.setView([x.lat, x.lon], x.z || 14);
+    if (zoekMarker) map.removeLayer(zoekMarker);
+    const naam = esc(x.naam).replace(/'/g, '');
+    zoekMarker = L.marker([x.lat, x.lon], { zIndexOffset: 900 }).addTo(map)
+      .bindPopup(`<b>${esc(x.naam)}</b><br><small>${esc(x.soort)}</small><br><button onclick="rpRouteHierheen(${x.lat},${x.lon},'${naam}')" style="margin-top:6px;padding:4px 10px;border:none;border-radius:6px;background:#1d7fa8;color:#fff;font-weight:600;cursor:pointer">Route hierheen</button> <button onclick="vkZoekWeg()" style="margin-top:6px;padding:4px 10px;border:1px solid #ccc;border-radius:6px;background:#fff;cursor:pointer">Weghalen</button>`).openPopup();
+    vkZoekDicht();
+    if (telefoon.matches && paneelOpen) zetPaneel(false);
+  };
+  window.vkZoekWeg = function () { if (zoekMarker) { map.removeLayer(zoekMarker); zoekMarker = null; } };
   function zetOrientatie(w) {
     if (instellingen.orientatie === w) return;
     const el = document.querySelector('input[name="orientatie"][value="' + w + '"]');

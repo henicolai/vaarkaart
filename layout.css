@@ -112,3 +112,14 @@ body { height: 100vh; height: 100dvh; height: var(--vk-hoogte, 100dvh); }
 .vk-welkom-kaart .btn { width: 100%; padding: 10px; font-size: 13px; }
 .vk-welkom-later { color: var(--muted) !important; border-color: transparent !important; }
 .vk-welkom-kaart .btn:not(.btn-ghost) { background: var(--teal); color: #0a1628; border-color: var(--teal); font-weight: 600; }
+
+/* Zoeken op plaats */
+#vk-zoek { display: none; position: fixed; z-index: 2500; top: 56px; left: 50%; transform: translateX(-50%); width: min(420px, calc(100vw - 24px)); background: #0a1628; border: 1px solid rgba(0,200,200,.35); border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.5); overflow: hidden; }
+#vk-zoek .vk-zoek-rij { display: flex; gap: 6px; padding: 8px; }
+#vk-zoek input { flex: 1; min-width: 0; font-size: 16px; padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); color: #fff; }
+#vk-zoek button { border: none; background: transparent; color: #e8f0f8; font-size: 18px; padding: 0 8px; cursor: pointer; }
+#vk-zoek-lijst { max-height: 50vh; overflow-y: auto; }
+.vk-zoek-item { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; padding: 9px 12px; border-top: 1px solid rgba(255,255,255,.08); color: #fff; cursor: pointer; font-size: 14px; }
+.vk-zoek-item:hover { background: #13284a; }
+.vk-zoek-item small { color: #8fb3cf; white-space: nowrap; }
+.vk-zoek-leeg { padding: 9px 12px; color: #8fb3cf; font-size: 13px; border-top: 1px solid rgba(255,255,255,.08); }
