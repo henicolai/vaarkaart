@@ -1,0 +1,13 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          B=https://www.vaarweginformatie.nl/wfswms/dataservice/1.4
+          curl -s -m 60 "$B/geogeneration" | head -c 600; echo
+          G=$(curl -s -m 60 "$B/geogeneration" | python3 -c "import json,sys;print(json.load(sys.stdin)['GeoGeneration'])")
+          echo GEN=$G
+          curl -s -m 60 "$B/$G" | head -c 3000; echo
+          for t in bridge lock operatingtimes radiocallinpoint opening; do echo "##### $t"; curl -s -m 90 "$B/$G/$t?offset=0&count=2" | head -c 3500; echo; done
