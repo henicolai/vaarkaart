@@ -839,7 +839,7 @@
           </label>
           <div id="rp-boot-samenvatting" style="margin-top:6px;color:var(--muted);cursor:pointer;" onclick="toggleInstellingen()" title="Wijzigen bij Instellingen"></div>
           <div style="display:flex;gap:6px;margin-top:4px;align-items:center;color:var(--muted);">
-            <span>Vertrek</span><input id="rp-vertrek" type="datetime-local" style="flex:1;min-width:0;" onchange="rpToonGetijAdvies()">
+            <span>Vertrek</span><input id="rp-vertrek" type="datetime-local" style="flex:1;min-width:0;" onchange="rpToonGetijAdvies(); rpToonBediening()">
             <button class="btn btn-ghost" style="padding:2px 6px;font-size:10px;" onclick="rpVertrekNu()">nu</button>
           </div>
         </div>
@@ -2979,8 +2979,8 @@ function rpBerekenRoute() {
       if (r.sluizen.length) h += `<div><b>Sluizen (${r.sluizen.length}):</b> ${r.sluizen.join(', ')}</div>`;
       if (onb.length) h += `<div style="color:var(--muted)"><span style="color:#9aa5b1">●</span> ${onb.length} vaste brug(gen) zonder bekende hoogte — controleer onderweg</div>`;
       h += `<div style="color:var(--muted);margin-top:4px;font-size:10px;">Voorstel op basis van de ENC. Op open water is de kaartdiepte meegenomen, op binnenwater niet. Geulen en platen verschuiven: volg de betonning en controleer de route zelf.</div>`;
-      det.innerHTML = h + '<div id="rp-getij"></div><div id="rp-vertrek-advies"></div><div id="rp-betonning"></div>';
-      rpLaatsteRoute = r; rpToonGetijAdvies(); rpToonBetonning(r, nr);
+      det.innerHTML = h + '<div id="rp-bediening"></div><div id="rp-getij"></div><div id="rp-vertrek-advies"></div><div id="rp-betonning"></div>';
+      rpLaatsteRoute = r; rpToonGetijAdvies(); rpToonBetonning(r, nr); rpToonBediening();
       document.getElementById('rp-extern').style.display = 'flex';
       map.fitBounds(L.latLngBounds(r.lijn), {padding:[40,40]});
       notify(`Route: ${formatAfstand(r.afstand)} ${eenheid} · ${rpTijdTekst(r.afstand, r.boot.kn)}`);
@@ -2995,6 +2995,42 @@ function rpBootSamenvatting() {
   el.innerHTML = `⛵ Diepgang ${f(b.diepgang)} m · hoogte ${f(b.hoogte)} m · ${String(b.kn).replace('.', ',')} kn <span style="text-decoration:underline">wijzigen</span>`;
 }
 let rpLaatsteRoute = null;
+// Bediening van bruggen en sluizen langs de route, op het verwachte passeermoment
+function rpToonBediening() {
+  const el = document.getElementById('rp-bediening'), r = rpLaatsteRoute;
+  if (!el || !r || !window.Bediening) return;
+  Bediening.laad().then(d => {
+    if (!d || r !== rpLaatsteRoute) return;
+    const L0 = r.lijn, cum = [0];
+    for (let i = 1; i < L0.length; i++) cum.push(cum[i - 1] + haversine(L0[i - 1][0], L0[i - 1][1], L0[i][0], L0[i][1]));
+    const langs = p => { let bi = 0, bd = Infinity; for (let i = 0; i < L0.length; i++) { const q = haversine(p[0], p[1], L0[i][0], L0[i][1]); if (q < bd) { bd = q; bi = i; } } return cum[bi]; };
+    const v0 = rpVertrekWaarde(), kn = (r.boot && r.boot.kn) || 5, mps = kn * 1852 / 3600;
+    const gezien = new Set(), rij = [];
+    const voeg = (x, afst) => { if (!x || gezien.has(x)) return; gezien.add(x); const t = new Date(v0.getTime() + afst / mps * 1000); rij.push({ x, afst, t }); };
+    r.bruggen.filter(b => b.status === 'open').forEach(b => voeg(Bediening.zoek(b.p[0], b.p[1], 'b', 150), langs(b.p)));
+    r.bruggen.filter(b => b.status === 'onbekend').forEach(b => { const x = Bediening.zoek(b.p[0], b.p[1], 'b', 80); if (x && x[7]) voeg(x, langs(b.p)); });
+    const totaal = cum[cum.length - 1];
+    // sluizen en beweegbare bruggen met bedieningstijden vlak bij de routelijn (bruggen waar je onderdoor past niet)
+    const past = r.bruggen.filter(b => b.status === 'ok').map(b => b.p);
+    const stap = Math.max(1, Math.floor(L0.length / 600));
+    for (let i = 0; i < L0.length; i += stap) {
+      if (cum[i] < 120 || cum[i] > totaal - 120) continue;   // niet de sluis naast de vertrek- of aankomsthaven
+      const s1 = Bediening.zoek(L0[i][0], L0[i][1], 's', 35); if (s1 && s1[3] === 's' && s1[6] >= 0) voeg(s1, cum[i]);
+      const b1 = Bediening.zoek(L0[i][0], L0[i][1], 'b', 35);
+      if (b1 && b1[3] === 'b' && b1[7] && b1[6] >= 0 && !past.some(q => haversine(q[0], q[1], b1[0], b1[1]) < 60)) voeg(b1, cum[i]);
+    }
+    if (!rij.length) { el.innerHTML = ''; return; }
+    rij.sort((a, b) => a.afst - b.afst);
+    const kort = rij.slice(0, 25).map(o => {
+      const x = o.x, ok = Bediening.bediend(x, o.t), tijd = Bediening.hm(o.t.getHours() * 60 + o.t.getMinutes());
+      let st = ok == null ? '<span style="color:var(--muted)">tijden onbekend</span>' : ok ? '<span style="color:#34d399">✓ bediend</span>' : '<span style="color:#f5a623">✗ niet bediend</span>';
+      if (ok === false) { const v = Bediening.volgende(x, o.t); if (v) st += ' <span style="color:var(--muted)">(weer ' + Bediening.dagLabel(v, o.t) + ' ' + Bediening.hm(v.getHours() * 60 + v.getMinutes()) + ')</span>'; }
+      return `<div style="padding:2px 0;cursor:pointer" onclick="map.setView([${x[0]},${x[1]}],16)">${x[3] === 's' ? '🔒' : '🌉'} ${x[2]}${x[5] ? ' · <b>kan. ' + x[5].split(',').join('/') + '</b>' : ''} · ±${tijd} ${st}</div>`;
+    }).join('');
+    const nee = rij.filter(o => Bediening.bediend(o.x, o.t) === false).length;
+    el.innerHTML = `<div style="margin:6px 0 4px"><b>📻 Bediening onderweg</b> <span style="color:var(--muted)">(passeertijd bij ${String(kn).replace('.', ',')} kn vanaf ${Bediening.dagLabel(v0, new Date())} ${Bediening.hm(v0.getHours() * 60 + v0.getMinutes())}, zonder wachttijd)</span>${nee ? `<div style="color:#f5a623">⚠ ${nee} brug/sluis niet bediend op het verwachte moment</div>` : ''}${kort}${rij.length > 25 ? '<div style="color:var(--muted)">…</div>' : ''}<div style="color:var(--muted);font-size:10px">Bedieningstijden: Rijkswaterstaat Vaarweginformatie. Tik op een regel om ernaartoe te gaan.</div></div>`;
+  });
+}
 function rpVertrekWaarde() {
   const el = document.getElementById('rp-vertrek');
   if (el && el.value) { const d = new Date(el.value); if (!isNaN(d)) return d; }
@@ -3738,7 +3774,13 @@ function brugPopup(b) {
   const boot = typeof vrBoot === 'function' ? vrBoot() : null;
   let past = '';
   if (boot && b.t === 'brug' && b.h != null) past = b.h >= boot.hoogte ? `<br><span style="color:#34d399">✓ Past voor jouw hoogte (${boot.hoogte.toFixed(2)} m)</span>` : (b.bw ? `<br><span style="color:#f5a623">Moet open voor jouw hoogte (${boot.hoogte.toFixed(2)} m)</span>` : `<br><span style="color:#e84545">Te laag voor jouw hoogte (${boot.hoogte.toFixed(2)} m)</span>`);
-  return `<b>${b.t === 'sluis' ? '🔒' : '🌉'} ${b.n}</b>${b.v ? '<br>' + b.v : ''}<br>${brugTekst(b)}${b.i ? '<br><small>Hoogte t.o.v.: ' + b.i + '</small>' : ''}${past}<br><small style="color:#888">Bron: ${b.bron === 'osm' ? '© OpenStreetMap-bijdragers' : 'ENC Rijkswaterstaat / Dienst der Hydrografie'}</small>`;
+  return `<b>${b.t === 'sluis' ? '🔒' : '🌉'} ${b.n}</b>${b.v ? '<br>' + b.v : ''}<br>${brugTekst(b)}${b.i ? '<br><small>Hoogte t.o.v.: ' + b.i + '</small>' : ''}${past}<br><small style="color:#888">Bron: ${b.bron === 'osm' ? '© OpenStreetMap-bijdragers' : 'ENC Rijkswaterstaat / Dienst der Hydrografie'}</small>${brugBediening(b)}`;
+}
+function brugBediening(b) {
+  if (!window.Bediening) return '';
+  if (!Bediening.klaar()) { Bediening.laad(); return ''; }
+  const x = Bediening.zoek(b.lat, b.lon, b.t === 'sluis' ? 's' : 'b', 120);
+  return x ? Bediening.html(x) : '';
 }
 function renderBruggenLijst(zoekterm) {
   const lijst = document.getElementById('brug-lijst');
@@ -7071,10 +7113,11 @@ function verwerkKaartBestand(file) {
 
 
 </script>
-<script src="enc.js?v=9"></script>
+<script src="enc.js?v=10"></script>
 <script src="ais.js?v=5"></script>
 <script src="zee.js?v=23"></script>
 <script src="route.js?v=22"></script>
+<script src="bediening.js?v=1"></script>
 <script>
 // ---- Wantijen: ondiepste doorgang tussen twee getijdegeulen (bepaald uit de zeekaart-ENC, data/wantijen.json)
 let _wantijLaag = null, _wantijData = null;

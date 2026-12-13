@@ -429,6 +429,7 @@
     if (f.c === 'NOTMRK' && p.CATNMK !== undefined) r.push('CEVNI-categorie ' + p.CATNMK);
     if (p.INFORM && !(f.c === 'BRIDGE' && String(p.INFORM).length < 12)) r.push(esc(p.INFORM));
     if (p.NINFOM) r.push(esc(p.NINFOM));
+    if ((f.c === 'BRIDGE' || f.c === 'LOKBSN') && window.Bediening && f.lat != null) { if (Bediening.klaar()) { const x = Bediening.zoek(f.lat, f.lon, f.c === 'LOKBSN' ? 's' : 'b', 120); if (x) r.push(Bediening.html(x)); } else Bediening.laad(); }
     r.push('<span style="opacity:.6;font-size:11px">ENC ' + esc(cel.n) + ' · editie ' + esc(cel.ed) + '.' + esc(cel.up) + ' · ' + esc(cel.d) + '</span>');
     return r.join('<br>');
   }
