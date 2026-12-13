@@ -225,6 +225,7 @@
         if (k >= 4 && (Math.max(R.D[cj * w + ni], R.B[cj * w + ni]) < min || Math.max(R.D[nj * w + ci], R.B[nj * w + ci]) < min)) continue; // geen hoek afsnijden
         var f = R.F[n], fac = 1;
         if (dam) fac = 40;
+        else if (f & 16) fac = 3;            // ingetekende sluis-/havendoorgang: alleen als het moet, niet als binnendoorweg door een stad
         else if (f & 32) fac = 0.55;         // binnen de betonning (tussen rode en groene boeien)
         else if (f & 4) fac = 0.8;           // nabij boei/baken
         else if (f & 3) fac = 0.85;     // vaargeul / gebaggerd
@@ -242,9 +243,11 @@
   function zicht(R, a, b, min) {
     var w = R.w, ax = a % w, ay = (a - ax) / w, bx = b % w, by = (b - bx) / w;
     var n = Math.max(Math.abs(bx - ax), Math.abs(by - ay)) * 2, geul = (R.F[a] & 32) && (R.F[b] & 32), buiten = 0;
+    var pas = (R.F[a] & 16) && (R.F[b] & 16), doorgang = 0;
     for (var k = 1; k < n; k++) {
       var x = Math.round(ax + (bx - ax) * k / n), y = Math.round(ay + (by - ay) * k / n);
       if (R.D[y * w + x] < min) return false;
+      if (!pas && (R.F[y * w + x] & 16) && ++doorgang > 2) return false;   // niet via een doorgang afsnijden
       if (geul && !(R.F[y * w + x] & 32) && ++buiten > Math.max(2, n * 0.05)) return false;   // niet buiten de boeien afsnijden
     }
     return true;
@@ -254,10 +257,13 @@
     var n = Math.ceil(Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1)) * 2) + 1, slecht = 0, buiten = 0;
     function g(x, y) { x = Math.floor(x); y = Math.floor(y); return x >= 0 && y >= 0 && x < R.w && y < R.h && (R.F[y * R.w + x] & 32); }
     var geul = g(x1, y1) && g(x2, y2);
+    function p16(x, y) { x = Math.floor(x); y = Math.floor(y); return x >= 0 && y >= 0 && x < R.w && y < R.h && (R.F[y * R.w + x] & 16); }
+    var pas = p16(x1, y1) && p16(x2, y2), doorgang = 0;
     for (var k = 0; k <= n; k++) {
       var x = Math.floor(x1 + (x2 - x1) * k / n), y = Math.floor(y1 + (y2 - y1) * k / n);
       if (x < 0 || y < 0 || x >= R.w || y >= R.h) return false;
       if (R.D[y * R.w + x] < min && R.B[y * R.w + x] < min) { if (++slecht > 1) return false; }   // één hoekje mag (afronding)
+      if (!pas && (R.F[y * R.w + x] & 16) && ++doorgang > 2) return false;
       if (geul && !(R.F[y * R.w + x] & 32) && ++buiten > Math.max(2, n * 0.05)) return false;
     }
     return true;
