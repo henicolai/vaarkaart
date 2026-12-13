@@ -1,6 +1,36 @@
 <!DOCTYPE html>
 <html lang="nl">
 <head>
+<style id="vkgate-css">html.vk-dicht body > *:not(#vkgate){display:none !important}
+#vkgate{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:#0e2236;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+#vkgate form{background:#fff;border-radius:16px;padding:28px 26px;width:min(340px,88vw);box-shadow:0 10px 40px rgba(0,0,0,.35);text-align:center}
+#vkgate h1{margin:0 0 6px;font-size:1.5rem;color:#0e2236}#vkgate p{margin:0 0 16px;color:#5b6b7a;font-size:.95rem}
+#vkgate input{background:#fff;color:#1b2733;width:100%;box-sizing:border-box;font-size:1.1rem;padding:12px;border:1px solid #c9d4de;border-radius:10px;margin-bottom:12px}
+#vkgate button{width:100%;font-size:1.05rem;padding:12px;border:0;border-radius:10px;background:#1d4466;color:#fff;font-weight:600}
+#vkgate .fout{color:#b42318;font-size:.9rem;margin:10px 0 0;min-height:1.2em}</style>
+<script>
+/* Toegangsscherm (drempel, geen echte beveiliging) */
+(function(){
+  var H = "b01004fdecf21502b1c61a4feecb1c1410d675f3c79d33a6cdadeb2973857276";
+  try { if (localStorage.getItem("vk-toegang") === H) return; } catch (e) {}
+  document.documentElement.classList.add("vk-dicht");
+  function hex(b){ return Array.prototype.map.call(new Uint8Array(b), function(x){ return ("0" + x.toString(16)).slice(-2); }).join(""); }
+  document.addEventListener("DOMContentLoaded", function(){
+    var g = document.createElement("div"); g.id = "vkgate";
+    g.innerHTML = '<form autocomplete="off"><h1>VaarKaart</h1><p>Voer het wachtwoord in</p><input type="password" id="vkww" placeholder="Wachtwoord" autofocus><button type="submit">Openen</button><div class="fout" id="vkfout"></div></form>';
+    document.body.appendChild(g);
+    g.querySelector("form").addEventListener("submit", function(ev){
+      ev.preventDefault();
+      var w = document.getElementById("vkww").value.trim().toLowerCase();
+      crypto.subtle.digest("SHA-256", new TextEncoder().encode(w)).then(function(b){
+        if (hex(b) === H) { try { localStorage.setItem("vk-toegang", H); } catch (e) {} location.reload(); }
+        else { document.getElementById("vkfout").textContent = "Onjuist wachtwoord"; }
+      });
+    });
+  });
+})();
+</script>
+
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
