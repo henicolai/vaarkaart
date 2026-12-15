@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>VaarKaart – proef ENC zeekaart (MapLibre)</title>
+<script>
+/* Zelfde toegangsdrempel als VaarKaart: wie de app al open heeft, komt zo binnen */
+(function(){ var H="b01004fdecf21502b1c61a4feecb1c1410d675f3c79d33a6cdadeb2973857276";
+  try { if (localStorage.getItem("vk-toegang") === H) return; } catch (e) {}
+  location.replace("./index.html"); })();
+</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; background: #0a1628; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  #kaart { position: absolute; inset: 0; }
+  #balk { position: absolute; z-index: 5; top: 10px; left: 10px; right: 60px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; pointer-events: none; }
+  #balk > * { pointer-events: auto; }
+  .chip { background: rgba(10,22,40,.88); color: #e8f0f8; border: 1px solid rgba(0,200,200,.35); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+  .chip a { color: #5fd3d3; }
+  .chip label { cursor: pointer; white-space: nowrap; }
+  #status { font-size: 12px; color: #8fb3cf; }
+  .maplibregl-popup-content { font-size: 13px; line-height: 1.4; max-width: 260px; }
+</style>
+</head>
+<body>
+<div id="kaart"></div>
+<div id="balk">
+  <span class="chip"><b>Proef: ENC zeekaart in MapLibre</b> · <a href="./index.html">terug naar VaarKaart</a></span>
+  <span class="chip"><label><input type="checkbox" id="k-snd" checked> dieptecijfers</label> · <label><input type="checkbox" id="k-sym" checked> boeien/lichten</label> · <label><input type="checkbox" id="k-osm" checked> OSM-ondergrond</label></span>
+  <span class="chip" id="status">laden…</span>
+</div>
+<script>
+'use strict';
+// ── ENC-cellen (zelfde bestanden als VaarKaart: enc/*.json) omzetten naar GeoJSON voor MapLibre ──
+const minZoom = s => Math.max(4, Math.round(Math.log2(336e6 / s)) - 2);   // zelfde regel als enc.js
+const KLEUR = { 1: '#ffffff', 2: '#1a1a1a', 3: '#e0262c', 4: '#1f9d3a', 5: '#2a63c9', 6: '#f2c500', 7: '#8c8c8c', 8: '#7a4a1e', 9: '#f0a020', 10: '#8a3fb0', 11: '#f08a00', 12: '#d040a0', 13: '#f0b0c0' };
+const LICHT = { 1: 'F', 2: 'Fl', 3: 'LFl', 4: 'Q', 5: 'VQ', 6: 'UQ', 7: 'Iso', 8: 'Oc', 9: 'IQ', 10: 'IVQ', 11: 'IUQ', 12: 'Mo', 13: 'FFl', 14: 'Fl+LFl', 15: 'OcFl', 25: 'Q+LFl', 26: 'VQ+LFl', 28: 'Al' };
+const LKL = { 1: 'W', 3: 'R', 4: 'G', 5: 'Bu', 6: 'Y', 9: 'Am', 11: 'Or' };
+const VLAK = new Set(['DEPARE', 'DRGARE', 'LNDARE', 'BUAARE', 'UNSARE', 'HRBBSN', 'LAKARE', 'RIVERS', 'CANALS', 'LOKBSN', 'DOCARE', 'SLCONS', 'DAMCON', 'DYKCON', 'CAUSWY', 'PONTON', 'BRIDGE', 'WRECKS', 'OBSTRN', 'TSSLPT', 'TSEZNE', 'ISTZNE', 'PRCARE', 'RESARE', 'CTNARE', 'ACHARE', 'FAIRWY', 'VEGATN', 'SLOGRD']);
+const LIJN = new Set(['DEPCNT', 'COALNE', 'SLCONS', 'DYKCON', 'DAMCON', 'CAUSWY', 'PONTON', 'BRIDGE', 'TSSBND', 'TSELNE', 'NAVLNE', 'RECTRC', 'CBLSUB', 'PIPSOL', 'CBLOHD', 'FERYRT']);
+const PUNT = new Set(['BOYLAT', 'BOYCAR', 'BOYSPP', 'BOYSAW', 'BOYISD', 'BCNLAT', 'BCNCAR', 'BCNSPP', 'BCNISD', 'BCNSAW', 'LIGHTS', 'WRECKS', 'OBSTRN', 'LNDMRK', 'PILPNT']);
+
+let CAT = null;
+const CEL = {}, BEZIG = {};
+function ringen(co, q, enkel) {
+  const rs = enkel ? [co] : co;
+  return rs.map(r => { const a = []; let lo = 0, la = 0;
+    for (let i = 0; i < r.length; i += 2) { if (q) { lo += r[i]; la += r[i + 1]; a.push([lo / q, la / q]); } else a.push([+r[i], +r[i + 1]]); }
+    return a; });
+}
+function lichtTekst(p) {
+  const k = String(p.COLOUR || '').split(',').map(c => LKL[c] || '').join('');
+  return [(LICHT[p.LITCHR] || '') + (p.SIGGRP && p.SIGGRP !== '()' ? p.SIGGRP : ''), k, p.SIGPER ? p.SIGPER + 's' : ''].filter(Boolean).join(' ');
+}
+function omzetten(o) {
+  const q = o.q || 0, s = o.s, f = [];
+  for (const x of o.f) {
+    const c = x[0], t = x[1], p = x[3] || {}, pr = { c, s };
+    if (p.DRVAL1 != null) pr.d1 = +p.DRVAL1;
+    if (p.DRVAL2 != null) pr.d2 = +p.DRVAL2;
+    if (p.VALDCO != null) pr.v = +p.VALDCO;
+    if (p.OBJNAM) pr.naam = p.OBJNAM;
+    if (t === 0) {
+      if (!PUNT.has(c)) continue;
+      const kl = String(p.COLOUR || '').split(',').filter(Boolean);
+      pr.k1 = KLEUR[kl[0]] || '#888'; pr.k2 = KLEUR[kl[1]] || pr.k1;
+      if (c === 'LIGHTS') { pr.licht = lichtTekst(p); pr.k1 = KLEUR[kl[0]] === '#ffffff' ? '#f2c500' : pr.k1; }
+      if (p.VALSOU != null) pr.d1 = +p.VALSOU;
+      f.push({ type: 'Feature', properties: pr, geometry: { type: 'Point', coordinates: [x[2][0], x[2][1]] } });
+    } else if (t === 1) {
+      if (!LIJN.has(c)) continue;
+      f.push({ type: 'Feature', properties: pr, geometry: { type: 'LineString', coordinates: ringen(x[2], q, true)[0] } });
+    } else {
+      if (!VLAK.has(c)) continue;
+      f.push({ type: 'Feature', properties: pr, geometry: { type: 'Polygon', coordinates: ringen(x[2], q, false) } });
+    }
+  }
+  const snd = [], a = o.snd || [];
+  for (let i = 0; i < a.length; i += 3) {
+    const d = a[i + 2], heel = Math.floor(Math.abs(d)), dec = Math.round((Math.abs(d) - heel) * 10);
+    snd.push({ type: 'Feature', properties: { d, t: (d < 0 ? '-' : '') + heel + (dec && heel < 31 ? ',' + dec : ''), s }, geometry: { type: 'Point', coordinates: [a[i], a[i + 1]] } });
+  }
+  return { f, snd };
+}
+function laadCel(e) {
+  if (CEL[e.n]) return Promise.resolve(CEL[e.n]);
+  if (!BEZIG[e.n]) BEZIG[e.n] = fetch('./enc/' + e.n + '.json').then(r => r.json()).then(o => (CEL[e.n] = omzetten(o))).catch(() => { delete BEZIG[e.n]; return null; });
+  return BEZIG[e.n];
+}
+function inRing(r, x, y) { let b = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { if ((r[i + 1] > y) !== (r[j + 1] > y) && x < (r[j] - r[i]) * (y - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) b = !b; } return b; }
+const gedekt = (e, lon, lat) => (e.cov || []).some(r => inRing(r, lon, lat));
+function eerste(g) { return g.type === 'Point' ? g.coordinates : g.type === 'LineString' ? g.coordinates[0] : g.coordinates[0][0]; }
+
+// welke zeekaartcellen horen bij dit beeld (zoals enc.js: grof onder, fijn boven)
+function cellenNu() {
+  const z = map.getZoom(), b = map.getBounds(), W = b.getWest(), E = b.getEast(), S = b.getSouth(), N = b.getNorth();
+  const zee = CAT.filter(e => e.n.charAt(0) === 'N' && e.bb[0] < E && e.bb[2] > W && e.bb[1] < N && e.bb[3] > S);
+  let l = zee.filter(e => z >= minZoom(e.s) - 0.5);
+  if (!l.length && zee.length) { const g = zee[0].s; l = zee.filter(e => e.s >= g * 0.5); }
+  return l.sort((a, b) => b.s - a.s);
+}
+
+let volgnr = 0;
+async function ververs() {
+  if (!CAT) return;
+  const nr = ++volgnr, lijst = cellenNu();
+  document.getElementById('status').textContent = 'cellen: ' + lijst.length + ' laden…';
+  const cellen = await Promise.all(lijst.map(laadCel));
+  if (nr !== volgnr) return;
+  const fijn = lijst.map((e, i) => ({ e, i }));
+  const vl = [], pt = [], snd = [];
+  lijst.forEach((e, i) => {
+    const c = cellen[i]; if (!c) return;
+    const fijner = fijn.filter(x => x.i > i && x.e.s < e.s).map(x => x.e);   // fijnere cellen in beeld
+    const weg = g => { const p = eerste(g); return fijner.some(f => gedekt(f, p[0], p[1])); };
+    c.f.forEach(ft => {
+      if (ft.geometry.type === 'Polygon') { if (ft.properties.c === 'DEPARE' || ft.properties.c === 'LNDARE' || !weg(ft.geometry)) vl.push(ft); }
+      else if (!weg(ft.geometry)) pt.push(ft);
+    });
+    c.snd.forEach(ft => { if (!weg(ft.geometry)) snd.push(ft); });
+  });
+  map.getSource('vlak').setData({ type: 'FeatureCollection', features: vl });
+  map.getSource('ding').setData({ type: 'FeatureCollection', features: pt });
+  map.getSource('snd').setData({ type: 'FeatureCollection', features: snd });
+  document.getElementById('status').textContent = 'zoom ' + map.getZoom().toFixed(1) + ' · ' + lijst.map(e => e.n).join(', ');
+}
+
+// dieptekleuren zoals in VaarKaart
+const dieptekleur = ['case', ['!', ['has', 'd1']], '#cfe6f5', ['<', ['get', 'd1'], 0], '#bfd6a2', ['<', ['get', 'd1'], 2], '#6eb2e4', ['<', ['get', 'd1'], 5], '#aed8f1', ['<', ['get', 'd1'], 10], '#d0e9f8', '#f1f8fd'];
+const isC = (...c) => ['in', ['get', 'c'], ['literal', c]];
+
+const map = new maplibregl.Map({
+  container: 'kaart', center: [5.25, 53.15], zoom: 9, maxZoom: 18, attributionControl: { compact: true },
+  style: {
+    version: 8, glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
+    sources: {
+      osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap-bijdragers' },
+      vlak: { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: 'ENC © Dienst der Hydrografie' },
+      ding: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      snd: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }
+    },
+    layers: [
+      { id: 'achter', type: 'background', paint: { 'background-color': '#f2e3ad' } },
+      { id: 'osm', type: 'raster', source: 'osm', paint: { 'raster-opacity': 0.55, 'raster-saturation': -0.6 } },
+      { id: 'diepte', type: 'fill', source: 'vlak', filter: isC('DEPARE', 'DRGARE'), paint: { 'fill-color': dieptekleur, 'fill-antialias': false }, layout: { 'fill-sort-key': ['-', 0, ['get', 's']] } },
+      { id: 'water', type: 'fill', source: 'vlak', filter: isC('HRBBSN', 'LAKARE', 'RIVERS', 'CANALS', 'LOKBSN', 'DOCARE'), paint: { 'fill-color': '#aed8f1' } },
+      { id: 'land', type: 'fill', source: 'vlak', filter: isC('LNDARE', 'SLOGRD', 'VEGATN'), paint: { 'fill-color': '#f2e3ad' }, layout: { 'fill-sort-key': ['-', 0, ['get', 's']] } },
+      { id: 'bebouwd', type: 'fill', source: 'vlak', filter: isC('BUAARE'), paint: { 'fill-color': '#dcc089' } },
+      { id: 'bouwwerk', type: 'fill', source: 'vlak', filter: isC('SLCONS', 'DAMCON', 'DYKCON', 'CAUSWY', 'PONTON', 'BRIDGE'), paint: { 'fill-color': '#c9b98a', 'fill-outline-color': '#2b2b2b' } },
+      { id: 'tss', type: 'fill', source: 'vlak', filter: isC('TSSLPT', 'TSEZNE', 'ISTZNE', 'PRCARE'), paint: { 'fill-color': 'rgba(204,96,180,0.16)' } },
+      { id: 'gebied', type: 'line', source: 'vlak', filter: isC('RESARE', 'CTNARE', 'ACHARE'), paint: { 'line-color': '#c040a0', 'line-width': 1, 'line-dasharray': [4, 3] } },
+      { id: 'vaarwater', type: 'line', source: 'vlak', filter: isC('FAIRWY'), paint: { 'line-color': '#8a8a8a', 'line-width': 0.8, 'line-dasharray': [5, 3] } },
+      { id: 'gebaggerd', type: 'line', source: 'vlak', filter: isC('DRGARE'), paint: { 'line-color': '#6b8fa8', 'line-width': 0.8, 'line-dasharray': [3, 2] } },
+      { id: 'wrakvlak', type: 'fill', source: 'vlak', filter: isC('WRECKS', 'OBSTRN'), paint: { 'fill-color': 'rgba(134,193,232,0.6)', 'fill-outline-color': '#222' } },
+      { id: 'dieptelijn', type: 'line', source: 'ding', filter: isC('DEPCNT'), paint: { 'line-color': '#6f9cbd', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.5, 15, 1.2] } },
+      { id: 'dieptelijn-label', type: 'symbol', source: 'ding', filter: ['all', isC('DEPCNT'), ['has', 'v']], minzoom: 12,
+        layout: { 'symbol-placement': 'line', 'text-field': ['to-string', ['get', 'v']], 'text-size': 10, 'text-font': ['Open Sans Regular'] }, paint: { 'text-color': '#4f7a9a', 'text-halo-color': '#fff', 'text-halo-width': 1.2 } },
+      { id: 'kust', type: 'line', source: 'ding', filter: isC('COALNE'), paint: { 'line-color': '#3b3113', 'line-width': 1 } },
+      { id: 'dam', type: 'line', source: 'ding', filter: isC('SLCONS', 'DYKCON', 'DAMCON', 'CAUSWY', 'PONTON'), paint: { 'line-color': '#1f1f1f', 'line-width': 1.4 } },
+      { id: 'brug', type: 'line', source: 'ding', filter: isC('BRIDGE'), paint: { 'line-color': '#3a3a3a', 'line-width': 3 } },
+      { id: 'scheiding', type: 'line', source: 'ding', filter: isC('TSSBND', 'TSELNE'), paint: { 'line-color': '#c040a0', 'line-width': 1.6 } },
+      { id: 'kabel', type: 'line', source: 'ding', filter: isC('CBLSUB', 'PIPSOL', 'CBLOHD'), paint: { 'line-color': '#c040a0', 'line-width': 0.8, 'line-dasharray': [2, 3] } },
+      { id: 'lijnen', type: 'line', source: 'ding', filter: isC('NAVLNE', 'RECTRC', 'FERYRT'), paint: { 'line-color': '#333', 'line-width': 0.9, 'line-dasharray': [6, 3] } },
+      { id: 'dieptecijfers', type: 'symbol', source: 'snd', minzoom: 11.5,
+        layout: { 'text-field': ['get', 't'], 'text-size': ['interpolate', ['linear'], ['zoom'], 12, 9, 16, 12], 'text-font': ['Open Sans Regular'], 'text-allow-overlap': false, 'text-padding': 1 },
+        paint: { 'text-color': ['case', ['<', ['get', 'd'], 0], '#5c6b2c', ['<', ['get', 'd'], 5], '#1a2a3a', '#6a7d8f'], 'text-halo-color': 'rgba(255,255,255,0.7)', 'text-halo-width': 1 } },
+      { id: 'wrak', type: 'circle', source: 'ding', filter: ['all', ['==', ['geometry-type'], 'Point'], isC('WRECKS', 'OBSTRN')], minzoom: 11,
+        paint: { 'circle-radius': 3.5, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': '#222', 'circle-stroke-width': 1 } },
+      { id: 'licht', type: 'circle', source: 'ding', filter: isC('LIGHTS'), minzoom: 10,
+        paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 4, 15, 8], 'circle-color': '#d040a0', 'circle-opacity': 0.35, 'circle-blur': 0.6 } },
+      { id: 'boei', type: 'circle', source: 'ding', filter: isC('BOYLAT', 'BOYCAR', 'BOYSPP', 'BOYSAW', 'BOYISD', 'BCNLAT', 'BCNCAR', 'BCNSPP', 'BCNISD', 'BCNSAW'), minzoom: 10,
+        paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 2.5, 15, 6], 'circle-color': ['get', 'k1'], 'circle-stroke-color': ['get', 'k2'], 'circle-stroke-width': 1.5 } },
+      { id: 'boeinaam', type: 'symbol', source: 'ding', filter: ['all', isC('BOYLAT', 'BOYCAR', 'BOYSPP', 'BOYSAW', 'BOYISD', 'BCNLAT', 'BCNCAR'), ['has', 'naam']], minzoom: 13,
+        layout: { 'text-field': ['get', 'naam'], 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-font': ['Open Sans Regular'] },
+        paint: { 'text-color': '#111', 'text-halo-color': '#fff', 'text-halo-width': 1.3 } },
+      { id: 'lichttekst', type: 'symbol', source: 'ding', filter: ['all', isC('LIGHTS'), ['has', 'licht']], minzoom: 14,
+        layout: { 'text-field': ['get', 'licht'], 'text-size': 10, 'text-offset': [0.8, -0.6], 'text-anchor': 'left', 'text-font': ['Open Sans Regular'] },
+        paint: { 'text-color': '#a0206e', 'text-halo-color': '#fff', 'text-halo-width': 1.2 } }
+    ]
+  }
+});
+map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true, showUserHeading: true }), 'top-right');
+map.addControl(new maplibregl.ScaleControl({ unit: 'nautical' }), 'bottom-left');
+map.dragRotate.enable(); map.touchZoomRotate.enableRotation();
+
+map.on('load', () => {
+  fetch('./enc/index.json?t=' + Date.now()).then(r => r.json()).then(c => { CAT = c; ververs(); });
+});
+let wacht = null;
+map.on('moveend', () => { clearTimeout(wacht); wacht = setTimeout(ververs, 150); });
+
+// tik op een boei, licht of dieptevlak
+map.on('click', e => {
+  const f = map.queryRenderedFeatures(e.point, { layers: ['boei', 'licht', 'wrak', 'diepte'] })[0];
+  if (!f) return;
+  const p = f.properties, r = [];
+  if (p.naam) r.push('<b>' + p.naam + '</b>');
+  r.push({ DEPARE: 'Dieptevlak', DRGARE: 'Gebaggerd gebied', LIGHTS: 'Licht', WRECKS: 'Wrak', OBSTRN: 'Obstakel' }[p.c] || p.c);
+  if (p.c === 'DEPARE' || p.c === 'DRGARE') r.push(p.d1 != null ? (p.d1 < 0 ? 'droogvallend ' + String(-p.d1).replace('.', ',') + ' m' : String(p.d1).replace('.', ',') + (p.d2 != null ? '–' + String(p.d2).replace('.', ',') : '+') + ' m') : '');
+  if (p.licht) r.push(p.licht);
+  if ((p.c === 'WRECKS' || p.c === 'OBSTRN') && p.d1 != null) r.push('diepte ' + String(p.d1).replace('.', ',') + ' m');
+  r.push('<small style="color:#888">ENC cel 1:' + Number(p.s).toLocaleString('nl-NL') + '</small>');
+  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(r.filter(Boolean).join('<br>')).addTo(map);
+});
+['boei', 'licht', 'wrak'].forEach(l => { map.on('mouseenter', l, () => map.getCanvas().style.cursor = 'pointer'); map.on('mouseleave', l, () => map.getCanvas().style.cursor = ''); });
+
+// schakelaars
+const zet = (id, lagen) => document.getElementById(id).addEventListener('change', ev => lagen.forEach(l => map.setLayoutProperty(l, 'visibility', ev.target.checked ? 'visible' : 'none')));
+zet('k-snd', ['dieptecijfers']);
+zet('k-sym', ['boei', 'boeinaam', 'licht', 'lichttekst', 'wrak']);
+zet('k-osm', ['osm']);
+</script>
+</body>
+</html>
