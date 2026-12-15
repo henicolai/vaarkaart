@@ -2001,6 +2001,7 @@ async function verbindSerieleGPS() {
 
     // Stop browser GPS (watchPosition) zodat ze niet conflicteren
     if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+    if (watchId2 !== null) { navigator.geolocation.clearWatch(watchId2); watchId2 = null; }
 
     const decoder = new TextDecoderStream();
     serialPort.readable.pipeTo(decoder.writable);
@@ -2074,16 +2075,22 @@ function stuurNmeaFixNaarKaart() {
   if (statusEl) statusEl.textContent = '✓ Externe GPS actief';
 }
 
+let watchId2 = null, _gpsLaatst = 0, _startCentreren = true, _startTijd = Date.now();
 function startGPS() {
   if (!navigator.geolocation) {
     setGPSStatus('error', 'Geen locatie beschikbaar');
     return;
   }
+  if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+  if (watchId2 !== null) { navigator.geolocation.clearWatch(watchId2); watchId2 = null; }
+  // Snel een eerste (grove) positie, zodat de boot meteen op de kaart staat; iPhone doet er met
+  // nauwkeurige GPS soms lang over
+  navigator.geolocation.getCurrentPosition(p => { if (!_gpsLaatst) onPosition(p); }, () => {}, { enableHighAccuracy: false, maximumAge: 120000, timeout: 8000 });
   // Probeer eerst nauwkeurige GPS, daarna WiFi als fallback
   watchId = navigator.geolocation.watchPosition(onPosition, (err) => {
-    if (err.code === 2 || err.code === 3) {
+    if ((err.code === 2 || err.code === 3) && watchId2 === null) {
       // Geen GPS signaal — probeer WiFi locatie
-      navigator.geolocation.watchPosition(onPosition, onGPSError, {
+      watchId2 = navigator.geolocation.watchPosition(onPosition, onGPSError, {
         enableHighAccuracy: false,
         maximumAge: 10000,
         timeout: 15000
@@ -2094,9 +2101,15 @@ function startGPS() {
   }, {
     enableHighAccuracy: true,
     maximumAge: 2000,
-    timeout: 10000
+    timeout: 20000
   });
 }
+// iPhone pauzeert de GPS als de app op de achtergrond staat; bij terugkomen opnieuw starten
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && navigator.geolocation && !(typeof serialAan !== 'undefined' && serialAan) && Date.now() - _gpsLaatst > 15000) startGPS();
+});
+// zodra je zelf de kaart verschuift, niet meer automatisch naar je positie springen
+map.on('dragstart', () => { _startCentreren = false; });
 
 // Afstand in meters → getal in NM of km (volgens instelling)
 function formatAfstand(m) {
@@ -2142,12 +2155,16 @@ function onPosition(pos) {
   document.getElementById('speed-unit').textContent = instellingen.snelheid === 'kmh' ? 'km/h' : 'KN';
 
   // Marker
+  _gpsLaatst = Date.now();
   if (!posMarker) {
     posMarker = L.marker([lat, lon], { icon: boatIcon, zIndexOffset: 1000 }).addTo(map);
     map.setView([lat, lon], 14);
   } else {
     posMarker.setLatLng([lat, lon]);
+    // de eerste positie is vaak grof (wifi/zendmast): de eerste minuut meeschuiven tot de positie nauwkeurig is
+    if (_startCentreren && Date.now() - _startTijd < 90000) map.setView([lat, lon], map.getZoom(), { animate: false });
   }
+  if (_startCentreren && accuracy <= 30) _startCentreren = false;
 
   // Accuracy circle
   if (accuracyCircle) map.removeLayer(accuracyCircle);
