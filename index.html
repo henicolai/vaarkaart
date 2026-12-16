@@ -3795,7 +3795,7 @@ function laadBruggen() {
       if (best) b.vhf = best.vhf;
     });
     BRUGGEN = d;
-    return (window.Bediening ? Bediening.laad() : Promise.resolve(null)).then(bd => { if (bd) brugVerrijk(d, bd); return fetch('data/amsterdam-bruggen.json?v=1').then(r => r.json()).then(a => brugAmsterdam(d, a)).catch(() => {}).then(() => d); });
+    return (window.Bediening ? Bediening.laad() : Promise.resolve(null)).then(bd => { if (bd) brugVerrijk(d, bd); return fetch('data/amsterdam-bruggen.json?v=2').then(r => r.json()).then(a => brugAmsterdam(d, a)).catch(() => {}).then(() => d); });
   }).catch(e => { _brugLaden = null; throw e; });
   return _brugLaden;
 }
@@ -3861,7 +3861,7 @@ function brugPopup(b) {
   let past = '';
   if (boot && b.t === 'brug' && b.h != null) past = b.h >= boot.hoogte ? `<br><span style="color:#34d399">✓ Past voor jouw hoogte (${boot.hoogte.toFixed(2)} m)</span>` : (b.bw ? `<br><span style="color:#f5a623">Moet open voor jouw hoogte (${boot.hoogte.toFixed(2)} m)</span>` : `<br><span style="color:#e84545">Te laag voor jouw hoogte (${boot.hoogte.toFixed(2)} m)</span>`);
   const k2 = v => String(v).replace('.', ',');
-  const ams = b.nr ? `<br><small>Amsterdam brugnr <b>${b.nr}</b>${b.ams ? ' · ' + b.ams : ''}${b.amsH != null ? '<br>Hoogte volgens Vaarwijzer Amsterdam: ' + k2(b.amsH) + ' m' : ''}${b.hAnders != null ? ' (andere bron: ' + k2(b.hAnders) + ' m; laagste aangehouden)' : ''}</small>` : '';
+  const ams = b.nr ? `<br><small>Amsterdam brugnr <b>${b.nr}</b>${b.ams ? ' · ' + b.ams : ''}${b.amsH != null ? '<br>Hoogte volgens Vaarwijzer Amsterdam (laagste uit bruggenlijst en routetabel): ' + k2(b.amsH) + ' m' : ''}${b.hAnders != null ? ' (andere bron: ' + k2(b.hAnders) + ' m; laagste aangehouden)' : ''}</small>` : '';
   return `<b>${b.t === 'sluis' ? '🔒' : '🌉'} ${b.n}</b>${b.v ? '<br>' + b.v : ''}<br>${brugTekst(b)}${b.i ? '<br><small>Hoogte t.o.v.: ' + b.i + '</small>' : ''}${ams}${past}<br><small style="color:#888">Bron: ${b.bron === 'vaarwijzer' ? 'Vaarwijzer Amsterdam' : b.bron === 'fis' ? 'Rijkswaterstaat Vaarweginformatie' : (b.bron === 'osm' ? '© OpenStreetMap-bijdragers' : 'ENC Rijkswaterstaat / Dienst der Hydrografie') + (b.fisNaam || b.fisType || b.fisH ? '; naam/type/hoogte aangevuld uit Rijkswaterstaat Vaarweginformatie' : '')}</small>${brugBediening(b)}`;
 }
 function brugBediening(b) {
@@ -4429,7 +4429,7 @@ async function toggleAmsRoutes(aan) {
   amsRoutesAan = aan;
   if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-amsroutes', aan);
   if (!aan) { map.removeLayer(amsRoutesLaag); return; }
-  if (!_amsRoutes) { try { _amsRoutes = await (await fetch('data/amsterdam-routes.json?v=1')).json(); } catch (e) { notify('Vaarwijzer-routes niet beschikbaar'); return; } }
+  if (!_amsRoutes) { try { _amsRoutes = await (await fetch('data/amsterdam-routes.json?v=2')).json(); } catch (e) { notify('Vaarwijzer-routes niet beschikbaar'); return; } }
   if (!amsRoutesAan) return;
   tekenAmsRoutes(); amsRoutesLaag.addTo(map);
 }
