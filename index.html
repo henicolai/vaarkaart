@@ -2157,6 +2157,7 @@ function formatSnelheid(ms) {
 }
 
 function onPosition(pos) {
+  if (window._simAan && !pos._sim) return; // tijdens een gesimuleerde tocht echte GPS negeren
   const { latitude: lat, longitude: lon, accuracy, speed, heading } = pos.coords;
   try { if (typeof amsVertelCheck === 'function') amsVertelCheck(lat, lon, accuracy); } catch (e) {}
 
@@ -4484,7 +4485,7 @@ function amsRoutePopup(i) {
   const past = r.laagst >= boot.hoogte ? `<span style="color:#2f9e44">✓ Laagste brug ${k(r.laagst)} m: past voor jouw hoogte (${k(boot.hoogte)} m)</span>`
     : `<span style="color:#e84545">Laagste brug ${k(r.laagst)} m: te laag voor jouw hoogte (${k(boot.hoogte)} m)</span>`;
   const bl = r.b.map(nr => { const b = BRUGGEN && BRUGGEN.find(x => x.nr === nr); return `<a href="#" onclick="amsNaarBrug('${nr}');return false">${nr}</a>${b && b.h != null ? ' <span style="color:' + (b.h >= boot.hoogte ? '#2f9e44' : '#e84545') + '">' + k(b.h) + '</span>' : ''}`; }).join(' · ');
-  return `<b>Vaarwijzer: ${r.n}</b><br>${r.t}<br>Afstand ca ${r.km} km<br>${past}${amsOnderweg(r.n)}<details style="margin-top:4px"><summary style="cursor:pointer">Bruggen in volgorde (${r.b.length})</summary><div style="font-size:11px;line-height:1.6">${bl}</div></details><button onclick="amsGpx(${i})" style="margin-top:6px;padding:4px 10px;border:none;border-radius:6px;background:#1d7fa8;color:#fff;font-weight:600;cursor:pointer">📥 GPX</button><br><small style="color:#888">Bron: Vaarwijzer Amsterdam; lijn langs het vaarwater (© OpenStreetMap-bijdragers)</small>`;
+  return `<b>Vaarwijzer: ${r.n}</b><br>${r.t}<br>Afstand ca ${r.km} km<br>${past}${amsOnderweg(r.n)}<details style="margin-top:4px"><summary style="cursor:pointer">Bruggen in volgorde (${r.b.length})</summary><div style="font-size:11px;line-height:1.6">${bl}</div></details><button onclick="amsSimStart(${i})" style="margin-top:6px;margin-right:6px;padding:4px 10px;border:none;border-radius:6px;background:#2f9e44;color:#fff;font-weight:600;cursor:pointer">▶ Simuleer tocht</button><button onclick="amsGpx(${i})" style="margin-top:6px;padding:4px 10px;border:none;border-radius:6px;background:#1d7fa8;color:#fff;font-weight:600;cursor:pointer">📥 GPX</button><br><small style="color:#888">Bron: Vaarwijzer Amsterdam; lijn langs het vaarwater (© OpenStreetMap-bijdragers)</small>`;
 }
 function amsOnderweg(naam) {
   const p = (_amsPoi || []).map((x, j) => [x, j]).filter(([x]) => x.r === naam);
@@ -4552,6 +4553,7 @@ function amsToonVerhaal(x) {
     `<div style="font-weight:700;font-size:15px;margin-bottom:4px"><span style="display:inline-block;width:16px;height:16px;border-radius:50%;background:${kl};color:#fff;font:italic 700 12px/16px Georgia,serif;text-align:center;vertical-align:-2px;margin-right:4px">i</span>${x.n}</div><div>${x.t}</div><div style="font-size:11px;opacity:.7;margin-top:6px">Vaarwijzer · ${x.r}</div>`;
   clearTimeout(el._t); el._t = setTimeout(() => el.remove(), 45000);
   if (amsSpraakAan) amsSpreek(x.n + '. ' + x.t);
+  if (_sim) _sim.wacht = Date.now() + (amsSpraakAan ? Math.max(5000, (x.n.length + x.t.length) * 75) : 5000); // simulatie even laten wachten zodat je kunt lezen/luisteren
   if (navigator.vibrate) navigator.vibrate(150);
 }
 function amsVertelCheck(lat, lon, acc) {
@@ -4567,6 +4569,54 @@ try {
     if (_lagenStaten['toggle-amsspraak']) { document.getElementById('toggle-amsspraak').checked = true; amsSpraakAan = true; }
   }
 } catch (e) {}
+
+// Gesimuleerde tocht: vaart de route af met nep-GPS, zodat je de vertellingen en de kaart kunt uitproberen
+let _sim = null;
+window._simAan = false;
+function amsSimStart(i) {
+  amsSimStop(true);
+  const r = _amsRoutes[i], l = r.l.map(p => L.latLng(p));
+  const cum = [0]; for (let k = 1; k < l.length; k++) cum.push(cum[k - 1] + l[k - 1].distanceTo(l[k]));
+  _sim = { r, l, cum, af: 0, keer: 10, pauze: false, t: null };
+  window._simAan = true;
+  Object.keys(_amsVerteld).forEach(k => delete _amsVerteld[k]);   // alles opnieuw vertellen
+  if (!amsVertelAan) { const cb = document.getElementById('toggle-amsvertel'); if (cb) { cb.checked = true; toggleAmsVertel(true); } }
+  map.closePopup();
+  amsSimBalk(); amsSimStap(); _sim.t = setInterval(amsSimStap, 1000);
+}
+function amsSimStap() {
+  if (!_sim || _sim.pauze || (_sim.wacht && Date.now() < _sim.wacht)) return;
+  const s = _sim, v = 6 / 3.6;                       // 6 km/u, de maximumsnelheid op de grachten
+  s.af = Math.min(s.af + v * s.keer, s.cum[s.cum.length - 1]);
+  let k = 1; while (k < s.cum.length - 1 && s.cum[k] < s.af) k++;
+  const a = s.l[k - 1], b = s.l[k], f = (s.af - s.cum[k - 1]) / Math.max(1e-6, s.cum[k] - s.cum[k - 1]);
+  const lat = a.lat + (b.lat - a.lat) * f, lon = a.lng + (b.lng - a.lng) * f;
+  const y = Math.sin((b.lng - a.lng) * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180);
+  const x = Math.cos(a.lat * Math.PI / 180) * Math.sin(b.lat * Math.PI / 180) - Math.sin(a.lat * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180) * Math.cos((b.lng - a.lng) * Math.PI / 180);
+  const koers = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+  onPosition({ _sim: true, coords: { latitude: lat, longitude: lon, accuracy: 5, speed: v, heading: koers }, timestamp: Date.now() });
+  if (!s.gestart) { s.gestart = 1; map.setView([lat, lon], Math.max(map.getZoom(), 16)); } else map.panTo([lat, lon], { animate: true }); // kaart volgt de gesimuleerde boot
+  const el = document.getElementById('ams-sim-af'); if (el) el.textContent = (s.af / 1000).toFixed(1).replace('.', ',') + ' / ' + (s.cum[s.cum.length - 1] / 1000).toFixed(1).replace('.', ',') + ' km';
+  if (s.af >= s.cum[s.cum.length - 1]) { amsSimStop(); notify('Einde van de route ' + s.r.n); }
+}
+function amsSimBalk() {
+  let el = document.getElementById('ams-sim');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'ams-sim';
+    el.style.cssText = 'position:fixed;left:50%;top:108px;transform:translateX(-50%);z-index:3001;background:rgba(13,27,42,.95);color:#fff;border:1px solid #2f9e44;border-radius:20px;padding:5px 8px 5px 14px;display:flex;gap:6px;align-items:center;font:13px system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.5)';
+    document.body.appendChild(el);
+  }
+  const k = 'background:#24344d;color:#fff;border:none;border-radius:12px;padding:3px 9px;cursor:pointer;font-weight:600';
+  el.innerHTML = `<b>Simulatie: ${_sim.r.n}</b> <span id="ams-sim-af" style="opacity:.8"></span>` +
+    [1, 5, 10, 30].map(n => `<button style="${k}${_sim.keer === n ? ';background:#2f9e44' : ''}" onclick="_sim.keer=${n};amsSimBalk()">${n}×</button>`).join('') +
+    `<button style="${k}" onclick="_sim.pauze=!_sim.pauze;amsSimBalk()">${_sim.pauze ? '▶' : '⏸'}</button><button style="${k};background:#c92a2a" onclick="amsSimStop()">⏹</button>`;
+}
+function amsSimStop(stil) {
+  if (_sim && _sim.t) clearInterval(_sim.t);
+  _sim = null; window._simAan = false;
+  const el = document.getElementById('ams-sim'); if (el) el.remove();
+  if (!stil && typeof notify === 'function') notify('Simulatie gestopt; echte GPS weer actief');
+}
 
 // Vaarrichting: pijltjes langs de routes, hoek op het scherm (klopt ook als de kaart gedraaid is)
 function tekenAmsPijlen() {
