@@ -3787,7 +3787,7 @@ function laadBruggen() {
       if (best) b.vhf = best.vhf;
     });
     BRUGGEN = d;
-    return (window.Bediening ? Bediening.laad() : Promise.resolve(null)).then(bd => { if (bd) brugVerrijk(d, bd); return d; });
+    return (window.Bediening ? Bediening.laad() : Promise.resolve(null)).then(bd => { if (bd) brugVerrijk(d, bd); return fetch('data/amsterdam-bruggen.json?v=1').then(r => r.json()).then(a => brugAmsterdam(d, a)).catch(() => {}).then(() => d); });
   }).catch(e => { _brugLaden = null; throw e; });
   return _brugLaden;
 }
@@ -3817,6 +3817,25 @@ function brugVerrijk(d, bd) {
   });
   console.log('bruggen aangevuld uit Vaarweginformatie:', bij, 'bijgewerkt,', nieuw, 'toegevoegd');
 }
+// Amsterdamse bruggen: brugnummer en doorvaarthoogte uit de Vaarwijzer Amsterdam (rijen [nr, lat, lon, hoogte, over-in])
+function brugAmsterdam(d, lijst) {
+  let bij = 0, nieuw = 0;
+  lijst.forEach(([nr, la, lo, h, naam]) => {
+    let best = null, afst = 30;
+    d.forEach(b => { if (b.t !== 'brug' || Math.abs(b.lat - la) > 0.001 || Math.abs(b.lon - lo) > 0.0015) return; const q = haversine(la, lo, b.lat, b.lon); if (q < afst) { afst = q; best = b; } });
+    if (best && !best.nr) {
+      best.nr = nr; best.ams = naam; best.amsH = h;
+      if (h != null && best.h != null && Math.abs(best.h - h) >= 0.05) best.hAnders = best.h;
+      if (h != null) best.h = best.h != null ? Math.min(best.h, h) : h;
+      if (!best.n || /^(vaste|beweegbare)? ?brug\b|^brug$/i.test(best.n) || best.nn) { best.n = best.naam = 'Brug ' + nr; delete best.nn; }
+      bij++;
+    } else if (!best) {
+      d.push({ t: 'brug', type: 'brug', n: 'Brug ' + nr, naam: 'Brug ' + nr, lat: la, lon: lo, h, nr, ams: naam, amsH: h, bw: 0, v: naam.split('-')[0], bron: 'vaarwijzer' });
+      nieuw++;
+    }
+  });
+  console.log('Amsterdamse bruggen:', bij, 'bijgewerkt,', nieuw, 'toegevoegd');
+}
 function brugTekst(b) {
   const delen = [];
   if (b.t === 'brug') {
@@ -3833,7 +3852,9 @@ function brugPopup(b) {
   const boot = typeof vrBoot === 'function' ? vrBoot() : null;
   let past = '';
   if (boot && b.t === 'brug' && b.h != null) past = b.h >= boot.hoogte ? `<br><span style="color:#34d399">✓ Past voor jouw hoogte (${boot.hoogte.toFixed(2)} m)</span>` : (b.bw ? `<br><span style="color:#f5a623">Moet open voor jouw hoogte (${boot.hoogte.toFixed(2)} m)</span>` : `<br><span style="color:#e84545">Te laag voor jouw hoogte (${boot.hoogte.toFixed(2)} m)</span>`);
-  return `<b>${b.t === 'sluis' ? '🔒' : '🌉'} ${b.n}</b>${b.v ? '<br>' + b.v : ''}<br>${brugTekst(b)}${b.i ? '<br><small>Hoogte t.o.v.: ' + b.i + '</small>' : ''}${past}<br><small style="color:#888">Bron: ${b.bron === 'fis' ? 'Rijkswaterstaat Vaarweginformatie' : (b.bron === 'osm' ? '© OpenStreetMap-bijdragers' : 'ENC Rijkswaterstaat / Dienst der Hydrografie') + (b.fisNaam || b.fisType || b.fisH ? '; naam/type/hoogte aangevuld uit Rijkswaterstaat Vaarweginformatie' : '')}</small>${brugBediening(b)}`;
+  const k2 = v => String(v).replace('.', ',');
+  const ams = b.nr ? `<br><small>Amsterdam brugnr <b>${b.nr}</b>${b.ams ? ' · ' + b.ams : ''}${b.amsH != null ? '<br>Hoogte volgens Vaarwijzer Amsterdam: ' + k2(b.amsH) + ' m' : ''}${b.hAnders != null ? ' (andere bron: ' + k2(b.hAnders) + ' m; laagste aangehouden)' : ''}</small>` : '';
+  return `<b>${b.t === 'sluis' ? '🔒' : '🌉'} ${b.n}</b>${b.v ? '<br>' + b.v : ''}<br>${brugTekst(b)}${b.i ? '<br><small>Hoogte t.o.v.: ' + b.i + '</small>' : ''}${ams}${past}<br><small style="color:#888">Bron: ${b.bron === 'vaarwijzer' ? 'Vaarwijzer Amsterdam' : b.bron === 'fis' ? 'Rijkswaterstaat Vaarweginformatie' : (b.bron === 'osm' ? '© OpenStreetMap-bijdragers' : 'ENC Rijkswaterstaat / Dienst der Hydrografie') + (b.fisNaam || b.fisType || b.fisH ? '; naam/type/hoogte aangevuld uit Rijkswaterstaat Vaarweginformatie' : '')}</small>${brugBediening(b)}`;
 }
 function brugBediening(b) {
   if (!window.Bediening) return '';
@@ -3853,7 +3874,7 @@ function renderBruggenLijst(zoekterm) {
   const c = map.getCenter();
   let gefilterd = BRUGGEN.filter(b => {
     if (_brugFilter !== 'alle' && b.t !== _brugFilter) return false;
-    if (term && !(b.n.toLowerCase().includes(term) || (b.v || '').toLowerCase().includes(term))) return false;
+    if (term && !(b.n.toLowerCase().includes(term) || (b.v || '').toLowerCase().includes(term) || (b.ams || '').toLowerCase().includes(term) || b.nr === term)) return false;
     return true;
   });
   gefilterd.forEach(b => b._d = haversine(c.lat, c.lng, b.lat, b.lon));
@@ -3890,9 +3911,10 @@ function tekenBrugMarkers() {
     L.circleMarker([b.lat, b.lon], { renderer: _brugRenderer, radius: b.t === 'sluis' ? 7 : 6, color: '#fff', weight: 2, fillColor: kleur, fillOpacity: 1 })
       .bindPopup(() => brugPopup(b)).addTo(_bruggenLayerGroup);
     // vanaf zoom 14: hoogte en breedte in een kadertje naast de stip
-    if (map.getZoom() >= 14 && b.t !== 'sluis' && (b.h != null || b.b)) {
+    const inAms = b.lat > 52.33 && b.lat < 52.42 && b.lon > 4.82 && b.lon < 4.98; // dicht op elkaar: labels pas vanaf zoom 16
+    if (map.getZoom() >= (inAms ? 16 : 14) && b.t !== 'sluis' && (b.h != null || b.b || b.nr)) {
       const k = v => String(v).replace('.', ',');
-      const t = [b.h != null ? 'H ' + k(b.h) + ' m' + (b.bw ? ' (dicht)' : '') : '', b.b ? 'B ' + k(b.b) + ' m' : ''].filter(Boolean).join(' · ');
+      const t = [b.nr ? '#' + b.nr : '', b.h != null ? 'H ' + k(b.h) + ' m' + (b.bw ? ' (dicht)' : '') : '', b.b ? 'B ' + k(b.b) + ' m' : ''].filter(Boolean).join(' · ');
       L.marker([b.lat, b.lon], { interactive: false, zIndexOffset: 500, icon: L.divIcon({ className: '', iconSize: [0, 0], iconAnchor: [-9, 9],
         html: `<div style="white-space:nowrap;display:inline-block;background:#fff;border:1.5px solid ${kleur};border-radius:4px;padding:1px 5px;font:700 12px sans-serif;color:#222;box-shadow:0 1px 4px rgba(0,0,0,.5);">${t}</div>` }) }).addTo(_bruggenLayerGroup);
     }
@@ -7367,6 +7389,6 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW', e)));
 }
 </script>
-<script src="layout.js?v=33"></script>
+<script src="layout.js?v=34"></script>
 </body>
 </html>

@@ -227,6 +227,7 @@
     'IJsselmeer':   { 'toggle-overzicht': 1, 'toggle-enc': 0, 'toggle-pdok': 0, 'toggle-bathy': 0, 'toggle-boeinamen': 1, 'toggle-vastebakens': 1, 'toggle-dieptestaat': 0, 'toggle-wantijen': 0, 'toggle-stroom': 0, 'toggle-wind': 1, 'toggle-havens': 0, 'toggle-marrekrite': 0, 'toggle-overijssel': 0, 'toggle-tank': 1, 'toggle-zuidholland': 0 , 'toggle-waddenhavens': 0 , 'toggle-ais': 1 , 'toggle-stremmingen': 1 },
     'Binnenwateren': { 'toggle-enc': 0, 'toggle-enc-binnen': 0, 'toggle-pdok': 0, 'toggle-sat': 0, 'toggle-sea': 1, 'toggle-bathy': 1, 'toggle-boeinamen': 0, 'toggle-vastebakens': 0, 'toggle-ais': 1, 'toggle-dieptestaat': 0, 'toggle-wantijen': 0, 'toggle-stroom': 0, 'toggle-wind': 0, 'toggle-havens': 0, 'toggle-marrekrite': 0, 'toggle-overijssel': 0, 'toggle-zuidholland': 1, 'toggle-tank': 1, 'toggle-stremmingen': 1 , 'toggle-waddenhavens': 0 },
     'Zee(land)':    { 'toggle-overzicht': 0, 'toggle-enc': 1, 'toggle-pdok': 0, 'toggle-bathy': 0, 'toggle-boeinamen': 0, 'toggle-vastebakens': 0, 'toggle-dieptestaat': 1, 'toggle-wantijen': 0, 'toggle-stroom': 1, 'toggle-wind': 1, 'toggle-havens': 0, 'toggle-marrekrite': 0, 'toggle-overijssel': 0, 'toggle-zuidholland': 0 , 'toggle-waddenhavens': 0 , 'toggle-ais': 1 , 'toggle-stremmingen': 1 },
+    'Amsterdam':    { 'toggle-overzicht': 0, 'toggle-enc': 0, 'toggle-enc-binnen': 0, 'toggle-pdok': 1, 'toggle-sat': 0, 'toggle-bathy': 0, 'toggle-boeinamen': 0, 'toggle-vastebakens': 0, 'toggle-dieptestaat': 0, 'toggle-wantijen': 0, 'toggle-stroom': 0, 'toggle-wind': 0, 'toggle-havens': 1, 'toggle-marrekrite': 0, 'toggle-overijssel': 0, 'toggle-zuidholland': 0, 'toggle-waddenhavens': 0, 'toggle-tank': 1, 'toggle-ais': 1, 'toggle-stremmingen': 1 },
   };
   // Bij deze voorkeuzes ook de kaart naar het gebied verplaatsen
   const GEBIED = {
@@ -235,6 +236,7 @@
     'Friese meren': [[52.84, 5.40], [53.22, 6.10]],
     'Binnenwateren': [[51.83, 4.34], [52.22, 5.10]],
     'Zee(land)':  [[51.25, 3.35], [51.80, 4.30]],
+    'Amsterdam':  [[52.355, 4.86], [52.385, 4.93]],
   };
   function zetLaag(id, aan) {
     const cb = $(id);
@@ -265,7 +267,9 @@
         opslaan('vaarkaart_voorkeuze', naam);
         if (GEBIED[naam]) {
           if (volgModus !== 'vrij') zetVolg('vrij', false);
-          if (naam === 'Friese meren') map.setView(L.latLngBounds(GEBIED[naam]).getCenter(), 12);
+          if (naam === 'Amsterdam' && !window._brugMarkersAan && typeof toggleBrugMarkers === 'function') toggleBrugMarkers();
+          if (naam === 'Amsterdam') map.setView(L.latLngBounds(GEBIED[naam]).getCenter(), 15);
+          else if (naam === 'Friese meren') map.setView(L.latLngBounds(GEBIED[naam]).getCenter(), 12);
           else map.fitBounds(GEBIED[naam]);
           if (telefoon.matches) zetPaneel(false);
         }
@@ -635,7 +639,7 @@
       '<p>Stel eerst je boot (diepgang, hoogte, snelheid) en eenheden in en kijk even in de handleiding. Je vindt ze later altijd terug onder <b>☰ Meer</b>.</p>' +
       '<button type="button" class="btn" data-a="inst">⚙ Instellingen</button>' +
       '<button type="button" class="btn" data-a="hand">📖 Handleiding</button>' +
-      '<button type="button" class="btn btn-ghost" data-a="lagen">🗂 Kaartlagen kiezen (Wadden, Friese meren, IJsselmeer, Binnenwateren, Zee(land))</button>' +
+      '<button type="button" class="btn btn-ghost" data-a="lagen">🗂 Kaartlagen kiezen (Wadden, Friese meren, IJsselmeer, Binnenwateren, Zee(land), Amsterdam)</button>' +
       '<button type="button" class="btn btn-ghost vk-welkom-later" data-a="later">Later</button>' +
       '</div>';
     document.body.appendChild(w);
