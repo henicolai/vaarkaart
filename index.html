@@ -4179,7 +4179,7 @@ async function toonBetonWijzigingen(aan) {
       _betonWijzLaag.addLayer(L.circleMarker(w.o, { radius: 5, color: kl, weight: 2, fill: false, dashArray: '2 2' }).bindPopup(popup + '<br><small>Gestippelde cirkel: de oude plek.</small>'));
     }
     if (w.t === 'weg') {
-      _betonWijzLaag.addLayer(L.marker(pos, { icon: L.divIcon({ className: '', iconSize: [16, 16], iconAnchor: [8, 8],
+      _betonWijzLaag.addLayer(L.marker(pos, { icon: L.divIcon({ className: '', iconSize: [20, 20], iconAnchor: [10, 10],
         html: `<div style="width:16px;height:16px;color:${kl};font:700 16px/16px system-ui;text-align:center;text-shadow:0 0 2px #fff">✕</div>` }) }).bindPopup(popup));
     } else {
       _betonWijzLaag.addLayer(L.circleMarker(pos, { radius: 13, color: kl, weight: 3, fill: false, opacity: 0.9 }).bindPopup(popup));
@@ -4450,17 +4450,17 @@ try { if (typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-waddenhave
 
 // ── VAARWIJZER-ROUTES AMSTERDAM (data/amsterdam-routes.json: lijn langs het vaarwater door de bruggen van de Vaarwijzer) ──
 let _amsRoutes = null, _amsPoi = null, amsRoutesAan = false;
-const amsPoiLaag = L.layerGroup();
+const amsPoiLaag = L.layerGroup(), amsPijlLaag = L.layerGroup();
 const amsRoutesLaag = L.layerGroup();
 const AMS_KLEUR = ['#e8590c', '#1c7ed6', '#2f9e44', '#ae3ec9', '#f08c00', '#0c8599', '#d6336c'];
 async function toggleAmsRoutes(aan) {
   amsRoutesAan = aan;
   if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-amsroutes', aan);
-  if (!aan) { map.removeLayer(amsRoutesLaag); map.removeLayer(amsPoiLaag); return; }
+  if (!aan) { map.removeLayer(amsRoutesLaag); map.removeLayer(amsPoiLaag); map.removeLayer(amsPijlLaag); return; }
   if (!_amsRoutes) { try { _amsRoutes = await (await fetch('data/amsterdam-routes.json?v=3')).json(); } catch (e) { notify('Vaarwijzer-routes niet beschikbaar'); return; } }
   if (!_amsPoi) { try { _amsPoi = await (await fetch('data/amsterdam-poi.json?v=1')).json(); } catch (e) { _amsPoi = []; } }
   if (!amsRoutesAan) return;
-  tekenAmsRoutes(); amsRoutesLaag.addTo(map); tekenAmsPoi();
+  tekenAmsRoutes(); amsRoutesLaag.addTo(map); tekenAmsPoi(); tekenAmsPijlen();
 }
 function amsRoutePopup(i) {
   const r = _amsRoutes[i], boot = typeof vrBoot === 'function' ? vrBoot() : { hoogte: 2.7 }, k = v => String(v).replace('.', ',');
@@ -4498,13 +4498,40 @@ function tekenAmsPoi() {
   amsPoiLaag.addTo(map);
 }
 map.on('zoomend', () => { if (amsRoutesAan) tekenAmsPoi(); });
+// Vaarrichting: pijltjes langs de routes, hoek op het scherm (klopt ook als de kaart gedraaid is)
+function tekenAmsPijlen() {
+  amsPijlLaag.clearLayers();
+  if (!amsRoutesAan || !_amsRoutes || map.getZoom() < 13) { map.removeLayer(amsPijlLaag); return; }
+  const z = map.getZoom(), stap = z >= 17 ? 90 : z >= 16 ? 150 : z >= 15 ? 250 : z >= 14 ? 400 : 700;
+  const bb = map.getBounds().pad(0.1);
+  _amsRoutes.forEach((r, i) => {
+    const kl = AMS_KLEUR[i % AMS_KLEUR.length];
+    let rest = stap / 2;
+    for (let k = 1; k < r.l.length; k++) {
+      const a = L.latLng(r.l[k - 1]), b = L.latLng(r.l[k]), d = a.distanceTo(b);
+      while (rest <= d) {
+        const f = rest / d, p = L.latLng(a.lat + (b.lat - a.lat) * f, a.lng + (b.lng - a.lng) * f);
+        if (bb.contains(p)) {
+          const pa = map.latLngToContainerPoint(a), pb = map.latLngToContainerPoint(b);
+          const hoek = Math.atan2(pb.y - pa.y, pb.x - pa.x) * 180 / Math.PI;
+          L.marker(p, { interactive: false, zIndexOffset: 400, icon: L.divIcon({ className: '', iconSize: [20, 20], iconAnchor: [10, 10],
+            html: `<svg width="20" height="20" viewBox="0 0 16 16" style="transform:rotate(${hoek}deg);display:block"><path d="M3 2 L14 8 L3 14 L6 8 Z" fill="${kl}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>` }) }).addTo(amsPijlLaag);
+        }
+        rest += stap;
+      }
+      rest -= d;
+    }
+  });
+  amsPijlLaag.addTo(map);
+}
+map.on('zoomend moveend rotate', () => { if (amsRoutesAan) tekenAmsPijlen(); });
 function tekenAmsRoutes() {
   amsRoutesLaag.clearLayers();
   if (typeof laadBruggen === 'function') laadBruggen().catch(() => {});
   _amsRoutes.forEach((r, i) => {
     const kl = AMS_KLEUR[i % AMS_KLEUR.length];
     L.polyline(r.l, { color: '#fff', weight: 8, opacity: 0.7, interactive: false }).addTo(amsRoutesLaag);
-    L.polyline(r.l, { color: kl, weight: 4, opacity: 0.95, dashArray: '10 6' }).bindPopup(() => amsRoutePopup(i), { maxWidth: 320 }).bindTooltip(r.n, { sticky: true }).addTo(amsRoutesLaag);
+    L.polyline(r.l, { color: kl, weight: 4, opacity: 0.95 }).bindPopup(() => amsRoutePopup(i), { maxWidth: 320 }).bindTooltip(r.n, { sticky: true }).addTo(amsRoutesLaag);
     const stapel = _amsRoutes.slice(0, i).filter(q => Math.abs(q.l[0][0] - r.l[0][0]) < 0.0005 && Math.abs(q.l[0][1] - r.l[0][1]) < 0.0008).length; // zelfde startpunt: labels onder elkaar
     const icon = L.divIcon({ className: '', iconSize: [0, 0], iconAnchor: [-6, 10 - 20 * stapel],
       html: `<div style="white-space:nowrap;display:inline-block;background:${kl};color:#fff;border-radius:10px;padding:1px 7px;font:700 11px sans-serif;box-shadow:0 1px 3px rgba(0,0,0,.5)">▶ ${r.n}</div>` });
