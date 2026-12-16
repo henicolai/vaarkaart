@@ -1015,6 +1015,14 @@
       </div>
 
       <div class="toggle-row">
+        <span class="toggle-label">Vaarwijzer-routes Amsterdam</span>
+        <label class="toggle">
+          <input type="checkbox" id="toggle-amsroutes" onchange="toggleAmsRoutes(this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-row">
         <span class="toggle-label">Ligplaatsen Waddeneilanden</span>
         <label class="toggle">
           <input type="checkbox" id="toggle-waddenhavens" onchange="toggleWaddenhavens(this.checked)">
@@ -4413,6 +4421,52 @@ function tekenWaddenhavens() {
 }
 try { if (typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-waddenhavens']) { document.getElementById('toggle-waddenhavens').checked = true; setTimeout(() => toggleWaddenhavens(true), 1500); } } catch (e) {}
 
+// ── VAARWIJZER-ROUTES AMSTERDAM (data/amsterdam-routes.json: lijn langs het vaarwater door de bruggen van de Vaarwijzer) ──
+let _amsRoutes = null, amsRoutesAan = false;
+const amsRoutesLaag = L.layerGroup();
+const AMS_KLEUR = ['#e8590c', '#1c7ed6', '#2f9e44', '#ae3ec9', '#f08c00', '#0c8599', '#d6336c'];
+async function toggleAmsRoutes(aan) {
+  amsRoutesAan = aan;
+  if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-amsroutes', aan);
+  if (!aan) { map.removeLayer(amsRoutesLaag); return; }
+  if (!_amsRoutes) { try { _amsRoutes = await (await fetch('data/amsterdam-routes.json?v=1')).json(); } catch (e) { notify('Vaarwijzer-routes niet beschikbaar'); return; } }
+  if (!amsRoutesAan) return;
+  tekenAmsRoutes(); amsRoutesLaag.addTo(map);
+}
+function amsRoutePopup(i) {
+  const r = _amsRoutes[i], boot = typeof vrBoot === 'function' ? vrBoot() : { hoogte: 2.7 }, k = v => String(v).replace('.', ',');
+  const past = r.laagst >= boot.hoogte ? `<span style="color:#2f9e44">✓ Laagste brug ${k(r.laagst)} m: past voor jouw hoogte (${k(boot.hoogte)} m)</span>`
+    : `<span style="color:#e84545">Laagste brug ${k(r.laagst)} m: te laag voor jouw hoogte (${k(boot.hoogte)} m)</span>`;
+  const bl = r.b.map(nr => { const b = BRUGGEN && BRUGGEN.find(x => x.nr === nr); return `<a href="#" onclick="amsNaarBrug('${nr}');return false">${nr}</a>${b && b.h != null ? ' <span style="color:' + (b.h >= boot.hoogte ? '#2f9e44' : '#e84545') + '">' + k(b.h) + '</span>' : ''}`; }).join(' · ');
+  return `<b>Vaarwijzer: ${r.n}</b><br>${r.t}<br>Afstand ca ${r.km} km<br>${past}<details style="margin-top:4px"><summary style="cursor:pointer">Bruggen in volgorde (${r.b.length})</summary><div style="font-size:11px;line-height:1.6">${bl}</div></details><button onclick="amsGpx(${i})" style="margin-top:6px;padding:4px 10px;border:none;border-radius:6px;background:#1d7fa8;color:#fff;font-weight:600;cursor:pointer">📥 GPX</button><br><small style="color:#888">Bron: Vaarwijzer Amsterdam; lijn langs het vaarwater (© OpenStreetMap-bijdragers)</small>`;
+}
+function tekenAmsRoutes() {
+  amsRoutesLaag.clearLayers();
+  if (typeof laadBruggen === 'function') laadBruggen().catch(() => {});
+  _amsRoutes.forEach((r, i) => {
+    const kl = AMS_KLEUR[i % AMS_KLEUR.length];
+    L.polyline(r.l, { color: '#fff', weight: 8, opacity: 0.7, interactive: false }).addTo(amsRoutesLaag);
+    L.polyline(r.l, { color: kl, weight: 4, opacity: 0.95, dashArray: '10 6' }).bindPopup(() => amsRoutePopup(i), { maxWidth: 320 }).bindTooltip(r.n, { sticky: true }).addTo(amsRoutesLaag);
+    const stapel = _amsRoutes.slice(0, i).filter(q => Math.abs(q.l[0][0] - r.l[0][0]) < 0.0005 && Math.abs(q.l[0][1] - r.l[0][1]) < 0.0008).length; // zelfde startpunt: labels onder elkaar
+    const icon = L.divIcon({ className: '', iconSize: [0, 0], iconAnchor: [-6, 10 - 20 * stapel],
+      html: `<div style="white-space:nowrap;display:inline-block;background:${kl};color:#fff;border-radius:10px;padding:1px 7px;font:700 11px sans-serif;box-shadow:0 1px 3px rgba(0,0,0,.5)">▶ ${r.n}</div>` });
+    L.marker(r.l[0], { icon, zIndexOffset: 700 }).bindPopup(() => amsRoutePopup(i), { maxWidth: 320 }).addTo(amsRoutesLaag);
+  });
+}
+function amsNaarBrug(nr) {
+  const b = BRUGGEN && BRUGGEN.find(x => x.nr === nr); if (!b) return;
+  map.setView([b.lat, b.lon], Math.max(map.getZoom(), 17));
+  L.popup().setLatLng([b.lat, b.lon]).setContent(brugPopup(b)).openOn(map);
+}
+function amsGpx(i) {
+  const r = _amsRoutes[i], esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="VaarKaart" xmlns="http://www.topografix.com/GPX/1/1">\n<trk><name>${esc('Vaarwijzer ' + r.n)}</name><trkseg>\n` +
+    r.l.map(p => `<trkpt lat="${p[0]}" lon="${p[1]}"/>`).join('\n') + '\n</trkseg></trk>\n</gpx>\n';
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([gpx], { type: 'application/gpx+xml' }));
+  a.download = 'Vaarwijzer ' + r.n + '.gpx'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+try { if (typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-amsroutes']) { document.getElementById('toggle-amsroutes').checked = true; setTimeout(() => toggleAmsRoutes(true), 1500); } } catch (e) {}
+
 // ── VAARWEGEN ZUID-HOLLAND (provincie, geodata.zuid-holland.nl) ───────────
 let _zuidholland, zuidhollandAan = false;
 const zuidhollandLaag = L.layerGroup(), _zhLabels = L.layerGroup(), _zhPunten = L.layerGroup();
@@ -7389,6 +7443,6 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW', e)));
 }
 </script>
-<script src="layout.js?v=35"></script>
+<script src="layout.js?v=36"></script>
 </body>
 </html>
