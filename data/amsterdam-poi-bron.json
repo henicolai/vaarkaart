@@ -86,7 +86,7 @@
 {
 "r": "De Wallen",
 "n": "De Boomspijker",
-"q": "Rechtboomssloot 52",
+"q": "Recht Boomssloot 52",
 "t": "Fraai gebouw in de stijl van de Amsterdamse School."
 },
 {
@@ -350,7 +350,7 @@
 {
 "r": "Westelijke Eilanden",
 "n": "Haarlemmerpoort",
-"q": "Haarlemmerplein 50",
+"q": "@52.38318,4.88085",
 "t": "Stadspoort uit 1840, aan de Singelgracht na de Westerkanaalsluis."
 },
 {
@@ -416,13 +416,13 @@
 {
 "r": "De IJroute",
 "n": "NDSM-werf",
-"q": "Kraanspoor 10",
+"q": "@52.40125,4.89330",
 "t": "Voormalige scheepswerf, nu kunst en cultuur. Museumhaven met historische schepen; afmeren aan drijvend ponton."
 },
 {
 "r": "De IJroute",
 "n": "Haarlemmerpoort",
-"q": "Haarlemmerplein 50",
+"q": "@52.38318,4.88085",
 "t": "Stadspoort uit 1840 aan de Singelgracht."
 },
 {
@@ -518,7 +518,7 @@
 {
 "r": "De Stadionroute",
 "n": "Haarlemmerpoort",
-"q": "Haarlemmerplein 50",
+"q": "@52.38318,4.88085",
 "t": "Stadspoort uit 1840, vlak voor de Westerkanaalsluis."
 }
 ]
