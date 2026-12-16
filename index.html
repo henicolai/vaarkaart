@@ -4449,24 +4449,55 @@ function tekenWaddenhavens() {
 try { if (typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-waddenhavens']) { document.getElementById('toggle-waddenhavens').checked = true; setTimeout(() => toggleWaddenhavens(true), 1500); } } catch (e) {}
 
 // ── VAARWIJZER-ROUTES AMSTERDAM (data/amsterdam-routes.json: lijn langs het vaarwater door de bruggen van de Vaarwijzer) ──
-let _amsRoutes = null, amsRoutesAan = false;
+let _amsRoutes = null, _amsPoi = null, amsRoutesAan = false;
+const amsPoiLaag = L.layerGroup();
 const amsRoutesLaag = L.layerGroup();
 const AMS_KLEUR = ['#e8590c', '#1c7ed6', '#2f9e44', '#ae3ec9', '#f08c00', '#0c8599', '#d6336c'];
 async function toggleAmsRoutes(aan) {
   amsRoutesAan = aan;
   if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-amsroutes', aan);
-  if (!aan) { map.removeLayer(amsRoutesLaag); return; }
-  if (!_amsRoutes) { try { _amsRoutes = await (await fetch('data/amsterdam-routes.json?v=2')).json(); } catch (e) { notify('Vaarwijzer-routes niet beschikbaar'); return; } }
+  if (!aan) { map.removeLayer(amsRoutesLaag); map.removeLayer(amsPoiLaag); return; }
+  if (!_amsRoutes) { try { _amsRoutes = await (await fetch('data/amsterdam-routes.json?v=3')).json(); } catch (e) { notify('Vaarwijzer-routes niet beschikbaar'); return; } }
+  if (!_amsPoi) { try { _amsPoi = await (await fetch('data/amsterdam-poi.json?v=1')).json(); } catch (e) { _amsPoi = []; } }
   if (!amsRoutesAan) return;
-  tekenAmsRoutes(); amsRoutesLaag.addTo(map);
+  tekenAmsRoutes(); amsRoutesLaag.addTo(map); tekenAmsPoi();
 }
 function amsRoutePopup(i) {
   const r = _amsRoutes[i], boot = typeof vrBoot === 'function' ? vrBoot() : { hoogte: 2.7 }, k = v => String(v).replace('.', ',');
   const past = r.laagst >= boot.hoogte ? `<span style="color:#2f9e44">✓ Laagste brug ${k(r.laagst)} m: past voor jouw hoogte (${k(boot.hoogte)} m)</span>`
     : `<span style="color:#e84545">Laagste brug ${k(r.laagst)} m: te laag voor jouw hoogte (${k(boot.hoogte)} m)</span>`;
   const bl = r.b.map(nr => { const b = BRUGGEN && BRUGGEN.find(x => x.nr === nr); return `<a href="#" onclick="amsNaarBrug('${nr}');return false">${nr}</a>${b && b.h != null ? ' <span style="color:' + (b.h >= boot.hoogte ? '#2f9e44' : '#e84545') + '">' + k(b.h) + '</span>' : ''}`; }).join(' · ');
-  return `<b>Vaarwijzer: ${r.n}</b><br>${r.t}<br>Afstand ca ${r.km} km<br>${past}<details style="margin-top:4px"><summary style="cursor:pointer">Bruggen in volgorde (${r.b.length})</summary><div style="font-size:11px;line-height:1.6">${bl}</div></details><button onclick="amsGpx(${i})" style="margin-top:6px;padding:4px 10px;border:none;border-radius:6px;background:#1d7fa8;color:#fff;font-weight:600;cursor:pointer">📥 GPX</button><br><small style="color:#888">Bron: Vaarwijzer Amsterdam; lijn langs het vaarwater (© OpenStreetMap-bijdragers)</small>`;
+  return `<b>Vaarwijzer: ${r.n}</b><br>${r.t}<br>Afstand ca ${r.km} km<br>${past}${amsOnderweg(r.n)}<details style="margin-top:4px"><summary style="cursor:pointer">Bruggen in volgorde (${r.b.length})</summary><div style="font-size:11px;line-height:1.6">${bl}</div></details><button onclick="amsGpx(${i})" style="margin-top:6px;padding:4px 10px;border:none;border-radius:6px;background:#1d7fa8;color:#fff;font-weight:600;cursor:pointer">📥 GPX</button><br><small style="color:#888">Bron: Vaarwijzer Amsterdam; lijn langs het vaarwater (© OpenStreetMap-bijdragers)</small>`;
 }
+function amsOnderweg(naam) {
+  const p = (_amsPoi || []).map((x, j) => [x, j]).filter(([x]) => x.r === naam);
+  if (!p.length) return '';
+  return `<details style="margin-top:4px" open><summary style="cursor:pointer">Onderweg zie je (${p.length})</summary><div style="font-size:12px;line-height:1.5">` +
+    p.map(([x, j]) => `<a href="#" onclick="amsNaarPoi(${j});return false">${x.n}</a>`).join(' · ') + '</div></details>';
+}
+function amsPoiPopup(j) {
+  const x = _amsPoi[j];
+  return `<b>👁 ${x.n}</b><br>${x.t}<br><small style="color:#888">Route ${x.r} · bron: Vaarwijzer Amsterdam</small>`;
+}
+function amsNaarPoi(j) {
+  const x = _amsPoi[j]; map.setView(x.p, Math.max(map.getZoom(), 16));
+  L.popup({ maxWidth: 280 }).setLatLng(x.p).setContent(amsPoiPopup(j)).openOn(map);
+}
+function tekenAmsPoi() {
+  amsPoiLaag.clearLayers();
+  if (!amsRoutesAan || !_amsPoi || map.getZoom() < 14) { map.removeLayer(amsPoiLaag); return; }
+  const gezien = {};
+  _amsPoi.forEach((x, j) => {
+    const k = x.p.join(); if (gezien[k]) return; gezien[k] = 1; // zelfde plek bij twee routes: één stip
+    const kl = AMS_KLEUR[_amsRoutes.findIndex(r => r.n === x.r) % AMS_KLEUR.length];
+    const icon = L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11],
+      html: `<div style="width:20px;height:20px;border-radius:50%;background:#fff;border:2px solid ${kl};box-shadow:0 1px 3px rgba(0,0,0,.5);font:12px/18px sans-serif;text-align:center">👁</div>` });
+    L.marker(x.p, { icon, zIndexOffset: 650, title: x.n }).bindPopup(() => amsPoiPopup(j), { maxWidth: 280 })
+      .bindTooltip(x.n, { direction: 'top', offset: [0, -10], permanent: map.getZoom() >= 16, className: 'ams-poi-label' }).addTo(amsPoiLaag);
+  });
+  amsPoiLaag.addTo(map);
+}
+map.on('zoomend', () => { if (amsRoutesAan) tekenAmsPoi(); });
 function tekenAmsRoutes() {
   amsRoutesLaag.clearLayers();
   if (typeof laadBruggen === 'function') laadBruggen().catch(() => {});
