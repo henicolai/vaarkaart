@@ -1015,6 +1015,14 @@
       </div>
 
       <div class="toggle-row">
+        <span class="toggle-label">Bruggen Amsterdam (brugnummers)</span>
+        <label class="toggle">
+          <input type="checkbox" id="toggle-amsbruggen" onchange="toggleAmsBruggen(this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-row">
         <span class="toggle-label">Vaarwijzer-routes Amsterdam</span>
         <label class="toggle">
           <input type="checkbox" id="toggle-amsroutes" onchange="toggleAmsRoutes(this.checked)">
@@ -3909,22 +3917,41 @@ let _brugRenderer = null;
 function tekenBrugMarkers() {
   if (!window._brugMarkersAan || !BRUGGEN) return;
   if (!_bruggenLayerGroup) _bruggenLayerGroup = L.layerGroup().addTo(map);
-  _bruggenLayerGroup.clearLayers();
-  if (map.getZoom() < 11) return;
+  tekenBruggenIn(_bruggenLayerGroup, b => !b.nr, 11); // Amsterdamse genummerde bruggen staan in hun eigen laag
+}
+// Aparte laag: Amsterdamse bruggen met brugnummer en hoogte uit de Vaarwijzer
+let _amsBrugLaag = null;
+window._amsBruggenAan = false;
+function tekenAmsBruggen() {
+  if (!window._amsBruggenAan || !BRUGGEN) return;
+  if (!_amsBrugLaag) _amsBrugLaag = L.layerGroup().addTo(map);
+  tekenBruggenIn(_amsBrugLaag, b => !!b.nr, 13);
+}
+function toggleAmsBruggen(aan) {
+  window._amsBruggenAan = aan;
+  if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-amsbruggen', aan);
+  if (!aan) { if (_amsBrugLaag) { map.removeLayer(_amsBrugLaag); _amsBrugLaag = null; } return; }
+  laadBruggen().then(() => { tekenAmsBruggen(); if (map.getZoom() < 13) notify('Zoom verder in om de Amsterdamse bruggen te zien'); });
+}
+map.on('moveend', () => { if (window._amsBruggenAan) tekenAmsBruggen(); });
+try { if (typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-amsbruggen']) { document.getElementById('toggle-amsbruggen').checked = true; setTimeout(() => toggleAmsBruggen(true), 1500); } } catch (e) {}
+function tekenBruggenIn(groep, filter, minZoom) {
+  groep.clearLayers();
+  if (map.getZoom() < minZoom) return;
   if (!_brugRenderer) _brugRenderer = L.canvas({ padding: 0.3 });
   const bb = map.getBounds().pad(0.2), boot = typeof vrBoot === 'function' ? vrBoot() : { hoogte: 0 };
   BRUGGEN.forEach(b => {
-    if (!bb.contains([b.lat, b.lon])) return;
-    const kleur = b.t === 'sluis' ? '#38bdf8' : b.h == null ? '#9aa5b1' : b.h >= boot.hoogte ? '#34d399' : b.bw ? '#f5a623' : '#e84545';
+    if (!filter(b) || !bb.contains([b.lat, b.lon])) return;
+        const kleur = b.t === 'sluis' ? '#38bdf8' : b.h == null ? '#9aa5b1' : b.h >= boot.hoogte ? '#34d399' : b.bw ? '#f5a623' : '#e84545';
     L.circleMarker([b.lat, b.lon], { renderer: _brugRenderer, radius: b.t === 'sluis' ? 7 : 6, color: '#fff', weight: 2, fillColor: kleur, fillOpacity: 1 })
-      .bindPopup(() => brugPopup(b)).addTo(_bruggenLayerGroup);
+      .bindPopup(() => brugPopup(b)).addTo(groep);
     // vanaf zoom 14: hoogte en breedte in een kadertje naast de stip
     const inAms = b.lat > 52.33 && b.lat < 52.42 && b.lon > 4.82 && b.lon < 4.98; // dicht op elkaar: labels pas vanaf zoom 16
     if (map.getZoom() >= (inAms ? 16 : 14) && b.t !== 'sluis' && (b.h != null || b.b || b.nr)) {
       const k = v => String(v).replace('.', ',');
       const t = [b.nr ? '#' + b.nr : '', b.h != null ? 'H ' + k(b.h) + ' m' + (b.bw ? ' (dicht)' : '') : '', b.b ? 'B ' + k(b.b) + ' m' : ''].filter(Boolean).join(' · ');
       L.marker([b.lat, b.lon], { interactive: false, zIndexOffset: 500, icon: L.divIcon({ className: '', iconSize: [0, 0], iconAnchor: [-9, 9],
-        html: `<div style="white-space:nowrap;display:inline-block;background:#fff;border:1.5px solid ${kleur};border-radius:4px;padding:1px 5px;font:700 12px sans-serif;color:#222;box-shadow:0 1px 4px rgba(0,0,0,.5);">${t}</div>` }) }).addTo(_bruggenLayerGroup);
+        html: `<div style="white-space:nowrap;display:inline-block;background:#fff;border:1.5px solid ${kleur};border-radius:4px;padding:1px 5px;font:700 12px sans-serif;color:#222;box-shadow:0 1px 4px rgba(0,0,0,.5);">${t}</div>` }) }).addTo(groep);
     }
   });
 }
@@ -7443,6 +7470,6 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW', e)));
 }
 </script>
-<script src="layout.js?v=36"></script>
+<script src="layout.js?v=37"></script>
 </body>
 </html>
