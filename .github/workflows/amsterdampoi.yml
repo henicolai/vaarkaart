@@ -1,0 +1,17 @@
+name: Bezienswaardigheden Amsterdam (coördinaten)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  poi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/amsterdam_poi.py
+      - run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add data/amsterdam-poi.json
+          git diff --cached --quiet || git commit -m "Bezienswaardigheden Amsterdam bijgewerkt"
+          git pull --rebase -q && git push -q
