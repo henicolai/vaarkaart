@@ -9,14 +9,19 @@ for p in bron:
     if q.startswith('@'):
         la, lo = map(float, q[1:].split(','))
     else:
-        url = 'https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?' + urllib.parse.urlencode({'q': q + ' Amsterdam', 'rows': 1, 'fl': 'weergavenaam,centroide_ll,type'})
+        m = re.match(r'(.+?)\s+(\d+)$', q); straat, nr = (m.group(1), m.group(2)) if m else (q, None)
+        url = 'https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?' + urllib.parse.urlencode(
+            {'q': q, 'fq': ['woonplaatsnaam:Amsterdam', 'type:' + ('adres' if nr else 'weg')], 'rows': 20,
+             'fl': 'weergavenaam,centroide_ll,type,straatnaam,huisnummer'}, doseq=True)
         try:
             d = json.load(urllib.request.urlopen(url, timeout=20))['response']['docs']
         except Exception as e:
             d = []; print('fout', q, e)
-        if not d: mis.append(q); continue
+        norm = lambda t: re.sub(r'[^a-z0-9]', '', t.lower().replace('mr.', 'mr').replace('professor', 'prof'))
+        d = [x for x in d if norm(x.get('straatnaam', '')) == norm(straat) and (nr is None or str(x.get('huisnummer')) == nr)]
+        if not d: mis.append(q); print('NIET', q); continue
         lo, la = map(float, re.findall(r'[\d.]+', d[0]['centroide_ll']))
-        print(f"{q:40s} -> {d[0]['weergavenaam']} ({d[0]['type']})")
+        print(q, '->', d[0]['weergavenaam'])
         time.sleep(0.2)
     uit.append({'r': p['r'], 'n': p['n'], 't': p['t'], 'p': [round(la, 5), round(lo, 5)]})
 json.dump(uit, open('data/amsterdam-poi.json', 'w'), ensure_ascii=False, separators=(',', ':'))

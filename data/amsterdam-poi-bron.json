@@ -8,7 +8,7 @@
 {
 "r": "De Wallen",
 "n": "Kolkswaterkering",
-"q": "Oudezijds Kolk 5",
+"q": "@52.37661,4.90043",
 "t": "15de-eeuwse waterkering die tot de komst van de Oranjesluizen (1872) de getijden buiten hield. Smal; let op rondvaartboten."
 },
 {
@@ -80,7 +80,7 @@
 {
 "r": "De Wallen",
 "n": "Montelbaanstoren",
-"q": "Oudeschans 2",
+"q": "@52.37133,4.90582",
 "t": "Toren aan de Oude Schans, net als de Munttoren van Hendrick de Keyser."
 },
 {
@@ -116,7 +116,7 @@
 {
 "r": "De Grachten",
 "n": "Rijksmuseum",
-"q": "Museumstraat 1",
+"q": "@52.35999,4.88520",
 "t": "Gebouwd in 1885 naar ontwerp van P.J.H. Cuypers, die ook het Centraal Station ontwierp. Mooi zicht vanaf de Spiegelgracht."
 },
 {
@@ -242,13 +242,13 @@
 {
 "r": "De Plantage",
 "n": "NEMO",
-"q": "Oosterdok 2",
+"q": "@52.37415,4.91233",
 "t": "Wetenschapsmuseum in de vorm van een scheepsboeg (Renzo Piano), op de IJtunnel. Trapsgewijs dakterras met uitzicht."
 },
 {
 "r": "De Plantage",
 "n": "Het Scheepvaartmuseum",
-"q": "Kattenburgerplein 1",
+"q": "@52.37165,4.91495",
 "t": "Gebouwd in 1655 als marinemagazijn. Ervoor de replica van VOC-schip Amsterdam."
 },
 {
@@ -374,7 +374,7 @@
 {
 "r": "De IJroute",
 "n": "Muziekgebouw aan ’t IJ",
-"q": "Piet Heinkade 1",
+"q": "@52.37805,4.91315",
 "t": "Begin en eind van de route, met het Bimhuis (zwarte doos) en terras."
 },
 {
@@ -428,7 +428,7 @@
 {
 "r": "Oostelijk Havengebied",
 "n": "Muziekgebouw aan ’t IJ",
-"q": "Piet Heinkade 1",
+"q": "@52.37805,4.91315",
 "t": "Muziekgebouw (2004) met het Bimhuis in de uitstekende zwarte doos."
 },
 {
@@ -506,7 +506,7 @@
 {
 "r": "De Stadionroute",
 "n": "Olympisch Stadion",
-"q": "Olympisch Stadion 2",
+"q": "@52.34337,4.85421",
 "t": "Stadion van Jan Wils voor de Spelen van 1928, in 2000 gerenoveerd."
 },
 {
