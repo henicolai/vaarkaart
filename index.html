@@ -1031,6 +1031,22 @@
       </div>
 
       <div class="toggle-row">
+        <span class="toggle-label">↳ Vertel onderweg wat je ziet</span>
+        <label class="toggle">
+          <input type="checkbox" id="toggle-amsvertel" onchange="toggleAmsVertel(this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-row">
+        <span class="toggle-label">↳ Gesproken (voorlezen)</span>
+        <label class="toggle">
+          <input type="checkbox" id="toggle-amsspraak" onchange="toggleAmsSpraak(this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-row">
         <span class="toggle-label">Ligplaatsen Waddeneilanden</span>
         <label class="toggle">
           <input type="checkbox" id="toggle-waddenhavens" onchange="toggleWaddenhavens(this.checked)">
@@ -2142,6 +2158,7 @@ function formatSnelheid(ms) {
 
 function onPosition(pos) {
   const { latitude: lat, longitude: lon, accuracy, speed, heading } = pos.coords;
+  try { if (typeof amsVertelCheck === 'function') amsVertelCheck(lat, lon, accuracy); } catch (e) {}
 
   document.getElementById('gps-dot').className = 'gps-dot active';
   document.getElementById('gps-text').textContent = 'GPS actief';
@@ -4498,6 +4515,59 @@ function tekenAmsPoi() {
   amsPoiLaag.addTo(map);
 }
 map.on('zoomend', () => { if (amsRoutesAan) tekenAmsPoi(); });
+// Vertellen onderweg: kaartje (en desgewenst gesproken tekst) als je dicht bij een bezienswaardigheid komt
+let amsVertelAan = false, amsSpraakAan = false;
+const _amsVerteld = {};           // naam -> tijdstip, zodat je niet steeds hetzelfde hoort
+const AMS_VERTEL_AFSTAND = 75;    // meter
+function toggleAmsVertel(aan) {
+  amsVertelAan = aan; if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-amsvertel', aan);
+  if (aan && !_amsPoi) fetch('data/amsterdam-poi.json?v=1').then(r => r.json()).then(d => { if (!_amsPoi) _amsPoi = d; }).catch(() => {});
+  if (aan) notify('Je krijgt uitleg te zien als je binnen ' + AMS_VERTEL_AFSTAND + ' m van een bezienswaardigheid vaart');
+}
+function amsSpreek(tekst) {
+  if (!('speechSynthesis' in window)) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(tekst); u.lang = 'nl-NL'; u.rate = 0.95;
+    const stem = speechSynthesis.getVoices().find(v => /^nl/i.test(v.lang)); if (stem) u.voice = stem;
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+function toggleAmsSpraak(aan) {
+  amsSpraakAan = aan; if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-amsspraak', aan);
+  if (!('speechSynthesis' in window)) { notify('Voorlezen wordt op dit apparaat niet ondersteund'); return; }
+  if (aan) { amsSpreek('Voorlezen staat aan.'); if (!amsVertelAan) { const cb = document.getElementById('toggle-amsvertel'); if (cb) { cb.checked = true; toggleAmsVertel(true); } } }
+  else speechSynthesis.cancel();
+}
+function amsToonVerhaal(x) {
+  let el = document.getElementById('ams-verhaal');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'ams-verhaal';
+    el.style.cssText = 'position:fixed;left:50%;bottom:70px;transform:translateX(-50%);z-index:3000;max-width:min(92vw,420px);background:rgba(13,27,42,.96);color:#fff;border:2px solid #00c8c8;border-radius:12px;padding:12px 38px 12px 14px;box-shadow:0 4px 18px rgba(0,0,0,.6);font:14px/1.4 system-ui,sans-serif';
+    document.body.appendChild(el);
+  }
+  const kl = AMS_KLEUR[Math.max(0, (_amsRoutes || []).findIndex(r => r.n === x.r)) % AMS_KLEUR.length];
+  el.style.borderColor = kl;
+  el.innerHTML = `<button onclick="this.parentNode.remove();if(window.speechSynthesis)speechSynthesis.cancel()" style="position:absolute;top:6px;right:8px;background:none;border:none;color:#fff;font-size:20px;cursor:pointer" aria-label="Sluiten">×</button>` +
+    `<div style="font-weight:700;font-size:15px;margin-bottom:4px">👁 ${x.n}</div><div>${x.t}</div><div style="font-size:11px;opacity:.7;margin-top:6px">Vaarwijzer · ${x.r}</div>`;
+  clearTimeout(el._t); el._t = setTimeout(() => el.remove(), 45000);
+  if (amsSpraakAan) amsSpreek(x.n + '. ' + x.t);
+  if (navigator.vibrate) navigator.vibrate(150);
+}
+function amsVertelCheck(lat, lon, acc) {
+  if (!amsVertelAan || !_amsPoi || (acc && acc > 100)) return;
+  const nu = Date.now(), hier = L.latLng(lat, lon);
+  let best = null, bd = AMS_VERTEL_AFSTAND;
+  _amsPoi.forEach(x => { if (nu - (_amsVerteld[x.n] || 0) < 2 * 3600e3) return; const d = hier.distanceTo(x.p); if (d < bd) { bd = d; best = x; } });
+  if (best) { _amsVerteld[best.n] = nu; amsToonVerhaal(best); }
+}
+try {
+  if (typeof _lagenStaten !== 'undefined') {
+    if (_lagenStaten['toggle-amsvertel']) { document.getElementById('toggle-amsvertel').checked = true; amsVertelAan = true; fetch('data/amsterdam-poi.json?v=1').then(r => r.json()).then(d => { if (!_amsPoi) _amsPoi = d; }).catch(() => {}); }
+    if (_lagenStaten['toggle-amsspraak']) { document.getElementById('toggle-amsspraak').checked = true; amsSpraakAan = true; }
+  }
+} catch (e) {}
+
 // Vaarrichting: pijltjes langs de routes, hoek op het scherm (klopt ook als de kaart gedraaid is)
 function tekenAmsPijlen() {
   amsPijlLaag.clearLayers();
@@ -7528,6 +7598,6 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW', e)));
 }
 </script>
-<script src="layout.js?v=37"></script>
+<script src="layout.js?v=38"></script>
 </body>
 </html>
