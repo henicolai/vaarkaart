@@ -1086,14 +1086,14 @@
       <div class="toggle-row">
         <span class="toggle-label">AIS scheepvaart <button class="btn btn-ghost" onclick="openAIS()" style="padding:2px 8px;font-size:11px;margin-left:6px;">↗ VesselFinder</button></span>
         <label class="toggle">
-          <input type="checkbox" id="toggle-ais" onchange="toggleAIS(this.checked)">
+          <input type="checkbox" id="toggle-ais" onchange="aisSchakel('toggleAIS', this.checked)">
           <span class="slider"></span>
         </label>
       </div>
       <div class="toggle-row" style="padding-left:14px;">
         <span class="toggle-label" style="font-size:12px;">↳ Alleen varende schepen</span>
         <label class="toggle">
-          <input type="checkbox" id="toggle-ais-varend" onchange="toggleAISVarend(this.checked)">
+          <input type="checkbox" id="toggle-ais-varend" onchange="aisSchakel('toggleAISVarend', this.checked)">
           <span class="slider"></span>
         </label>
       </div>
@@ -7472,7 +7472,18 @@ function verwerkKaartBestand(file) {
 
 </script>
 <script src="enc.js?v=10"></script>
-<script src="ais.js?v=5"></script>
+<script>
+// AIS-schakelaars: als ais.js (nog) niet geladen is, het alsnog laden in plaats van een foutmelding
+function aisSchakel(fn, zet) {
+  if (typeof window[fn] === 'function') return window[fn](zet);
+  const s = document.createElement('script');
+  s.src = 'ais.js?v=6&r=' + Date.now();
+  s.onload = () => { if (typeof window[fn] === 'function') window[fn](zet); };
+  s.onerror = () => { if (typeof notify === 'function') notify('AIS kon niet worden geladen; controleer de verbinding en probeer opnieuw'); };
+  document.head.appendChild(s);
+}
+</script>
+<script src="ais.js?v=6"></script>
 <script src="zee.js?v=23"></script>
 <script src="route.js?v=22"></script>
 <script src="bediening.js?v=1"></script>
