@@ -1991,12 +1991,28 @@ let totalDist = 0;
 let currentSatOn = false;
 
 // ── GPS ───────────────────────────────────────────────────
+// Boot van bovenaf: groene romp met stip en koerslijn vooruit; draait mee met de koers (en met de kaart)
 const boatIcon = L.divIcon({
   className: '',
-  html: '<div class="boat-marker">⛵</div>',
-  iconSize: [40, 40],
-  iconAnchor: [20, 20]
+  html: `<div class="boot-pijl" style="width:90px;height:90px;transform:rotate(0deg);transition:transform .4s">
+    <svg width="90" height="90" viewBox="0 0 90 90">
+      <g class="boot-koerslijn"><line x1="45" y1="30" x2="45" y2="1" stroke="#fff" stroke-width="4" opacity=".8"/><line x1="45" y1="30" x2="45" y2="1" stroke="#111" stroke-width="2"/></g>
+      <path d="M45 28 C52 36 56 46 55 56 C54 62 50 64 45 64 C40 64 36 62 35 56 C34 46 38 36 45 28 Z" fill="#3fae3f" stroke="#1f6e1f" stroke-width="1.5"/>
+      <path d="M45 30 C50 37 53 45 52.5 53" fill="none" stroke="#7ad37a" stroke-width="1.5" stroke-linecap="round" opacity=".8"/>
+      <circle cx="45" cy="48" r="2.2" fill="#1f5e1f"/>
+    </svg></div>`,
+  iconSize: [90, 90],
+  iconAnchor: [45, 46]
 });
+let _bootKoers = null;
+function draaiBoot() {
+  const el = posMarker && posMarker.getElement && posMarker.getElement();
+  const d = el && el.querySelector('.boot-pijl'); if (!d) return;
+  const kaart = typeof map.getBearing === 'function' ? map.getBearing() : 0;
+  d.style.transform = `rotate(${(_bootKoers || 0) + kaart}deg)`;
+  const lijn = d.querySelector('.boot-koerslijn'); if (lijn) lijn.style.display = _bootKoers == null ? 'none' : '';
+}
+map.on('rotate', draaiBoot);
 
 // ── EXTERNE GPS (USB/serieel — NMEA0183) ────────────────────
 let serialPort = null;
@@ -2198,6 +2214,8 @@ function onPosition(pos) {
     // de eerste positie is vaak grof (wifi/zendmast): de eerste minuut meeschuiven tot de positie nauwkeurig is
     if (_startCentreren && Date.now() - _startTijd < 90000) map.setView([lat, lon], map.getZoom(), { animate: false });
   }
+  if (heading != null && !isNaN(heading) && (speed == null || speed > 0.3)) _bootKoers = heading;
+  draaiBoot();
   if (_startCentreren && accuracy <= 30) _startCentreren = false;
 
   // Accuracy circle
