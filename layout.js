@@ -290,6 +290,17 @@
         g.appendChild(r);
         (bijRij.get(r) || []).forEach(x => g.appendChild(x));
       });
+      // Onder Amsterdam: link naar de bestellijst van de Vaarwijzer
+      if (titel === 'Amsterdam') {
+        const bestel = document.createElement('a');
+        bestel.href = 'bestellijst.html';
+        bestel.target = '_blank';
+        bestel.rel = 'noopener';
+        bestel.className = 'btn btn-ghost';
+        bestel.style.cssText = 'display:block;margin-top:8px;padding:8px 4px;font-size:12px;text-decoration:none;text-align:center;';
+        bestel.textContent = '🛒 Bestel de vaarwijzer';
+        g.appendChild(bestel);
+      }
       if (g.children.length > 1) lagenInhoud.appendChild(g);
     });
     // Wat overblijft (onbekende schakelaars) achteraan houden
