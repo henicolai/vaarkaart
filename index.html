@@ -4543,20 +4543,34 @@ function toggleAmsVertel(aan) {
   if (aan && !_amsPoi) fetch('data/amsterdam-poi.json?v=1').then(r => r.json()).then(d => { if (!_amsPoi) _amsPoi = d; }).catch(() => {});
   if (aan) notify('Je krijgt uitleg te zien als je binnen ' + AMS_VERTEL_AFSTAND + ' m van een bezienswaardigheid vaart');
 }
-function amsSpreek(tekst) {
+// Stem Ciska (ElevenLabs): de verhaaltjes zijn vooraf ingesproken in stem/ams-<code>.mp3.
+// De code komt uit de tekst zelf; is een tekst gewijzigd of nieuw, dan leest de telefoonstem hem voor.
+const _amsAudio = new Audio();
+function amsCode(t) { let x = 5381; for (let i = 0; i < t.length; i++) x = (Math.imul(x, 33) ^ t.charCodeAt(i)) >>> 0; return x.toString(16).padStart(8, '0'); }
+function amsStil() { try { _amsAudio.pause(); } catch (e) {} if (window.speechSynthesis) speechSynthesis.cancel(); }
+function amsTelefoonStem(tekst) {
   if (!('speechSynthesis' in window)) return;
   try {
-    speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(tekst); u.lang = 'nl-NL'; u.rate = 0.95;
     const stem = speechSynthesis.getVoices().find(v => /^nl/i.test(v.lang)); if (stem) u.voice = stem;
     speechSynthesis.speak(u);
   } catch (e) {}
 }
+function amsSpreek(tekst) {
+  amsStil();
+  const bestand = tekst === 'Voorlezen staat aan.' ? 'aan' : 'ams-' + amsCode(tekst);
+  let klaar = false; const reserve = () => { if (!klaar) { klaar = true; amsTelefoonStem(tekst); } };
+  _amsAudio.onerror = reserve;
+  _amsAudio.onloadedmetadata = () => {      // simulatie laten wachten tot Ciska uitgesproken is
+    if (_sim && isFinite(_amsAudio.duration)) _sim.wacht = Math.max(_sim.wacht || 0, Date.now() + _amsAudio.duration * 1000 + 1500);
+  };
+  _amsAudio.src = 'stem/' + bestand + '.mp3';
+  const p = _amsAudio.play(); if (p && p.catch) p.catch(reserve);
+}
 function toggleAmsSpraak(aan) {
   amsSpraakAan = aan; if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-amsspraak', aan);
-  if (!('speechSynthesis' in window)) { notify('Voorlezen wordt op dit apparaat niet ondersteund'); return; }
   if (aan) { amsSpreek('Voorlezen staat aan.'); if (!amsVertelAan) { const cb = document.getElementById('toggle-amsvertel'); if (cb) { cb.checked = true; toggleAmsVertel(true); } } }
-  else speechSynthesis.cancel();
+  else amsStil();
 }
 function amsToonVerhaal(x) {
   let el = document.getElementById('ams-verhaal');
@@ -4567,7 +4581,7 @@ function amsToonVerhaal(x) {
   }
   const kl = AMS_KLEUR[Math.max(0, (_amsRoutes || []).findIndex(r => r.n === x.r)) % AMS_KLEUR.length];
   el.style.borderColor = kl;
-  el.innerHTML = `<button onclick="this.parentNode.remove();if(window.speechSynthesis)speechSynthesis.cancel()" style="position:absolute;top:6px;right:8px;background:none;border:none;color:#fff;font-size:20px;cursor:pointer" aria-label="Sluiten">×</button>` +
+  el.innerHTML = `<button onclick="this.parentNode.remove();amsStil()" style="position:absolute;top:6px;right:8px;background:none;border:none;color:#fff;font-size:20px;cursor:pointer" aria-label="Sluiten">×</button>` +
     `<div style="font-weight:700;font-size:15px;margin-bottom:4px"><span style="display:inline-block;width:16px;height:16px;border-radius:50%;background:${kl};color:#fff;font:italic 700 12px/16px Georgia,serif;text-align:center;vertical-align:-2px;margin-right:4px">i</span>${x.n}</div><div>${x.t}</div><div style="font-size:11px;opacity:.7;margin-top:6px">Vaarwijzer · ${x.r}</div>`;
   clearTimeout(el._t); el._t = setTimeout(() => el.remove(), 45000);
   if (amsSpraakAan) amsSpreek(x.n + '. ' + x.t);
@@ -4632,6 +4646,7 @@ function amsSimBalk() {
 function amsSimStop(stil) {
   if (_sim && _sim.t) clearInterval(_sim.t);
   _sim = null; window._simAan = false;
+  if (!stil) amsStil();
   const el = document.getElementById('ams-sim'); if (el) el.remove();
   if (!stil && typeof notify === 'function') notify('Simulatie gestopt; echte GPS weer actief');
 }

@@ -1,6 +1,6 @@
 // VaarKaart Service Worker
 // Altijd eerst het netwerk (zodat updates meteen zichtbaar zijn); alleen zonder verbinding uit de cache.
-const CACHE = 'vaarkaart-v38';
+const CACHE = 'vaarkaart-v39';
 const SCHIL = ['./', './index.html', './enc.js', './ais.js', './layout.js', './layout.css', './bediening.js', './handleiding.html', './icon-192.png', './icon-512.png', './app.webmanifest'];
 const CDN = ['cdnjs.cloudflare.com', 'cdn.jsdelivr.net'];
 
@@ -27,6 +27,15 @@ self.addEventListener('fetch', e => {
   }
   if (url.origin !== location.origin) return;
   // Grote kaartbestanden niet in deze cache (die regelt de browser zelf)
+  // Stem Ciska: geluidjes eenmaal ophalen en daarna uit de cache (ook zonder internet)
+  if (/\/stem\/[^/]+\.mp3$/.test(url.pathname)) {
+    const sl = url.origin + url.pathname;
+    e.respondWith(caches.match(sl).then(r => r || fetch(sl).then(res => {
+      if (res.ok) { const k = res.clone(); caches.open(CACHE).then(c => c.put(sl, k)); }
+      return res;
+    })));
+    return;
+  }
   if (/\/(enc|kaarten)\//.test(url.pathname) && !/index\.json$|manifest\.json$/.test(url.pathname)) return;
   const appBestand = req.mode === 'navigate' || /\.(html|js|webmanifest|png)$/.test(url.pathname) || /\/(data|route)\/.*\.json$/.test(url.pathname);
   if (!appBestand) return;
