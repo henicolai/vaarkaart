@@ -1,0 +1,13 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "AUTH CNAME:"; dig +short @dns1.register.com vaarkaart.wpgps.com CNAME
+          echo "AUTH A:"; dig +short @dns1.register.com vaarkaart.wpgps.com A
+          echo "AUTH ANY www:"; dig +short @dns1.register.com www.wpgps.com
+          echo "PUBLIC CNAME:"; dig +short @8.8.8.8 vaarkaart.wpgps.com CNAME
+          echo "PUBLIC A:"; dig +short @8.8.8.8 vaarkaart.wpgps.com A
+          echo "NS:"; dig +short wpgps.com NS
