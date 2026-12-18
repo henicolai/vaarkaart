@@ -124,7 +124,7 @@
       if (c) h += '<br>Dichtste nadering: <b>' + c.nm.toFixed(2) + ' NM</b> over ' + Math.round(c.min) + ' min';
     }
     h += '<br><a href="https://www.vesselfinder.com/vessels/details/' + s.mmsi + '" target="_blank" rel="noopener">Meer over dit schip ↗</a>';
-    h += '<br><small style="color:#888">' + (oud < 90 ? oud + ' s' : Math.round(oud / 60) + ' min') + ' geleden · aisstream.io</small>';
+    h += '<br><small style="color:#888">' + (oud < 90 ? oud + ' s' : Math.round(oud / 60) + ' min') + ' geleden · ' + (s.bron === 'eigen' ? 'eigen AIS-ontvanger' : 'aisstream.io') + '</small>';
     return h;
   }
 
@@ -281,6 +281,15 @@
     ruimOp();
   };
   window._aisTest = { verwerk: verwerk, schepen: function () { return schepen; }, cpa: cpa };
+  // Schepen van de eigen AIS-transponder/-ontvanger (USB, !AIVDM ontcijferd in index.html): zelfde laag, ook zonder internet
+  window.AISExtern = function (d) {
+    if (!laag) laag = L.layerGroup();
+    if (!map.hasLayer(laag)) laag.addTo(map);
+    if (!opruimTimer) opruimTimer = setInterval(ruimOp, 10000);
+    var mmsi = d.MetaData && d.MetaData.MMSI; if (!mmsi) return;
+    (schepen[mmsi] || (schepen[mmsi] = { mmsi: mmsi })).bron = 'eigen';
+    verwerk(d);
+  };
 
   function start() {
     if (typeof map === 'undefined' || !map) { setTimeout(start, 300); return; }
