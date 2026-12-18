@@ -1,0 +1,9 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for ns in $(dig +short wpgps.com NS); do echo "NS $ns"; dig +short @$ns vaarkaart.wpgps.com CNAME; dig +short @$ns vaarkaart.wpgps.com A; done
+          echo "TRACE:"; dig +trace vaarkaart.wpgps.com | tail -8
