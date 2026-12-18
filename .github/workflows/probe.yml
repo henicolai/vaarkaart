@@ -1,0 +1,8 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          dig +short vaarkaart.wpgps.com CNAME; echo ---; dig +short vaarkaart.wpgps.com A; echo ---; dig +short wpgps.com NS
