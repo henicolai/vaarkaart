@@ -4615,11 +4615,11 @@ function amsNaarPoi(j) {
 }
 function tekenAmsPoi() {
   amsPoiLaag.clearLayers();
-  if (!amsRoutesAan || !_amsPoi || map.getZoom() < 14) { map.removeLayer(amsPoiLaag); return; }
+  if (!amsRoutesAan || !_amsPoi || !_amsRoutes || map.getZoom() < 14) { map.removeLayer(amsPoiLaag); return; } // routes nog niet geladen: later opnieuw
   const gezien = {};
   _amsPoi.forEach((x, j) => {
     const k = x.p.join(); if (gezien[k]) return; gezien[k] = 1; // zelfde plek bij twee routes: één stip
-    const kl = AMS_KLEUR[_amsRoutes.findIndex(r => r.n === x.r) % AMS_KLEUR.length];
+    const kl = AMS_KLEUR[Math.max(0, _amsRoutes.findIndex(r => r.n === x.r)) % AMS_KLEUR.length];
     const icon = L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11],
       html: `<div style="width:18px;height:18px;border-radius:50%;background:${kl};border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.5);color:#fff;font:italic 700 12px/18px Georgia,serif;text-align:center">i</div>` });
     L.marker(x.p, { icon, zIndexOffset: 650, title: x.n }).bindPopup(() => amsPoiPopup(j), { maxWidth: 280 })
