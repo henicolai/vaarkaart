@@ -1,0 +1,8 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for n in vaarkaart.wpgps.com.wpgps.com bestaatniet123.wpgps.com wpgps.com www.wpgps.com; do echo "== $n"; dig +noall +answer @dns1.register.com $n ANY; dig +noall +answer @dns1.register.com $n CNAME; done
