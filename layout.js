@@ -401,6 +401,20 @@
       L.DomEvent.on(zoek, 'click', e => { L.DomEvent.preventDefault(e); vkZoekOpen(); });
       volgKnop = L.DomUtil.create('a', 'vk-knop', d);
       volgKnop.href = '#';
+      // Schermvullend (computer, tablet, Android); op de iPhone kan een webapp dat niet
+      const de = document.documentElement;
+      if (document.fullscreenEnabled || document.webkitFullscreenEnabled) {
+        const vol = L.DomUtil.create('a', 'vk-knop', d);
+        vol.href = '#';
+        const zet = () => { const aan = !!(document.fullscreenElement || document.webkitFullscreenElement); vol.innerHTML = aan ? '🗗' : '⛶'; vol.title = aan ? 'Schermvullend uit (Esc)' : 'Schermvullend (F11)'; };
+        zet();
+        L.DomEvent.on(vol, 'click', e => {
+          L.DomEvent.preventDefault(e);
+          if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+          else { const r = (de.requestFullscreen || de.webkitRequestFullscreen).call(de); if (r && r.catch) r.catch(() => {}); }
+        });
+        ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => { zet(); setTimeout(() => map.invalidateSize(), 200); }));
+      }
       L.DomEvent.on(lagen, 'click', e => { L.DomEvent.preventDefault(e); kiesTab('kaart', true); });
       L.DomEvent.on(volgKnop, 'click', e => { L.DomEvent.preventDefault(e); zetVolg(VOLG[(VOLG.indexOf(volgModus) + 1) % 3], true); });
       L.DomEvent.disableClickPropagation(d);
