@@ -3140,7 +3140,20 @@ function rpBerekenRoute() {
         if (r.zeeM > 2000 && r.betondM > 0) h += `<div style="color:var(--muted);margin-bottom:4px;">⛵ ${Math.round(100 * r.betondM / r.zeeM)}% van het stuk over open water ligt binnen de betonning (tussen rode en groene boeien).</div>`;
         if (r.ondiepP) L.circleMarker(r.ondiepP, {radius:6,color:'#fff',weight:2,fillColor:'#38bdf8',fillOpacity:1}).addTo(rpBrugLaag).bindPopup(`<b>Ondiepste punt op de route</b><br>${r.ondiepst < 0 ? 'Droogvallend ' + (-r.ondiepst).toFixed(1) + ' m' : r.ondiepst.toFixed(1) + ' m'} t.o.v. LAT`);
       }
-      if (r.namen.length) h += `<div style="margin-bottom:4px;"><b>Via:</b> ${r.namen.slice(0,14).join(' → ')}${r.namen.length>14?' …':''}</div>`;
+      if (r.namen.length) h += `<div style="margin-bottom:4px;"><b>Via:</b> ${r.namen.join(' → ')}</div>`;
+      // alle bruggen op volgorde langs de route, met afstand vanaf de start
+      if (r.bruggen.length) {
+        const L0 = r.lijn, cum = [0];
+        for (let i = 1; i < L0.length; i++) cum.push(cum[i - 1] + haversine(L0[i - 1][0], L0[i - 1][1], L0[i][0], L0[i][1]));
+        const langs = p => { let bi = 0, bd = Infinity; for (let i = 0; i < L0.length; i++) { const q = haversine(p[0], p[1], L0[i][0], L0[i][1]); if (q < bd) { bd = q; bi = i; } } return cum[bi]; };
+        const tk = { 'ok': '✓', 'open': '⇅', 'onbekend': '?', 'te laag': '✗' }, kl = { 'ok': '#34d399', 'open': '#f5a623', 'onbekend': '#9aa5b1', 'te laag': '#e84545' };
+        const f = instellingen.afstand === 'nm' ? 1852 : 1000;
+        const rij = r.bruggen.map((b, i) => ({ b, i, a: langs(b.p) })).sort((x, y) => x.a - y.a);
+        window._rpBrugRij = rij;
+        h += `<div style="margin-bottom:4px;"><b>🌉 Bruggen op de route (${rij.length}):</b><div style="font-size:12px;line-height:1.6">` +
+          rij.map((o, k) => `<div style="cursor:pointer" onclick="rpNaarBrug(${k})"><span style="color:var(--muted)">${(o.a / f).toFixed(1).replace('.', ',')}</span> <span style="color:${kl[o.b.status]}">${tk[o.b.status]}</span> ${o.b.soort === 'kabel' ? '⚡ ' : ''}${o.b.naam}${o.b.h != null ? ' · ' + o.b.h.toFixed(2).replace('.', ',') + ' m' + (o.b.soort === 'beweegbaar' ? ' dicht' : '') : ''}</div>`).join('') +
+          `<div style="color:var(--muted);font-size:10px">${eenheid} vanaf de start · ✓ past · ⇅ moet open · ✗ te laag · ? hoogte onbekend. Tik voor de brug.</div></div></div>`;
+      }
       if (laag.length) h += `<div style="color:var(--danger)"><b>Te lage doorvaart (${laag.length}):</b> ${laag.map(b=>b.naam+' '+b.h.toFixed(2)+' m').join(', ')}</div>`;
       if (open.length) h += `<div><span style="color:#f5a623">●</span> <b>Bruggen die open moeten (${open.length}):</b> ${open.slice(0,12).map(b=>b.naam).join(', ')}${open.length>12?' …':''}</div>`;
       if (r.sluizen.length) h += `<div><b>Sluizen (${r.sluizen.length}):</b> ${r.sluizen.join(', ')}</div>`;
@@ -3164,6 +3177,13 @@ function rpBootSamenvatting() {
 let rpLaatsteRoute = null;
 // Bediening van bruggen en sluizen langs de route, op het verwachte passeermoment
 // Bruggen in de route herkenbaar maken: naam uit Rijkswaterstaat FIS (in plaats van 'Brug') en de plaats erbij, bijv. 'Hellingbrêge (Woudsend)'
+function rpNaarBrug(k) {
+  const o = (window._rpBrugRij || [])[k]; if (!o) return;
+  if (typeof vkSluitPaneel === 'function') vkSluitPaneel();
+  map.setView(o.b.p, Math.max(map.getZoom(), 16));
+  const x = window.Bediening && Bediening.klaar() ? Bediening.zoek(o.b.p[0], o.b.p[1], o.b.soort === 'kabel' ? 'x' : 'b', 120) : null;
+  L.popup({ maxWidth: 280 }).setLatLng(o.b.p).setContent(`<b>🌉 ${o.b.naam}</b><br>${o.b.vaarweg || ''}${o.b.h != null ? '<br>' + (o.b.soort === 'beweegbaar' ? 'Doorvaarthoogte dicht' : 'Doorvaarthoogte') + ': <b>' + o.b.h.toFixed(2) + ' m</b>' : ''}${x ? Bediening.html(x) : ''}`).openOn(map);
+}
 function rpBrugNamen(r) {
   if (!window.Bediening || !Bediening.klaar() || !r || !r.bruggen) return;
   r.bruggen.forEach(b => {
