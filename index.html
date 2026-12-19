@@ -3268,7 +3268,13 @@ function stremOnderwegCheck(lat, lon, koers, snelheid) {
       const tekst = `⛔ ${STREM_CODES[b.code] || 'Stremming'} over ${Math.round(dist / 50) * 50} m: ${b.loc || b.vw || ''}${b.tot ? ' (tot ' + stremDatum(b.tot) + ')' : ''}`;
       notify(tekst); try { clearTimeout(_notifyTimer); _notifyTimer = setTimeout(() => document.getElementById('notify').classList.remove('show'), 12000); } catch (e) {}
       if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-      if (typeof amsSpraakAan !== 'undefined' && amsSpraakAan && typeof amsSpreek === 'function') amsSpreek('Let op. ' + (STREM_CODES[b.code] || 'Stremming') + ' verderop: ' + (b.loc || b.vw || ''));
+      // vaste ingesproken waarschuwing (stem Ciska); de details staan in de melding op het scherm. Telefoonstem alleen als reserve.
+      if (typeof amsSpraakAan !== 'undefined' && amsSpraakAan) {
+        amsStil(); let klaar = false;
+        const reserve = () => { if (!klaar) { klaar = true; amsTelefoonStem('Let op. Verderop is een stremming.'); } };
+        _amsAudio.onerror = reserve; _amsAudio.onloadedmetadata = null; _amsAudio.src = 'stem/stremming.mp3';
+        const pl = _amsAudio.play(); if (pl && pl.catch) pl.catch(reserve);
+      }
       return;
     }
   }
