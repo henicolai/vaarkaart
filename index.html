@@ -921,9 +921,16 @@
 
 
       <div class="toggle-row">
-        <span class="toggle-label">Boeien &amp; boeinamen (RWS, Fryslân)</span>
+        <span class="toggle-label">Boeien (RWS, Fryslân)</span>
         <label class="toggle">
           <input type="checkbox" id="toggle-boeinamen" onchange="toggleBoeiNamen(this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="toggle-row">
+        <span class="toggle-label">↳ Met namen</span>
+        <label class="toggle">
+          <input type="checkbox" id="toggle-boeinaamtekst" onchange="toggleBoeiNaamTekst(this.checked)">
           <span class="slider"></span>
         </label>
       </div>
@@ -5104,13 +5111,13 @@ async function laadBoeiNamen() {
   let aantal = 0;
   if (_beton) {
     const nz = instellingen.naamZoom || 14;
-    const metNaam = z >= nz;
+    const metNaam = window._boeiNaamTekst && z >= nz;   // namen alleen als 'Met namen' aanstaat (tik op een boei toont altijd de naam)
     const schaal = z >= 15 ? 1.4 : z >= 14 ? 1.2 : 1;
     // vaste markering: kribbakens pas vanaf zoom 14, namen van vaste punten pas dichterbij (anders te druk)
     const inBeeld = _beton.boeien.filter(p => (p[3] >= 10 ? vasteBakensAan : boeiNamenAan) && b.contains([p[0], p[1]])
       && !(p[3] >= 10 && p[10] === 'Kribbaken' && z < 14)).slice(0, 1500);
     inBeeld.forEach(p => {
-      const naamHier = p[3] >= 10 ? (z >= nz + 1 || (z >= nz && p[10] !== 'Kribbaken')) : metNaam;
+      const naamHier = !window._boeiNaamTekst ? false : p[3] >= 10 ? (z >= nz + 1 || (z >= nz && p[10] !== 'Kribbaken')) : metNaam;
       const label = naamHier ? `<span style="position:absolute;left:15px;top:-2px;font-size:10px;font-weight:600;color:#0a1628;
         background:rgba(255,255,255,0.85);padding:0 4px;border-radius:3px;white-space:nowrap;box-shadow:0 1px 2px rgba(0,0,0,0.3)">${_htmlVeilig(p[2])}</span>` : '';
       const m = L.marker([p[0], p[1]], {
@@ -5124,7 +5131,7 @@ async function laadBoeiNamen() {
     aantal += inBeeld.length;
   }
   // OpenStreetMap-namen: vaste bakens en provinciale betonning waar Rijkswaterstaat niets heeft
-  if (boeiNamenAan && _boeiNamenBestand && z >= (instellingen.naamZoom || 14)) {
+  if (boeiNamenAan && window._boeiNaamTekst && _boeiNamenBestand && z >= (instellingen.naamZoom || 14)) {
     const osm = _boeiNamenBestand.filter(p => b.contains([p[0], p[1]]) && !_bijRwsBoei(p[0], p[1])).slice(0, 500);
     osm.forEach(p => boeiNamenLaag.addLayer(maakBoeiLabel(p[0], p[1], p[2])));
     aantal += osm.length;
@@ -7877,6 +7884,15 @@ async function toggleDieptestaat(aan) {
   dsToonWijzigingen(gew);
 }
 try { if (typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-dieptestaat']) { document.getElementById('toggle-dieptestaat').checked = true; setTimeout(() => toggleDieptestaat(true), 1600); } } catch (e) {}
+// Namen bij boeien: standaard uit (alleen de boeien zelf); aan via '↳ Met namen'
+window._boeiNaamTekst = !!(typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-boeinaamtekst']);
+try { document.getElementById('toggle-boeinaamtekst').checked = window._boeiNaamTekst; } catch (e) {}
+function toggleBoeiNaamTekst(aan) {
+  window._boeiNaamTekst = aan;
+  if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-boeinaamtekst', aan);
+  if (boeiNamenAan || vasteBakensAan) laadBoeiNamen();
+  else if (aan) notify('Zet ook "Boeien" aan om de namen te zien');
+}
 try { ['toggle-boeinamen', 'toggle-vastebakens'].forEach((id, i) => { if (typeof _lagenStaten !== 'undefined' && _lagenStaten[id]) { document.getElementById(id).checked = true; setTimeout(() => (i ? toggleVasteBakens : toggleBoeiNamen)(true), 1400); } }); } catch (e) {}
 try { if (typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-wantijen']) { document.getElementById('toggle-wantijen').checked = true; setTimeout(() => toggleWantijen(true), 1500); } } catch (e) {}
 </script>
@@ -7889,6 +7905,6 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW', e)));
 }
 </script>
-<script src="layout.js?v=42"></script>
+<script src="layout.js?v=43"></script>
 </body>
 </html>

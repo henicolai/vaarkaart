@@ -216,7 +216,7 @@
   const lagenInhoud = lagenSec && lagenSec.querySelector(':scope > .menu-inhoud');
   const GROEPEN = [
     ['Ondergrond', ['toggle-overzicht', 'toggle-enc', 'toggle-enc-binnen', 'toggle-pdok', 'toggle-sat', 'toggle-sea', 'toggle-bathy']],
-    ['Navigatie', ['toggle-boeinamen', 'toggle-vastebakens', 'toggle-ais', 'toggle-ais-varend']],
+    ['Navigatie', ['toggle-boeinamen', 'toggle-boeinaamtekst', 'toggle-vastebakens', 'toggle-ais', 'toggle-ais-varend']],
     ['Wad, getij en weer', ['toggle-dieptestaat', 'toggle-wantijen', 'toggle-stroom', 'toggle-wind', 'toggle-weerbericht']],
     ['Voorzieningen', ['toggle-havens', 'toggle-marrekrite', 'toggle-overijssel', 'toggle-zuidholland', 'toggle-waddenhavens', 'toggle-tank']],
     ['Amsterdam', ['toggle-amsbruggen', 'toggle-amslaag', 'toggle-amsroutes', 'toggle-amsvertel', 'toggle-amsspraak']],
