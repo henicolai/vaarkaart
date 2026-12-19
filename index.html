@@ -838,8 +838,8 @@
             <input type="checkbox" id="rp-rechts" onchange="try{localStorage.setItem('vaarkaart_rechts', this.checked?'1':'0')}catch(e){}; rpBerekenRouteAlsKlaar()"> SB houden in het vaarwater
           </label>
           <div id="rp-boot-samenvatting" style="margin-top:6px;color:var(--muted);cursor:pointer;" onclick="toggleInstellingen()" title="Wijzigen bij Instellingen"></div>
-          <div style="display:flex;gap:6px;margin-top:4px;align-items:center;color:var(--muted);">
-            <span>Vertrek</span><input id="rp-vertrek" type="datetime-local" style="flex:1;min-width:0;" onchange="rpToonGetijAdvies(); rpToonBediening(); rpToonStremmingen()">
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;align-items:center;color:var(--muted);">
+            <span>Vertrek</span><input id="rp-vertrek" type="datetime-local" style="flex:1 1 190px;min-width:190px;width:auto;box-sizing:border-box;" onchange="rpToonGetijAdvies(); rpToonBediening(); rpToonStremmingen()" oninput="rpToonGetijAdvies(); rpToonBediening(); rpToonStremmingen()">
             <button class="btn btn-ghost" style="padding:2px 6px;font-size:10px;" onclick="rpVertrekNu()">nu</button>
           </div>
         </div>
@@ -3353,7 +3353,7 @@ function rpVertrekWaarde() {
 function rpVertrekNu() {
   const el = document.getElementById('rp-vertrek'); if (!el) return;
   const d = new Date(Date.now() - new Date().getTimezoneOffset() * 60000);
-  el.value = d.toISOString().slice(0, 16); rpToonGetijAdvies();
+  el.value = d.toISOString().slice(0, 16); rpToonGetijAdvies(); rpToonBediening(); rpToonStremmingen();
 }
 function rpTijd(d) {
   const nu = new Date(), morgen = new Date(nu.getTime() + 86400000), overmorgen = new Date(nu.getTime() + 2 * 86400000);
