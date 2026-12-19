@@ -1023,6 +1023,14 @@
       </div>
 
       <div class="toggle-row">
+        <span class="toggle-label">↳ Alleen te lage bruggen</span>
+        <label class="toggle">
+          <input type="checkbox" id="toggle-amslaag" checked onchange="toggleAmsAlleenLaag(this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-row">
         <span class="toggle-label">Vaarwijzer-routes</span>
         <label class="toggle">
           <input type="checkbox" id="toggle-amsroutes" onchange="toggleAmsRoutes(this.checked)">
@@ -4140,7 +4148,17 @@ window._amsBruggenAan = false;
 function tekenAmsBruggen() {
   if (!window._amsBruggenAan || !BRUGGEN) return;
   if (!_amsBrugLaag) _amsBrugLaag = L.layerGroup().addTo(map);
-  tekenBruggenIn(_amsBrugLaag, b => !!b.nr, 13);
+  const h = (typeof vrBoot === 'function' ? vrBoot() : { hoogte: 2.7 }).hoogte;
+  // standaard alleen de bruggen waar je boot niet onderdoor kan (lager dan je boothoogte); onbekende hoogte telt mee
+  tekenBruggenIn(_amsBrugLaag, b => !!b.nr && (!window._amsAlleenLaag || b.h == null || b.h < h), 13);
+}
+window._amsAlleenLaag = true;
+try { if (typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-amslaag'] === false) window._amsAlleenLaag = false; } catch (e) {}
+setTimeout(() => { const c = document.getElementById('toggle-amslaag'); if (c) c.checked = window._amsAlleenLaag; }, 0);
+function toggleAmsAlleenLaag(aan) {
+  window._amsAlleenLaag = aan;
+  if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-amslaag', aan);
+  if (window._amsBruggenAan) tekenAmsBruggen();
 }
 function toggleAmsBruggen(aan) {
   window._amsBruggenAan = aan;
@@ -7871,6 +7889,6 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW', e)));
 }
 </script>
-<script src="layout.js?v=41"></script>
+<script src="layout.js?v=42"></script>
 </body>
 </html>

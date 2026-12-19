@@ -219,7 +219,7 @@
     ['Navigatie', ['toggle-boeinamen', 'toggle-vastebakens', 'toggle-ais', 'toggle-ais-varend']],
     ['Wad, getij en weer', ['toggle-dieptestaat', 'toggle-wantijen', 'toggle-stroom', 'toggle-wind', 'toggle-weerbericht']],
     ['Voorzieningen', ['toggle-havens', 'toggle-marrekrite', 'toggle-overijssel', 'toggle-zuidholland', 'toggle-waddenhavens', 'toggle-tank']],
-    ['Amsterdam', ['toggle-amsbruggen', 'toggle-amsroutes', 'toggle-amsvertel', 'toggle-amsspraak']],
+    ['Amsterdam', ['toggle-amsbruggen', 'toggle-amslaag', 'toggle-amsroutes', 'toggle-amsvertel', 'toggle-amsspraak']],
     ['Waarschuwingen', ['toggle-stremmingen', 'toggle-hinder']],
   ];
   const VOORKEUZES = {
