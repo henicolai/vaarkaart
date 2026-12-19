@@ -3109,13 +3109,14 @@ function rpBerekenRoute() {
     document.getElementById('rp-tijd').textContent = '';
     document.getElementById('rp-peillijn').style.display = 'none';
     det.innerHTML = '';
-    vaarRoute(punten).then(r => {
+    vaarRoute(punten).then(r => (window.Bediening ? Bediening.laad().catch(() => null) : Promise.resolve()).then(() => r)).then(r => {
       if (nr !== rpRouteTeller) return;
       if (r.fout) { rpTekenRecht(punten, '⚠ ' + r.fout + ' Daarom een rechte lijn.'); return; }
       rpRouteGeom = r.lijn;
       rpLijn = [L.polyline(r.lijn, {color:'#ffffff',weight:7,opacity:0.7}).addTo(map), L.polyline(r.lijn, {color:'#f5a623',weight:4,opacity:0.95}).addTo(map)];
       rpLijn.push(rpMaakLijnVersleepbaar(r.lijn));
       rpBrugLaag = L.layerGroup().addTo(map);
+      rpBrugNamen(r);
       const kleur = { 'ok':'#34d399', 'open':'#f5a623', 'onbekend':'#9aa5b1', 'te laag':'#e84545' };
       r.bruggen.forEach(b => {
         if (b.status === 'ok') return;
@@ -3162,6 +3163,21 @@ function rpBootSamenvatting() {
 }
 let rpLaatsteRoute = null;
 // Bediening van bruggen en sluizen langs de route, op het verwachte passeermoment
+// Bruggen in de route herkenbaar maken: naam uit Rijkswaterstaat FIS (in plaats van 'Brug') en de plaats erbij, bijv. 'Hellingbrêge (Woudsend)'
+function rpBrugNamen(r) {
+  if (!window.Bediening || !Bediening.klaar() || !r || !r.bruggen) return;
+  r.bruggen.forEach(b => {
+    if (b._naamOk || b.soort === 'kabel') return;
+    const x = Bediening.zoek(b.p[0], b.p[1], 'b', 100);
+    if (!x || x[3] !== 'b') return;
+    const kaal = !b.naam || /^brug$/i.test(b.naam);
+    const kern = t => String(t).normalize('NFD').replace(/[^a-z]/gi, '').toLowerCase();
+    let n = kaal || kern(b.naam) === kern(x[2]) ? x[2] : b.naam;
+    if (x[8] && n.toLowerCase().indexOf(String(x[8]).toLowerCase()) < 0) n += ' (' + x[8] + ')';
+    b.naam = n; b._naamOk = true;
+  });
+}
+function bedNaam(x) { return x[2] + (x[8] && String(x[2]).toLowerCase().indexOf(String(x[8]).toLowerCase()) < 0 ? ' (' + x[8] + ')' : ''); }
 function rpToonBediening() {
   const el = document.getElementById('rp-bediening'), r = rpLaatsteRoute;
   if (!el || !r || !window.Bediening) return;
@@ -3191,7 +3207,7 @@ function rpToonBediening() {
       const x = o.x, ok = Bediening.bediend(x, o.t), tijd = Bediening.hm(o.t.getHours() * 60 + o.t.getMinutes());
       let st = ok == null ? '<span style="color:var(--muted)">tijden onbekend</span>' : ok ? '<span style="color:#34d399">✓ bediend</span>' : '<span style="color:#f5a623">✗ niet bediend</span>';
       if (ok === false) { const v = Bediening.volgende(x, o.t); if (v) st += ' <span style="color:var(--muted)">(weer ' + Bediening.dagLabel(v, o.t) + ' ' + Bediening.hm(v.getHours() * 60 + v.getMinutes()) + ')</span>'; }
-      return `<div style="padding:2px 0;cursor:pointer" onclick="rpOpenBediening(${rij.indexOf(o)})">${x[3] === 's' ? '🔒' : '🌉'} ${x[2]}${x[5] ? ' · <b>kan. ' + x[5].split(',').join('/') + '</b>' : ''} · ±${tijd} ${st}</div>`;
+      return `<div style="padding:2px 0;cursor:pointer" onclick="rpOpenBediening(${rij.indexOf(o)})">${x[3] === 's' ? '🔒' : '🌉'} ${bedNaam(x)}${x[5] ? ' · <b>kan. ' + x[5].split(',').join('/') + '</b>' : ''} · ±${tijd} ${st}</div>`;
     }).join('');
     window._rpBedRij = rij;
     const nee = rij.filter(o => Bediening.bediend(o.x, o.t) === false).length;
