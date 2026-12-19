@@ -101,10 +101,13 @@
     const v = vensters(x, d);
     if (v != null) {
       const nu = bediend(x, d);
-      let s = nu ? '<span style="color:#2f9e44">● Nu bediend</span>' : '<span style="color:#e8590c">○ Nu niet bediend</span>';
+      // met een tijdstip (bijv. passeertijd op de route) niet 'Nu' maar 'Om 09:01 (ma 21/12)'
+      const ander = Math.abs(d - new Date()) > 5 * 60000;
+      const wanneer = ander ? 'Om ' + hm(d.getHours() * 60 + d.getMinutes()) + ' (' + dagLabel(d, new Date()) + ')' : 'Nu';
+      let s = nu ? '<span style="color:#2f9e44">● ' + wanneer + ' bediend</span>' : '<span style="color:#e8590c">○ ' + wanneer + ' niet bediend</span>';
       if (!nu) { const t = volgende(x, d); if (t) s += ', weer vanaf ' + dagLabel(t, d) + ' ' + hm(t.getHours() * 60 + t.getMinutes()); }
       r.push(s);
-      r.push('Vandaag: ' + (v.length ? vTekst(v) : 'geen bediening'));
+      r.push((ander && d.toDateString() !== new Date().toDateString() ? 'Die dag: ' : 'Vandaag: ') + (v.length ? vTekst(v) : 'geen bediening'));
       const t = DATA.t[x[6]], p = t[1].find(p => inPeriode(p, d));
       let det = '';
       t[1].forEach(q => {

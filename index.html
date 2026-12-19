@@ -3182,7 +3182,8 @@ function rpNaarBrug(k) {
   if (typeof vkSluitPaneel === 'function') vkSluitPaneel();
   map.setView(o.b.p, Math.max(map.getZoom(), 16));
   const x = window.Bediening && Bediening.klaar() ? Bediening.zoek(o.b.p[0], o.b.p[1], o.b.soort === 'kabel' ? 'x' : 'b', 120) : null;
-  L.popup({ maxWidth: 280 }).setLatLng(o.b.p).setContent(`<b>🌉 ${o.b.naam}</b><br>${o.b.vaarweg || ''}${o.b.h != null ? '<br>' + (o.b.soort === 'beweegbaar' ? 'Doorvaarthoogte dicht' : 'Doorvaarthoogte') + ': <b>' + o.b.h.toFixed(2) + ' m</b>' : ''}${x ? Bediening.html(x) : ''}`).openOn(map);
+  const r = rpLaatsteRoute, kn = (r && r.boot && r.boot.kn) || 5, t = new Date(rpVertrekWaarde().getTime() + o.a / (kn * 1852 / 3600) * 1000);
+  L.popup({ maxWidth: 280 }).setLatLng(o.b.p).setContent(`<b>🌉 ${o.b.naam}</b><br>${o.b.vaarweg || ''}${o.b.h != null ? '<br>' + (o.b.soort === 'beweegbaar' ? 'Doorvaarthoogte dicht' : 'Doorvaarthoogte') + ': <b>' + o.b.h.toFixed(2) + ' m</b>' : ''}<br><b>Op je route:</b> ±${t.toTimeString().slice(0, 5)}${x ? Bediening.html(x, t) : ''}`).openOn(map);
 }
 function rpBrugNamen(r) {
   if (!window.Bediening || !Bediening.klaar() || !r || !r.bruggen) return;
@@ -3342,7 +3343,9 @@ async function rpOpenBediening(i) {
   (BRUGGEN || []).forEach(q => { if (q.t !== soort) return; const d = haversine(x[0], x[1], q.lat, q.lon); if (d < bd) { bd = d; b = q; } });
   const pas = `<div style="margin-top:6px"><b>Op je route:</b> ±${Bediening.hm(o.t.getHours() * 60 + o.t.getMinutes())} (${Bediening.dagLabel(o.t, new Date())})` +
     (Bediening.bediend(x, o.t) === false ? ' <span style="color:#e8590c">niet bediend</span>' : Bediening.bediend(x, o.t) ? ' <span style="color:#2f9e44">bediend</span>' : '') + '</div>';
-  const inhoud = b ? brugPopup(b) + pas : `<b>${soort === 'sluis' ? '🔒' : '🌉'} ${x[2]}</b>${x[8] ? '<br>' + x[8] : ''}${Bediening.html(x)}${pas}`;
+  window._bedTijd = o.t;   // bedieningsstatus voor het moment van passeren, niet voor nu
+  const inhoud = b ? brugPopup(b) + pas : `<b>${soort === 'sluis' ? '🔒' : '🌉'} ${x[2]}</b>${x[8] ? '<br>' + x[8] : ''}${Bediening.html(x, o.t)}${pas}`;
+  window._bedTijd = null;
   L.popup({ maxWidth: 300 }).setLatLng([x[0], x[1]]).setContent(inhoud).openOn(map);
 }
 function rpVertrekWaarde() {
@@ -4142,7 +4145,7 @@ function brugBediening(b) {
   if (!window.Bediening) return '';
   if (!Bediening.klaar()) { Bediening.laad(); return ''; }
   const x = Bediening.zoek(b.lat, b.lon, b.t === 'sluis' ? 's' : 'b', 120);
-  return x ? Bediening.html(x) : '';
+  return x ? Bediening.html(x, window._bedTijd || undefined) : '';
 }
 function renderBruggenLijst(zoekterm) {
   const lijst = document.getElementById('brug-lijst');
@@ -7741,7 +7744,7 @@ function aisSchakel(fn, zet) {
 <script src="ais.js?v=7"></script>
 <script src="zee.js?v=23"></script>
 <script src="route.js?v=22"></script>
-<script src="bediening.js?v=1"></script>
+<script src="bediening.js?v=2"></script>
 <script>
 // ---- Wantijen: ondiepste doorgang tussen twee getijdegeulen (bepaald uit de zeekaart-ENC, data/wantijen.json)
 let _wantijLaag = null, _wantijData = null;
