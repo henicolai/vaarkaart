@@ -3138,7 +3138,7 @@ function rpBerekenRoute() {
           : `<div style="color:var(--teal);margin-bottom:4px;">🌊 Diep genoeg bij laagwater (LAT) voor ${r.boot.diepgang.toFixed(2)} m diepgang + 0,30 m kielspeling.${ond}</div>`;
         if (r.dieptestaat && r.dieptestaat.length) h += `<div style="margin-bottom:4px;"><b>📏 Dieptestaat</b> <span style="color:var(--muted)">(Wadvaarders, bijgewerkt ${r.dsDatum || '?'})</span>: ${r.dieptestaat.map(g => `${g.n.trim()} <b>${g.d < 0 ? 'droog ' + (-g.d).toFixed(1).replace('.', ',') : g.d.toFixed(1).replace('.', ',')} m</b>`).join(', ')} <span style="color:var(--muted)">t.o.v. LAT; meegenomen in het getij-advies.</span></div>`;
         if (r.zeeM > 2000 && r.betondM > 0) h += `<div style="color:var(--muted);margin-bottom:4px;">⛵ ${Math.round(100 * r.betondM / r.zeeM)}% van het stuk over open water ligt binnen de betonning (tussen rode en groene boeien).</div>`;
-        if (r.ondiepP) L.circleMarker(r.ondiepP, {radius:6,color:'#fff',weight:2,fillColor:'#38bdf8',fillOpacity:1}).addTo(rpBrugLaag).bindPopup(`<b>Ondiepste punt op de route</b><br>${r.ondiepst < 0 ? 'Droogvallend ' + (-r.ondiepst).toFixed(1) + ' m' : r.ondiepst.toFixed(1) + ' m'} t.o.v. LAT`);
+        if (r.ondiepP) (typeof DiepteStip !== 'undefined' ? new DiepteStip(r.ondiepP, {radius:8,color:'#fff',weight:2,fillColor:'rgb(56,189,248)',fillOpacity:1}) : L.circleMarker(r.ondiepP, {radius:6,color:'#fff',weight:2,fillColor:'#38bdf8',fillOpacity:1})).addTo(rpBrugLaag).bindPopup(`<b>Ondiepste punt op de route</b><br>${r.ondiepst < 0 ? 'Droogvallend ' + (-r.ondiepst).toFixed(1) + ' m' : r.ondiepst.toFixed(1) + ' m'} t.o.v. LAT`);
       }
       if (r.namen.length) h += `<div style="margin-bottom:4px;"><b>Via:</b> ${r.namen.join(' → ')}</div>`;
       // alle bruggen op volgorde langs de route, met afstand vanaf de start
@@ -7926,8 +7926,8 @@ async function toggleDieptestaat(aan) {
     const kl = g.d < 0 ? '#f5a623' : g.d < 1.5 ? '#38bdf8' : '#1d7fa8';
     const t = (g.d < 0 ? '−' : '') + Math.abs(g.d).toFixed(1).replace('.', ',');
     const wz = g.gewijzigd && g.vorig && g.vorig.d != null ? (g.d < g.vorig.d ? '▼' : g.d > g.vorig.d ? '▲' : '●') : g.nieuw ? '✦' : '';
-    const m = L.marker([g.lat, g.lon], { zIndexOffset: 640, icon: L.divIcon({ className: '', iconSize: [44, 20], iconAnchor: [22, 10], popupAnchor: [0, -10],
-      html: `<div style="background:${kl};color:#fff;border:2px ${wz ? 'solid #ff7a00' : 'solid #fff'};border-radius:10px;font:600 11px sans-serif;padding:1px 5px;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.6);white-space:nowrap;">${t}${wz ? ' <span style="color:#ffe08a">' + wz + '</span>' : ''}</div>` }) });
+    const m = L.marker([g.lat, g.lon], { zIndexOffset: 640, icon: L.divIcon({ className: '', iconSize: [52, 20], iconAnchor: [26, 10], popupAnchor: [0, -10],
+      html: `<div style="background:${kl};color:#fff;border:2px ${wz ? 'solid #ff7a00' : 'solid #fff'};border-radius:10px;font:600 11px sans-serif;padding:1px 5px;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.6);white-space:nowrap;"><i style="font:italic 700 10px Georgia,serif;opacity:.9;margin-right:2px">d</i>${t}${wz ? ' <span style="color:#ffe08a">' + wz + '</span>' : ''}</div>` }) });
     m.bindTooltip(g.n.trim(), { direction: 'right', offset: [14, 0] });
     m.bindPopup('<b>📏 ' + g.n.trim() + '</b>', { maxWidth: 270 });
     m.on('popupopen', async () => m.setPopupContent(await dsPopup(g)));
