@@ -7816,6 +7816,21 @@ async function frDiepteAan(aan) {
   _frLaag = L.layerGroup().addTo(map);
   map.on('moveend zoomend', frDiepteTeken); frDiepteTeken();
 }
+// Dieptestip met een kleine 'd' erin (op het canvas getekend, dus ook bij duizenden stippen snel)
+const DiepteStip = L.CircleMarker.extend({
+  _updatePath() {
+    L.CircleMarker.prototype._updatePath.call(this);
+    const r = this._renderer, ctx = r && r._ctx;
+    if (!ctx || this._empty() || this._radius < 4) return;
+    const m = /rgb\((\d+),(\d+),(\d+)\)/.exec(this.options.fillColor || ''), licht = m && (0.3 * m[1] + 0.59 * m[2] + 0.11 * m[3]) > 150;
+    ctx.save();
+    ctx.fillStyle = licht ? '#0b2540' : '#fff';
+    ctx.font = 'italic 700 ' + Math.round(this._radius * 1.5) + 'px Georgia, serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('d', this._point.x, this._point.y + 0.5);
+    ctx.restore();
+  }
+});
 function frKleur(d) { return d < 1 ? 'rgb(230,80,60)' : d < 1.5 ? 'rgb(245,166,35)' : d < 2 ? 'rgb(250,225,110)' : d < 3 ? 'rgb(150,210,235)' : d < 5 ? 'rgb(80,160,220)' : 'rgb(30,90,170)'; }
 async function frDiepteTeken() {
   if (!_frLaag || !_frIndex) return;
@@ -7857,7 +7872,7 @@ async function frDiepteTeken() {
   for (const g of groep.values()) {
     if (++n > 5000) break;
     const p = [g.la, g.lo], med = g.med;
-    L.circleMarker(p, { renderer: _frRenderer, radius: z >= 16 ? 6 : z >= 15 ? 5 : 4, stroke: true, color: '#fff', weight: 0.8, fillColor: frKleur(med), fillOpacity: 0.9 })
+    new DiepteStip(p, { renderer: _frRenderer, radius: z >= 16 ? 7 : z >= 15 ? 6 : 5, stroke: true, color: '#fff', weight: 0.8, fillColor: frKleur(med), fillOpacity: 0.9 })
       .bindPopup(`<b>${DIEPTE_BRONNEN[g.bron].naam}</b><br>Diepte: <b>${f(med)} m</b> (minste ${f(g.min)} m) ${g.peil === 'NAP' ? 't.o.v. NAP (getijdewater: bij laagwater minder)' : g.peil != null ? 'bij peil NAP ' + String(g.peil).replace('.', ',') + ' m' : 't.o.v. het waterpeil'}<br>${g.n > 1 ? 'Ondiepste van ' + g.n + ' vakken van 40 m in de buurt met bijna dezelfde diepte' : 'Vak van 40 × 40 m'}${g.jaar ? ', gemeten ' + g.jaar : ''}<br><small style="color:#5b6573">Niet bedoeld voor navigatie.</small>`)
       .addTo(_frLaag);
     if (z >= 15) L.marker(p, { interactive: false, icon: L.divIcon({ className: '', iconSize: [30, 14], iconAnchor: [15, -5],
