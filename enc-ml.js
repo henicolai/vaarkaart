@@ -135,15 +135,15 @@
         { id: 'dam', type: 'line', source: 'lijn', filter: isC('SLCONS', 'DAMCON', 'PONTON'), paint: { 'line-color': '#1f1f1f', 'line-width': 1.4 } },
         { id: 'lijnen', type: 'line', source: 'lijn', filter: isC('NAVLNE', 'RECTRC', 'FERYRT'), paint: { 'line-color': '#333', 'line-width': 0.9, 'line-dasharray': [6, 3] } },
         { id: 'dieptecijfers', type: 'symbol', source: 'snd', minzoom: 12,   // MapLibre-zoom 12 = zoom 13 in de app
-          layout: { 'text-field': ['get', 't'], 'text-size': ['interpolate', ['linear'], ['zoom'], 12, 9, 17, 12], 'text-font': ['Open Sans Regular'], 'text-padding': 2 },
-          paint: { 'text-color': ['case', ['<', ['get', 'd'], 0], '#56662a', ['<', ['get', 'd'], g], '#b03a2e', '#1a2a3a'], 'text-halo-color': 'rgba(255,255,255,0.75)', 'text-halo-width': 1 } },
+          layout: { 'text-field': ['get', 't'], 'text-size': ['interpolate', ['linear'], ['zoom'], 12, 12, 14, 14, 17, 17], 'text-font': ['Open Sans Regular'], 'text-padding': 1 },
+          paint: { 'text-color': ['case', ['<', ['get', 'd'], 0], '#2f3d0c', ['<', ['get', 'd'], g], '#8a1208', '#04121f'], 'text-halo-color': 'rgba(255,255,255,0.95)', 'text-halo-width': 1.8 } },
         { id: 'punt-overig', type: 'symbol', source: 'pt', minzoom: 11, filter: ['!', ['in', ['slice', ['get', 'c'], 0, 3], ['literal', ['BOY', 'BCN']]]],
-          layout: { 'icon-image': ['get', 'ic'], 'icon-allow-overlap': true } },
+          layout: { 'icon-image': ['get', 'ic'], 'icon-allow-overlap': true, 'icon-padding': 0 } },
         { id: 'boeinaam', type: 'symbol', source: 'pt', minzoom: 13, filter: ['!=', ['get', 'naam'], ''],
           layout: { 'text-field': ['get', 'naam'], 'text-size': 11, 'text-font': ['Open Sans Regular'], 'text-anchor': 'left', 'text-offset': [0.8, -0.4] },
           paint: { 'text-color': '#111', 'text-halo-color': 'rgba(255,255,255,0.9)', 'text-halo-width': 1.5 } },
         { id: 'boei', type: 'symbol', source: 'pt', minzoom: 10, filter: ['in', ['slice', ['get', 'c'], 0, 3], ['literal', ['BOY', 'BCN']]],
-          layout: { 'icon-image': ['get', 'ic'], 'icon-allow-overlap': true, 'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.55, 13, 1] } }
+          layout: { 'icon-image': ['get', 'ic'], 'icon-allow-overlap': true, 'icon-padding': 0, 'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.55, 13, 1] } }
       ]
     };
   }
