@@ -85,7 +85,7 @@
   function stijl() {
     const leeg = { type: 'FeatureCollection', features: [] }, g = grens();
     return {
-      version: 8, glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
+      version: 8, glyphs: location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '') + 'fonts/{fontstack}/{range}.pbf',   // eigen lettertype (Open Sans, OpenMapTiles), werkt ook zonder internet
       sources: {
         vlak: { type: 'geojson', data: leeg, attribution: 'Inland ENC © Rijkswaterstaat' },
         lijn: { type: 'geojson', data: leeg },
