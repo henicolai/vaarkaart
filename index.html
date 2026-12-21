@@ -662,7 +662,7 @@
         <div><div class="setting-label">Doorvaarthoogte</div><div class="setting-sublabel">Hoogte boven water (mast/beugel omhoog)</div></div>
         <div><input id="rp-hoogte" type="number" step="0.05" min="0.5" style="width:70px;" onchange="vrZetBoot('hoogte',this.value)"> m</div>
         <div><div class="setting-label">Kruissnelheid</div><div class="setting-sublabel">Voor vaartijd en getij-advies</div></div>
-        <div><input id="rp-kn" type="number" step="0.5" min="1" style="width:70px;" onchange="vrZetBoot('kn',this.value)"> kn</div>
+        <div><input id="rp-kn" type="number" step="0.5" min="1" style="width:70px;" onchange="vrZetBoot('kn', bootSnelNaarKn(this.value))"> <span id="rp-kn-eenheid">kn</span></div>
         <div><div class="setting-label">Lengte</div><div class="setting-sublabel">Voor vrije ligplaatsen op de Waddeneilanden</div></div>
         <div><input id="rp-lengte" type="number" step="0.1" min="2" style="width:70px;" onchange="vrZetBoot('lengte',this.value)"> m</div>
         <div><div class="setting-label">Soort boot</div></div>
@@ -3092,7 +3092,7 @@ async function rpToonBetonning(r, nr) {
 
 function rpTijdTekst(m, kn) {
   const tijdUur = (m/1852)/kn, uren = Math.floor(tijdUur), min = Math.round((tijdUur-uren)*60);
-  return (uren>0 ? `~${uren}u ${min}min` : `~${min}min`) + ` bij ${kn} kn`;
+  return (uren>0 ? `~${uren}u ${min}min` : `~${min}min`) + ` bij ${bootSnelTxt(kn)}`;
 }
 function rpBerekenRoute() {
   rpWisLijnen();
@@ -3169,10 +3169,23 @@ function rpBerekenRoute() {
   }
   rpTekenRecht(punten, '');
 }
+// Kruissnelheid: intern altijd in knopen, getoond in de eenheid van Instellingen → Snelheid
+function bootSnelKmh() { return typeof instellingen !== 'undefined' && instellingen.snelheid === 'kmh'; }
+function bootSnelTxt(kn) {
+  kn = +kn || 0;
+  return bootSnelKmh() ? String(Math.round(kn * 1.852 * 10) / 10).replace('.', ',') + ' km/h' : String(Math.round(kn * 10) / 10).replace('.', ',') + ' kn';
+}
+function bootSnelNaarKn(v) { v = parseFloat(String(v).replace(',', '.')); return bootSnelKmh() ? v / 1.852 : v; }
+function bootSnelVeld() {
+  const el = document.getElementById('rp-kn'), u = document.getElementById('rp-kn-eenheid'); if (!el || typeof vrBoot !== 'function') return;
+  const kn = vrBoot().kn;
+  el.value = bootSnelKmh() ? Math.round(kn * 1.852 * 10) / 10 : Math.round(kn * 10) / 10;
+  if (u) u.textContent = bootSnelKmh() ? 'km/h' : 'kn';
+}
 function rpBootSamenvatting() {
   const el = document.getElementById('rp-boot-samenvatting'); if (!el || typeof vrBoot !== 'function') return;
   const b = vrBoot(), f = v => String(v.toFixed(2)).replace('.', ',');
-  el.innerHTML = `⛵ Diepgang ${f(b.diepgang)} m · hoogte ${f(b.hoogte)} m · ${String(b.kn).replace('.', ',')} kn <span style="text-decoration:underline">wijzigen</span>`;
+  el.innerHTML = `⛵ Diepgang ${f(b.diepgang)} m · hoogte ${f(b.hoogte)} m · ${bootSnelTxt(b.kn)} <span style="text-decoration:underline">wijzigen</span>`;
 }
 let rpLaatsteRoute = null;
 // Bediening van bruggen en sluizen langs de route, op het verwachte passeermoment
@@ -3232,7 +3245,7 @@ function rpToonBediening() {
     }).join('');
     window._rpBedRij = rij;
     const nee = rij.filter(o => Bediening.bediend(o.x, o.t) === false).length;
-    el.innerHTML = `<div style="margin:6px 0 4px"><b>📻 Bediening onderweg</b> <span style="color:var(--muted)">(passeertijd bij ${String(kn).replace('.', ',')} kn vanaf ${Bediening.dagLabel(v0, new Date())} ${Bediening.hm(v0.getHours() * 60 + v0.getMinutes())}, zonder wachttijd)</span>${nee ? `<div style="color:#f5a623">⚠ ${nee} brug/sluis niet bediend op het verwachte moment</div>` : ''}${kort}${rij.length > 25 ? '<div style="color:var(--muted)">…</div>' : ''}<div style="color:var(--muted);font-size:10px">Bedieningstijden: Rijkswaterstaat Vaarweginformatie. Tik op een regel om ernaartoe te gaan.</div></div>`;
+    el.innerHTML = `<div style="margin:6px 0 4px"><b>📻 Bediening onderweg</b> <span style="color:var(--muted)">(passeertijd bij ${bootSnelTxt(kn)} vanaf ${Bediening.dagLabel(v0, new Date())} ${Bediening.hm(v0.getHours() * 60 + v0.getMinutes())}, zonder wachttijd)</span>${nee ? `<div style="color:#f5a623">⚠ ${nee} brug/sluis niet bediend op het verwachte moment</div>` : ''}${kort}${rij.length > 25 ? '<div style="color:var(--muted)">…</div>' : ''}<div style="color:var(--muted);font-size:10px">Bedieningstijden: Rijkswaterstaat Vaarweginformatie. Tik op een regel om ernaartoe te gaan.</div></div>`;
   });
 }
 // Stremmingen en beperkingen op de route (Berichten aan de Scheepvaart), op het moment dat je er langs komt
@@ -3530,7 +3543,7 @@ async function rpToonGetijAdvies() {
   const a = await vrGetijAdvies(r, vertrek);
   if (!a) { el.innerHTML = '<div style="color:var(--muted)">Geen getijgegevens beschikbaar voor het advies.</div>'; return; }
   let h = '<div style="margin-top:6px;padding:6px 8px;border:1px solid rgba(245,166,35,0.35);border-radius:6px;">';
-  h += `<div><b>⏱ Getij-advies</b> <span style="color:var(--muted)">(${r.boot.kn} kn, ${r.boot.diepgang.toFixed(2)} m + 0,30 m)</span></div>`;
+  h += `<div><b>⏱ Getij-advies</b> <span style="color:var(--muted)">(${bootSnelTxt(r.boot.kn)}, ${r.boot.diepgang.toFixed(2)} m + 0,30 m)</span></div>`;
   if (a.vensters.length) {
     h += `<div style="margin-top:3px;">Vertrek mogelijk: ${a.vensters.slice(0, 4).map(v => `<b>${rpTijd(v[0])}–${rpUur(v[1])}</b>`).join(', ')}</div>`;
   } else {
@@ -6239,6 +6252,7 @@ function slaInstellingenOp() {
   localStorage.setItem('vaarkaart_instellingen', JSON.stringify(inst));
   Object.assign(instellingen, inst);
   pasOrientatieToe();
+  try { bootSnelVeld(); rpBootSamenvatting(); } catch (e) {}
 }
 
 function laadInstellingen() {
@@ -7951,7 +7965,7 @@ try { ['toggle-boeinamen', 'toggle-vastebakens'].forEach((id, i) => { if (typeof
 try { if (typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-wantijen']) { document.getElementById('toggle-wantijen').checked = true; setTimeout(() => toggleWantijen(true), 1500); } } catch (e) {}
 </script>
 <script>
-(function(){ try { const b = vrBoot(); document.getElementById('rp-diepgang').value=b.diepgang; document.getElementById('rp-hoogte').value=b.hoogte; document.getElementById('rp-kn').value=b.kn; document.getElementById('rp-lengte').value=b.lengte; document.getElementById('rp-soort').value=b.soort; rpBootSamenvatting(); document.getElementById('rp-rechts').checked = vrRechtsHouden(); rpVertrekNu(); } catch(e){} })();
+(function(){ try { const b = vrBoot(); document.getElementById('rp-diepgang').value=b.diepgang; document.getElementById('rp-hoogte').value=b.hoogte; bootSnelVeld(); document.getElementById('rp-lengte').value=b.lengte; document.getElementById('rp-soort').value=b.soort; rpBootSamenvatting(); document.getElementById('rp-rechts').checked = vrRechtsHouden(); rpVertrekNu(); } catch(e){} })();
 </script>
 <script>
 // Service worker: maakt de app installeerbaar en bruikbaar zonder verbinding
