@@ -168,6 +168,7 @@
     gl.getSource('snd').setData({ type: 'FeatureCollection', features: snd });
     iconenBij(gl, pt);
     gl.getSource('pt').setData({ type: 'FeatureCollection', features: pt.map(x => ({ type: 'Feature', properties: x.properties, geometry: x.geometry })) });
+    boeienSync();
     window._iencCellen = cellen.filter(Boolean).map(c => c.n + ' (' + c.d + ')');
   }
   function plan() { clearTimeout(wacht); wacht = setTimeout(ververs, 200); }
@@ -223,6 +224,16 @@
   }
   function draai() { if (laag && laag._update) { laag._resizeContainer && laag._resizeContainer(); laag._update(); } }
 
+  // dubbele boeien voorkomen: staat de RWS-boeienlaag aan (dagelijks bijgewerkt, met namen en verlegde boeien),
+  // dan tekent deze laag zijn eigen (wekelijkse) boeien niet; die lagen zouden net naast elkaar komen te liggen
+  function boeienSync() {
+    if (!laag || !laag.getMaplibreMap) return;
+    const gl = laag.getMaplibreMap(), cb = document.getElementById('toggle-boeinamen');
+    const zicht = cb && cb.checked ? 'none' : 'visible';
+    ['boei', 'boeinaam'].forEach(id => { try { if (gl.getLayer(id)) gl.setLayoutProperty(id, 'visibility', zicht); } catch (e) {} });
+  }
+  document.addEventListener('change', e => { if (e.target && e.target.id === 'toggle-boeinamen') boeienSync(); });
+
   window.toggleIenc = async function (zet) {
     aan = !!zet;
     if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-ienc', aan);   // stand onthouden na herstart
@@ -250,7 +261,7 @@
     laag.getContainer().style.zIndex = 260;   // boven de ondergrond (1), Basiskaart (150) en PDOK (200); anders dekt die de ENC af
     laag._update();   // meteen goed neerzetten (anders pas na de eerste verschuiving)
     const gl = laag.getMaplibreMap();
-    const start = () => ververs();
+    const start = () => { ververs(); boeienSync(); };
     if (gl.loaded()) start(); else gl.once('load', start);
     map.on('moveend zoomend', plan); map.on('click', klik); map.on('rotate', draai);
     if (map.getZoom() < MINZOOM && typeof notify === 'function') notify('Inland ENC Waddenzee: zoom verder in (vanaf zoom 11)');
