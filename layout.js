@@ -445,13 +445,17 @@
   }
   function vkZoekDicht() { if (zoekPaneel) zoekPaneel.style.display = 'none'; }
   window.vkZoekOpen = vkZoekOpen;
-  async function vkZoek(q) {
-    q = q.trim(); const lijst = zoekPaneel.querySelector('#vk-zoek-lijst'); const volg = ++zoekVolg;
-    if (q.length < 2) { lijst.innerHTML = ''; return; }
-    const ql = q.toLowerCase(), uit = [];
-    try { (typeof HAVENS !== 'undefined' ? HAVENS : []).filter(h => h.naam && h.naam.toLowerCase().includes(ql)).slice(0, 5)
-      .forEach(h => uit.push({ naam: h.naam, soort: 'haven', lat: h.lat, lon: h.lon, z: 15 })); } catch (e) {}
-    lijst.innerHTML = vkZoekHtml(uit) + '<div class="vk-zoek-leeg">Zoeken…</div>';
+  // havens uit de eigen lijst: alle woorden moeten voorkomen ("oudeschild jachthaven", "jachthaven den oever")
+  function zoekHavens(q, max) {
+    const w = q.toLowerCase().split(/\s+/).filter(Boolean), uit = [];
+    try { (typeof HAVENS !== 'undefined' ? HAVENS : []).filter(h => {
+        const t = (h.naam + ' ' + (h.type || '') + ' ' + (h.vaarweg || '')).toLowerCase(); return h.naam && w.every(x => t.includes(x)); })
+      .sort((a, b) => (a.naam.toLowerCase().startsWith(w[0]) ? 0 : 1) - (b.naam.toLowerCase().startsWith(w[0]) ? 0 : 1))
+      .slice(0, max || 5).forEach(h => uit.push({ naam: h.naam, soort: h.type ? String(h.type).toLowerCase() : 'haven', lat: h.lat, lon: h.lon, z: 15, haven: 1 })); } catch (e) {}
+    return uit;
+  }
+  // plaatsen en wateren (PDOK en OpenStreetMap); ook gebruikt door de routeplanner
+  async function zoekBuiten(q, ql, gezien) {
     const pdok = fetch('https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?q=' + encodeURIComponent(q) +
       '&fq=type:(woonplaats OR gemeente OR weg OR adres OR postcode)&fl=weergavenaam,type,centroide_ll&rows=7')
       .then(r => r.json()).then(j => (j.response && j.response.docs || []).map(d => {
@@ -462,12 +466,22 @@
       .then(r => r.json()).then(a => a.filter(x => ['natural', 'waterway', 'water', 'leisure', 'place', 'harbour'].includes(x.category) || /water|bay|strait|lake|river|canal|marina|harbour|island|islet/.test(x.type))
         .map(x => ({ naam: x.display_name.split(',').slice(0, 3).join(','), soort: { lake: 'meer', water: 'water', river: 'rivier', canal: 'kanaal', bay: 'baai', strait: 'zeegat', marina: 'jachthaven', island: 'eiland', islet: 'eiland', harbour: 'haven' }[x.type] || 'water',
           lat: +x.lat, lon: +x.lon, z: ['lake', 'water', 'bay', 'island'].includes(x.type) ? 12 : 14 }))).catch(() => []);
-    const [a, b] = await Promise.all([pdok, osm]);
-    if (volg !== zoekVolg) return;
-    const gezien = new Set(uit.map(x => x.naam.toLowerCase()));
+    const [a, b] = await Promise.all([pdok, osm]), uit = [];
     [...b, ...a].forEach(x => { const k = x.naam.toLowerCase(); if (!gezien.has(k)) { gezien.add(k); uit.push(x); } });
-    const rang = x => (x.naam.toLowerCase() === ql ? 0 : x.naam.toLowerCase().startsWith(ql) ? 1 : 2) * 2 + (['plaats', 'gemeente', 'meer', 'water'].includes(x.soort) ? 0 : 1);
+    const rang = x => (x.naam.toLowerCase() === ql ? 0 : x.naam.toLowerCase().startsWith(ql) ? 1 : 2) * 2 + (['plaats', 'gemeente', 'meer', 'water', 'jachthaven', 'haven'].includes(x.soort) ? 0 : 1);
     uit.sort((x, y) => rang(x) - rang(y));
+    return uit;
+  }
+  window.vkZoekHavens = zoekHavens;
+  window.vkZoekBuiten = q => { q = q.trim(); return zoekBuiten(q, q.toLowerCase(), new Set()); };
+  async function vkZoek(q) {
+    q = q.trim(); const lijst = zoekPaneel.querySelector('#vk-zoek-lijst'); const volg = ++zoekVolg;
+    if (q.length < 2) { lijst.innerHTML = ''; return; }
+    const ql = q.toLowerCase(), uit = zoekHavens(q, 5);
+    lijst.innerHTML = vkZoekHtml(uit) + '<div class="vk-zoek-leeg">Zoeken…</div>';
+    const buiten = await zoekBuiten(q, ql, new Set(uit.map(x => x.naam.toLowerCase())));
+    if (volg !== zoekVolg) return;
+    uit.push(...buiten);
     lijst.innerHTML = uit.length ? vkZoekHtml(uit) : '<div class="vk-zoek-leeg">Niets gevonden</div>';
   }
   function vkZoekHtml(uit) {

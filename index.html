@@ -801,20 +801,20 @@
         <div style="display:grid;grid-template-columns:auto 1fr auto;gap:4px;align-items:center;margin-bottom:4px;">
           <span style="font-size:11px;color:var(--teal);">🟢 Van</span>
           <div id="rp-start-label" style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">niet ingesteld</div>
-          <button class="btn-sm" onclick="rpGebruikGPS('start')" title="Gebruik GPS positie">📍</button>
+          <span style="white-space:nowrap"><button class="btn-sm" onclick="rpZoekOpen('start')" title="Zoek haven of plaats">🔍</button> <button class="btn-sm" onclick="rpGebruikGPS('start')" title="Gebruik GPS positie">📍</button></span>
         </div>
         <div style="display:grid;grid-template-columns:auto 1fr auto;gap:4px;align-items:center;margin-bottom:10px;">
           <span style="font-size:11px;color:var(--danger);">🔴 Naar</span>
           <div id="rp-eind-label" style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">niet ingesteld</div>
-          <button class="btn-sm" onclick="rpKiesHaven()" title="Kies haven">⚓</button>
+          <button class="btn-sm" onclick="rpZoekOpen('eind')" title="Zoek haven of plaats">🔍</button>
         </div>
 
-        <!-- Haven kiezen als eindpunt -->
+        <!-- Haven of plaats zoeken voor start, eind of tussenpunt -->
         <div id="rp-haven-zoek" style="display:none;margin-bottom:8px;">
-          <input type="text" placeholder="Zoek haven als eindpunt…"
-            style="width:100%;padding:6px 10px;background:rgba(255,255,255,0.07);
+          <input id="rp-zoek-in" type="search" placeholder="Jachthaven, haven of plaats…" autocomplete="off" enterkeyhint="search"
+            style="width:100%;padding:6px 10px;background:rgba(255,255,255,0.07);box-sizing:border-box;
             border:1px solid var(--border);border-radius:6px;color:var(--white);font-size:12px;"
-            oninput="rpFilterHavens(this.value)">
+            oninput="rpFilterHavens(this.value)" onkeydown="if(event.key==='Enter'){const e=document.querySelector('#rp-haven-resultaten [data-i]');if(e)e.click();}">
           <div id="rp-haven-resultaten" style="max-height:120px;overflow-y:auto;margin-top:4px;display:flex;flex-direction:column;gap:3px;"></div>
         </div>
 
@@ -823,9 +823,12 @@
           <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">
             Tussenpunten <span style="color:var(--amber)">(voor route over water)</span>
           </div>
-          <button class="btn btn-ghost" onclick="rpVoegTussenToe()" style="width:100%;font-size:12px;margin-bottom:4px;">
-            + Tussenpunten invoeren
-          </button>
+          <div style="display:flex;gap:4px;margin-bottom:4px;">
+            <button class="btn btn-ghost" onclick="rpVoegTussenToe()" style="flex:1;font-size:12px;">
+              + Tussenpunten invoeren
+            </button>
+            <button class="btn btn-ghost" onclick="rpZoekOpen('tussen')" style="font-size:12px;" title="Tussenpunt zoeken op naam">🔍 Op naam</button>
+          </div>
           <div id="rp-tussen-lijst" style="display:flex;flex-direction:column;gap:3px;max-height:150px;overflow-y:auto;"></div>
         </div>
 
@@ -2878,21 +2881,54 @@ function rpGebruikGPS(modus) {
   rpZetPunt(modus, pos.lat, pos.lon, 'Mijn positie (GPS)');
 }
 
-function rpKiesHaven() {
-  rpModus = 'eind';
-  const zoek = document.getElementById('rp-haven-zoek');
-  zoek.style.display = zoek.style.display === 'none' ? 'block' : 'none';
-  if (zoek.style.display === 'block') { rpFilterHavens(''); zoek.querySelector('input').focus(); }
+// Start, eind of tussenpunt zoeken op naam: jachthavens en havens uit de eigen lijst, plaatsen en wateren via PDOK/OSM
+let _rpZoekDoel = 'eind', _rpZoekUit = [], _rpZoekTimer = null, _rpZoekVolg = 0;
+function rpZoekOpen(doel) {
+  const zoek = document.getElementById('rp-haven-zoek'), inp = document.getElementById('rp-zoek-in');
+  if (zoek.style.display === 'block' && _rpZoekDoel === doel) { zoek.style.display = 'none'; return; }
+  _rpZoekDoel = doel; rpModus = null;
+  if (rpTussenModus) rpVoegTussenToe();
+  inp.placeholder = { start: '🟢 Startpunt: jachthaven, haven of plaats…', eind: '🔴 Eindpunt: jachthaven, haven of plaats…', tussen: '🟡 Tussenpunt: haven, plaats of water…' }[doel];
+  zoek.style.display = 'block'; inp.value = ''; rpFilterHavens(''); inp.focus();
 }
-
+function rpKiesHaven() { rpZoekOpen('eind'); }
 function rpFilterHavens(q) {
-  const lijst = q ? HAVENS.filter(h => h.naam.toLowerCase().includes(q.toLowerCase())) : HAVENS;
-  document.getElementById('rp-haven-resultaten').innerHTML = lijst.slice(0,8).map(h => `
-    <div onclick="rpZetPunt('eind',${h.lat},${h.lon},'${h.naam.replace(/'/g,"\\'")}');document.getElementById('rp-haven-zoek').style.display='none';"
-      style="padding:5px 8px;background:rgba(255,255,255,0.04);border:1px solid var(--border);
-      border-radius:5px;cursor:pointer;font-size:12px;">
-      ⚓ ${h.naam} <span style="color:var(--muted);font-size:10px;">${h.diepgang != null ? '— ' + h.diepgang + 'm' : (h.diepteENC ? '— ' + h.diepteENC : '')}</span>
-    </div>`).join('');
+  const el = document.getElementById('rp-haven-resultaten'), volg = ++_rpZoekVolg;
+  q = (q || '').trim();
+  if (q.length < 2) { _rpZoekUit = []; el.innerHTML = '<div style="color:var(--muted);font-size:11px;padding:2px 4px">Typ een naam, bijv. "Oudeschild" of "jachthaven Den Oever".</div>'; return; }
+  const teken = () => {
+    el.innerHTML = _rpZoekUit.slice(0, 10).map((x, i) => `
+    <div data-i="${i}" onclick="rpZoekKies(${i})"
+      style="padding:5px 8px;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:5px;cursor:pointer;font-size:12px;">
+      ${x.haven ? '⚓' : '📍'} ${x.naam.replace(/</g, '&lt;')} <span style="color:var(--muted);font-size:10px;">${x.soort || ''}${x.diep ? ' — ' + x.diep : ''}</span>
+    </div>`).join('') || '<div style="color:var(--muted);font-size:11px;padding:2px 4px">Zoeken…</div>';
+  };
+  _rpZoekUit = (window.vkZoekHavens ? vkZoekHavens(q, 6) : []).map(x => {
+    const h = HAVENS.find(h => h.naam === x.naam && h.lat === x.lat);
+    return Object.assign(x, { diep: h && (h.diepgang != null ? h.diepgang + ' m' : h.diepteENC) });
+  });
+  teken();
+  clearTimeout(_rpZoekTimer);
+  _rpZoekTimer = setTimeout(async () => {
+    if (!window.vkZoekBuiten) return;
+    const b = await vkZoekBuiten(q); if (volg !== _rpZoekVolg) return;
+    const gezien = new Set(_rpZoekUit.map(x => x.naam.toLowerCase()));
+    b.forEach(x => { if (!gezien.has(x.naam.toLowerCase())) _rpZoekUit.push(x); });
+    if (!_rpZoekUit.length) { el.innerHTML = '<div style="color:var(--muted);font-size:11px;padding:2px 4px">Niets gevonden</div>'; return; }
+    teken();
+  }, 350);
+}
+function rpZoekKies(i) {
+  const x = _rpZoekUit[i]; if (!x) return;
+  document.getElementById('rp-haven-zoek').style.display = 'none';
+  const naam = x.naam.split(',')[0];
+  if (_rpZoekDoel === 'tussen') {
+    rpTussen.push(rpMaakTussen(x.lat, x.lon, naam));
+    rpRenderTussenLijst();
+    notify(`Tussenpunt ${rpTussen.length}: ${naam}`);
+    if (rpStart && rpEind) rpBerekenRoute();
+  } else rpZetPunt(_rpZoekDoel, x.lat, x.lon, naam);
+  if (!(rpStart && rpEind)) map.setView([x.lat, x.lon], Math.max(map.getZoom(), 12));
 }
 
 function rpZetPunt(modus, lat, lon, naam) {
@@ -2942,7 +2978,7 @@ function rpRenderTussenLijst() {
     <div style="display:flex;align-items:center;gap:6px;padding:4px 8px;
       background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:5px;">
       <span style="font-size:10px;color:var(--amber);">WP${i+1}</span>
-      <span style="font-size:10px;color:var(--muted);flex:1;">${p.lat.toFixed(4)}° ${p.lon.toFixed(4)}°</span>
+      <span style="font-size:10px;color:var(--muted);flex:1;">${p.naam ? p.naam.replace(/</g, '&lt;') : p.lat.toFixed(4) + '° ' + p.lon.toFixed(4) + '°'}</span>
       <button onclick="rpVerwijderTussen(${i})" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:12px;">✕</button>
     </div>`).join('');
 }
@@ -2977,7 +3013,7 @@ function rpOpslaan() {
     points: lijn.map(c => [+c[0].toFixed(5), +c[1].toFixed(5)]),
     distKm: ((r ? r.afstand : m) / 1000).toFixed(2), date: new Date().toISOString(),
     plan: { start: { lat: rpStart.lat, lon: rpStart.lon, naam: rpStart.naam }, eind: { lat: rpEind.lat, lon: rpEind.lon, naam: rpEind.naam },
-            tussen: rpTussen.map(p => ({ lat: p.lat, lon: p.lon })), vaarweg: !!(document.getElementById('rp-vaarweg') || {}).checked }
+            tussen: rpTussen.map(p => ({ lat: p.lat, lon: p.lon, naam: p.naam })), vaarweg: !!(document.getElementById('rp-vaarweg') || {}).checked }
   });
   try { localStorage.setItem('vaarkaart_routes', JSON.stringify(savedRoutes)); }
   catch (e) { savedRoutes.shift(); notify('Opslaan mislukt: geheugen van de browser is vol'); return; }
@@ -2990,7 +3026,7 @@ function rpLaadOpgeslagen(id) {
   rpWis();
   const vw = document.getElementById('rp-vaarweg'); if (vw) vw.checked = o.plan.vaarweg !== false;
   rpZetPunt('start', o.plan.start.lat, o.plan.start.lon, o.plan.start.naam || formatCoord(o.plan.start.lat, o.plan.start.lon));
-  (o.plan.tussen || []).forEach(p => rpTussen.push(rpMaakTussen(p.lat, p.lon)));
+  (o.plan.tussen || []).forEach(p => rpTussen.push(rpMaakTussen(p.lat, p.lon, p.naam)));
   rpRenderTussenLijst();
   rpZetPunt('eind', o.plan.eind.lat, o.plan.eind.lon, o.plan.eind.naam || formatCoord(o.plan.eind.lat, o.plan.eind.lon));
   map.fitBounds(L.latLngBounds(o.points), { padding: [30, 30] });
@@ -3616,13 +3652,14 @@ function rpWis() {
 
 // ── ROUTELIJN VERSLEPEN ───────────────────────────────────
 // Tussenpunten zijn versleepbaar; pak de routelijn ergens vast en sleep om er een tussenpunt van te maken.
-function rpMaakTussen(lat, lon) {
+function rpMaakTussen(lat, lon, naam) {
   const icon = L.divIcon({className:'',html:`<div style="width:16px;height:16px;background:#f5a623;border:2px solid white;border-radius:50%;box-shadow:0 2px 4px rgba(0,0,0,0.5);"></div>`,iconSize:[16,16],iconAnchor:[8,8]});
   const p = { lat, lon };
+  if (naam) p.naam = naam;
   p.marker = L.marker([lat, lon], { icon, zIndexOffset: 650, draggable: true }).addTo(map);
   p.marker.bindPopup(() => `🟡 Tussenpunt ${rpTussen.indexOf(p) + 1}<br><small>Sleep om te verplaatsen</small><br><button class="btn btn-ghost" style="margin-top:4px;font-size:11px" onclick="rpVerwijderTussen(${rpTussen.indexOf(p)});map.closePopup()">✕ Verwijderen</button>`);
   p.marker.on('dragend', () => {
-    const ll = p.marker.getLatLng(); p.lat = ll.lat; p.lon = ll.lng;
+    const ll = p.marker.getLatLng(); p.lat = ll.lat; p.lon = ll.lng; delete p.naam;
     rpRenderTussenLijst();
     if (rpStart && rpEind) rpBerekenRoute();
   });
@@ -7973,6 +8010,6 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW', e)));
 }
 </script>
-<script src="layout.js?v=45"></script>
+<script src="layout.js?v=46"></script>
 </body>
 </html>
