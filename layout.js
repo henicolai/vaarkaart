@@ -223,7 +223,7 @@
     ['Waarschuwingen', ['toggle-stremmingen', 'toggle-hinder']],
   ];
   const VOORKEUZES = {
-    'Wadden':       { 'toggle-overzicht': 1, 'toggle-enc': 0, 'toggle-pdok': 0, 'toggle-bathy': 0, 'toggle-boeinamen': 1, 'toggle-vastebakens': 1, 'toggle-dieptestaat': 1, 'toggle-wantijen': 1, 'toggle-stroom': 1, 'toggle-wind': 1, 'toggle-havens': 0, 'toggle-marrekrite': 0, 'toggle-overijssel': 0, 'toggle-zuidholland': 0 , 'toggle-waddenhavens': 1 , 'toggle-ais': 1 , 'toggle-stremmingen': 1 , 'toggle-amsroutes': 0, 'toggle-amsbruggen': 0 },
+    'Wadden':       { 'toggle-overzicht': 1, 'toggle-enc': 0, 'toggle-pdok': 0, 'toggle-bathy': 0, 'toggle-boeinamen': 1, 'toggle-vastebakens': 1, 'toggle-dieptestaat': 1, 'toggle-wantijen': 1, 'toggle-stroom': 1, 'toggle-wind': 1, 'toggle-havens': 0, 'toggle-marrekrite': 0, 'toggle-overijssel': 0, 'toggle-zuidholland': 0 , 'toggle-waddenhavens': 1 , 'toggle-ais': 1 , 'toggle-stremmingen': 0 , 'toggle-amsroutes': 0, 'toggle-amsbruggen': 0, 'toggle-amslaag': 0, 'toggle-amsvertel': 0, 'toggle-amsspraak': 0 },
     'Friese meren': { 'toggle-overzicht': 0, 'toggle-enc': 0, 'toggle-pdok': 1, 'toggle-bathy': 1, 'toggle-boeinamen': 1, 'toggle-vastebakens': 1, 'toggle-dieptestaat': 0, 'toggle-wantijen': 0, 'toggle-stroom': 0, 'toggle-havens': 1, 'toggle-marrekrite': 1, 'toggle-overijssel': 1, 'toggle-tank': 1, 'toggle-stremmingen': 1, 'toggle-zuidholland': 0 , 'toggle-waddenhavens': 0 , 'toggle-ais': 1 , 'toggle-amsroutes': 0, 'toggle-amsbruggen': 0 },
     'IJsselmeer':   { 'toggle-overzicht': 1, 'toggle-enc': 0, 'toggle-pdok': 0, 'toggle-bathy': 0, 'toggle-boeinamen': 1, 'toggle-vastebakens': 1, 'toggle-dieptestaat': 0, 'toggle-wantijen': 0, 'toggle-stroom': 0, 'toggle-wind': 1, 'toggle-havens': 0, 'toggle-marrekrite': 0, 'toggle-overijssel': 0, 'toggle-tank': 1, 'toggle-zuidholland': 0 , 'toggle-waddenhavens': 0 , 'toggle-ais': 1 , 'toggle-stremmingen': 1 , 'toggle-amsroutes': 0, 'toggle-amsbruggen': 0 },
     'Binnenwateren': { 'toggle-enc': 0, 'toggle-enc-binnen': 0, 'toggle-pdok': 0, 'toggle-sat': 0, 'toggle-sea': 1, 'toggle-bathy': 1, 'toggle-boeinamen': 0, 'toggle-vastebakens': 0, 'toggle-ais': 1, 'toggle-dieptestaat': 0, 'toggle-wantijen': 0, 'toggle-stroom': 0, 'toggle-wind': 0, 'toggle-havens': 0, 'toggle-marrekrite': 0, 'toggle-overijssel': 0, 'toggle-zuidholland': 1, 'toggle-tank': 1, 'toggle-stremmingen': 1 , 'toggle-waddenhavens': 0 , 'toggle-amsroutes': 0, 'toggle-amsbruggen': 0 },
@@ -270,6 +270,10 @@
           if (volgModus !== 'vrij') zetVolg('vrij', false);
           if (naam === 'Amsterdam') map.setView(L.latLngBounds(GEBIED[naam]).getCenter(), 15);
           else if (naam === 'Friese meren') map.setView(L.latLngBounds(GEBIED[naam]).getCenter(), 12);
+          else if (naam === 'Wadden') {   // zoom 12; ben je al op het wad, dan blijft de kaart daar
+            const g = L.latLngBounds(GEBIED[naam]), c = map.getCenter();
+            map.setView(g.contains(c) ? c : g.getCenter(), 12);
+          }
           else map.fitBounds(GEBIED[naam]);
           if (telefoon.matches) zetPaneel(false);
         }
