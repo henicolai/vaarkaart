@@ -367,8 +367,9 @@
           tekenDieptecijfer(g, s[i + 2], X(s[i]), Y(s[i + 1]));
         }
       }
-      // puntobjecten; boeien en bakens van de Inland ENC Waddenzee niet als de RWS-boeienlaag aan staat (anders dubbel, net naast elkaar)
-      const rwsB = /^1R7(WAD|EMS)/.test(cel.n) && !!(document.getElementById('toggle-boeinamen') || {}).checked;
+      // puntobjecten; boeien en bakens niet als de RWS-boeienlaag aan staat: die is dagelijks actueel, en de ENC-cellen
+      // (per zoomniveau een andere cel, met eigen, soms oudere posities) zouden er net naast komen te liggen
+      const rwsB = !!(document.getElementById('toggle-boeinamen') || {}).checked;
       for (const f of cel.pt) {
         if (f.x < bx0 || f.x > bx1 || f.y < by0 || f.y > by1 || !zichtbaar(f.p)) continue;
         if (rwsB && (f.c.startsWith('BOY') || f.c.startsWith('BCN'))) continue;
