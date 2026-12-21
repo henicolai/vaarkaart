@@ -292,12 +292,16 @@
   function wegVanBoeien(R, P, min, kx, ky, bc) {
     if (P.length < 3 || !bc.length) return P;
     var Q = P.slice();
-    function past(i, p) {   // p als punt i: bevaarbaar en vrij van boeien?
+    function past(i, p, q, oud) {   // p als punt i: bevaarbaar, ver genoeg van boei q, en geen andere boei dichterbij dan eerst
       var a = Q[i - 1], c = Q[i + 1];
-      return zichtF(R, a[0], a[1], p[0], p[1], min) && zichtF(R, p[0], p[1], c[0], c[1], min) &&
-        boeiAfstand(bc, a, p, kx, ky) >= BOEI_DICHT - 5 && boeiAfstand(bc, p, c, kx, ky) >= BOEI_DICHT - 5;
+      if (!zichtGeul(R, a[0], a[1], p[0], p[1], min) || !zichtGeul(R, p[0], p[1], c[0], c[1], min)) return false;
+      return bc.every(function (b) {
+        var d = Math.min(boeiAfstand([b], a, p, kx, ky), boeiAfstand([b], p, c, kx, ky));
+        if (b === q) return d >= BOEI_DICHT - 5;
+        return d >= BOEI_DICHT - 5 || d >= oud(b) - 1;
+      });
     }
-    for (var ronde = 0; ronde < 4; ronde++) {
+    for (var ronde = 0; ronde < 8; ronde++) {
       var veranderd = false;
       for (var i = 0; i < Q.length - 1; i++) {
         var a = Q[i], c = Q[i + 1], vx = (c[0] - a[0]) * kx, vy = (c[1] - a[1]) * ky, L2 = vx * vx + vy * vy;
@@ -314,20 +318,25 @@
         var gelukt = false;
         // eerst het dichtstbijzijnde knikpunt verschuiven (geen extra knik), anders een punt invoegen
         var k = best.t < 0.5 ? i : i + 1;
+        var oudK = function (b) { var d = boeiAfstand([b], Q[i], Q[i + 1], kx, ky);
+          if (k === i && i > 0) d = Math.min(d, boeiAfstand([b], Q[i - 1], Q[i], kx, ky));
+          if (k === i + 1 && i + 2 < Q.length) d = Math.min(d, boeiAfstand([b], Q[i + 1], Q[i + 2], kx, ky));
+          return d; };
+        var oudS = function (b) { return boeiAfstand([b], Q[i], Q[i + 2] || Q[i + 1], kx, ky); };
         if (k > 0 && k < Q.length - 1) {
-          [1, -1].forEach(function (s) {
+          [70, 55].forEach(function (af) { [1, -1].forEach(function (s) {
             if (gelukt) return;
-            var p = [best.q[0] + s * nx * BOEI_AFSTAND / kx, best.q[1] + s * ny * BOEI_AFSTAND / ky];
-            if (past(k, p)) { Q[k] = p; gelukt = true; }
-          });
+            var p = [best.q[0] + s * nx * af / kx, best.q[1] + s * ny * af / ky];
+            if (past(k, p, best.q, oudK)) { Q[k] = p; gelukt = true; }
+          }); });
         }
         if (!gelukt && best.t > 0.02 && best.t < 0.98) {
           Q.splice(i + 1, 0, null);
-          [1, -1].forEach(function (s) {
+          [70, 55].forEach(function (af) { [1, -1].forEach(function (s) {
             if (gelukt) return;
-            var p = [best.q[0] + s * nx * BOEI_AFSTAND / kx, best.q[1] + s * ny * BOEI_AFSTAND / ky];
-            if (past(i + 1, p)) { Q[i + 1] = p; gelukt = true; }
-          });
+            var p = [best.q[0] + s * nx * af / kx, best.q[1] + s * ny * af / ky];
+            if (past(i + 1, p, best.q, oudS)) { Q[i + 1] = p; gelukt = true; }
+          }); });
           if (!gelukt) Q.splice(i + 1, 1);
         }
         if (gelukt) veranderd = true;
@@ -359,6 +368,20 @@
       }
     }
     return Q;
+  }
+  // als zichtF, maar binnen de betonde geul (tussen de boeien) is "niet droogvallend" genoeg: de dieptevlakken
+  // van de kaart (0–2 m, 2–5 m …) zijn grof en lopen achter op de boeien, die de geul volgen als die verplaatst
+  function zichtGeul(R, x1, y1, x2, y2, min) {
+    var n = Math.ceil(Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1)) * 2) + 1, slecht = 0;
+    for (var k = 0; k <= n; k++) {
+      var x = Math.floor(x1 + (x2 - x1) * k / n), y = Math.floor(y1 + (y2 - y1) * k / n);
+      if (x < 0 || y < 0 || x >= R.w || y >= R.h) return false;
+      var c = y * R.w + x, d = Math.max(R.D[c], R.B[c]);
+      if (d >= min) continue;
+      if ((R.F[c] & 32) && d >= Math.min(min, 51)) continue;   // binnen de boeien: niet droogvallend volgens de kaart is genoeg
+      if (++slecht > 1) return false;
+    }
+    return true;
   }
   // rechts houden in geulen: elk recht stuk naar het midden van de stuurboordhelft schuiven
   function rechtsHouden(R, P, min, kx, ky) {
