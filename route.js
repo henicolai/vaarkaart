@@ -19,6 +19,7 @@
     b[k] = v;
     try { localStorage.setItem('vaarkaart_boot', JSON.stringify(b)); } catch (e) {}
     if (typeof rpBootSamenvatting === 'function') rpBootSamenvatting();
+    if (k === 'diepgang' && typeof iencKleurBij === 'function') iencKleurBij();
     if ((k === 'lengte' || k === 'soort') && typeof waddenhavensAan !== 'undefined' && waddenhavensAan && typeof tekenWaddenhavens === 'function') tekenWaddenhavens();
     if (typeof rpStart !== 'undefined' && rpStart && rpEind && typeof rpBerekenRoute === 'function') rpBerekenRoute();
   };

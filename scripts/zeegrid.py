@@ -34,7 +34,10 @@ def oppervlak(pts):
     return abs(a) / 2
 
 idx = json.load(open(os.path.join(ENC, 'index.json')))
-cellen = sorted([c for c in idx if c['n'].startswith('NL')], key=lambda c: -c['s'])   # grof eerst, fijn overschrijft
+# zeekaart-cellen (NL*) plus de Inland-ENC van de Waddenzee en Eems (1R7WAD*, 1R7EMS*, Rijkswaterstaat, wekelijks
+# bijgewerkt, dieptevlakken per 0,5 m): die laatste komen als fijnste schaal als laatste en overschrijven alleen waar ze dieptevlakken hebben
+IENC_WAD = ('1R7WAD', '1R7EMS')
+cellen = sorted([c for c in idx if c['n'].startswith('NL') or c['n'].startswith(IENC_WAD)], key=lambda c: (-c['s'], c['n'].startswith(IENC_WAD)))   # grof eerst, fijn overschrijft
 for c in cellen:
     bb = c['bb']
     if bb[2] < LON0 or bb[0] > LON1 or bb[3] < LAT0 or bb[1] > LAT1: continue
@@ -62,21 +65,31 @@ for c in cellen:
         if cl in ('DEPARE', 'DRGARE'):
             v = p.get('DRVAL1')
             if v is None: continue
-            for r in co:
-                pts = dec(r, q)
-                if len(pts) >= 3: vlakken.append((0 if cl == 'DEPARE' else 1, -oppervlak(pts), code(float(v)), loc(pts), cl))
+            rs = [loc(dec(r, q)) for r in co]
+            if len(rs[0]) >= 3:   # buitenring plus gaten: een gat is een ander dieptevlak en mag dit vlak niet overschrijven
+                vlakken.append((0 if cl == 'DEPARE' else 1, -oppervlak(rs[0]), code(float(v)), rs, cl))
         elif cl in ('FAIRWY', 'DWRTPT'):
             for r in co[:1]:
                 pts = dec(r, q)
                 if len(pts) >= 3: fd.polygon(loc(pts), fill=1)
     # groot eerst, klein later (gaten zijn meestal kleinere vlakken); gebaggerd na diepte
     vlakken.sort(key=lambda x: (x[0], x[1]))
-    for _, _, v, pts, cl in vlakken:
-        dd.polygon(pts, fill=v)
     da = np.array(dimg); fa = np.array(fimg)
-    for _, _, v, pts, cl in vlakken:
-        if cl == 'DRGARE':
-            g = Image.new('L', (w, h), 0); ImageDraw.Draw(g).polygon(pts, fill=1); fa |= (np.array(g) * 2).astype(np.uint8)
+    def vlakmasker(rs):
+        xs = [x for r in rs[:1] for x, _ in r]; ys = [y for r in rs[:1] for _, y in r]
+        bx0, by0 = max(0, int(min(xs)) - 1), max(0, int(min(ys)) - 1)
+        bx1, by1 = min(w, int(max(xs)) + 2), min(h, int(max(ys)) + 2)
+        if bx1 <= bx0 or by1 <= by0: return None
+        g = Image.new('L', (bx1 - bx0, by1 - by0), 0); gd = ImageDraw.Draw(g)
+        for k, r in enumerate(rs):
+            if len(r) >= 3: gd.polygon([(x - bx0, y - by0) for x, y in r], fill=1 if k == 0 else 0)
+        return (slice(by0, by1), slice(bx0, bx1)), np.array(g) > 0
+    for _, _, v, rs, cl in vlakken:
+        mk = vlakmasker(rs)
+        if mk is None: continue
+        sl_, mm = mk
+        sub = da[sl_]; sub[mm] = v
+        if cl == 'DRGARE': fsub = fa[sl_]; fsub[mm] |= 2
     # land
     limg = Image.new('L', (w, h), 0); ld = ImageDraw.Draw(limg)
     for f in d['f']:
@@ -124,7 +137,11 @@ for c in cellen:
             fa[max(0, yi - 3):yi + 4, max(0, xi - 2):xi + 3] |= 4
     # alleen binnen de dekking overschrijven
     Dv = D[y0:y1, x0:x1]; Fv = F[y0:y1, x0:x1]; Bv = B[y0:y1, x0:x1]
-    Dv[m] = da[m]; Fv[m] = fa[m]; Bv[m] = ba[m]
+    if c['n'].startswith(IENC_WAD):
+        m = m & ((da > 0) | la)          # Inland-ENC: alleen waar een dieptevlak (of land) staat; elders blijft de zeekaart
+        Dv[m] = da[m]; Fv[m] |= fa[m]; Bv[m] = np.maximum(Bv[m], ba[m])
+    else:
+        Dv[m] = da[m]; Fv[m] = fa[m]; Bv[m] = ba[m]
     print(c['n'], c['s'], 'klaar', flush=True)
 
 # droogvallende platen verfijnen met de losse dieptecijfers (SOUNDG): de zone "0 tot 5 m droogvallend" is te grof

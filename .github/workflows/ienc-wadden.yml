@@ -1,0 +1,34 @@
+name: Inland ENC Waddenzee bijwerken
+on:
+  workflow_dispatch:
+    inputs:
+      forceer:
+        description: 'Ook omzetten als de editie niet nieuw is'
+        type: boolean
+        default: false
+  schedule:
+    - cron: '23 5 * * 6'   # wekelijks op zaterdag (RWS publiceert meestal op vrijdag)
+permissions:
+  contents: write
+jobs:
+  ienc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Gereedschap
+        run: pip install -q pyogrio shapely numpy pillow scipy
+      - name: Nieuwste Waddenzee-ENC ophalen en omzetten
+        id: ienc
+        run: python3 scripts/ienc_wadden.py ${{ inputs.forceer && '--forceer' || '' }}
+      - name: Dieptegrid routeplanner opnieuw opbouwen
+        if: steps.ienc.outputs.nieuw == '1'
+        run: rm -rf route/zee && python3 scripts/zeegrid.py enc route/zee
+      - name: Opslaan
+        if: steps.ienc.outputs.nieuw == '1'
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add enc route/zee
+          git diff --cached --quiet || git commit -m "Inland ENC Waddenzee bijgewerkt ($(python3 -c "import json;print(json.load(open('enc/ienc-wadden.json'))['titel'])"))"
+          git pull --rebase -q && git push -q

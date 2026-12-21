@@ -92,7 +92,7 @@
 
   function index() {
     if (IDX) return Promise.resolve(IDX);
-    if (!idxLaden) idxLaden = fetch('route/zee/index.json?v=3').then(function (r) { if (!r.ok) throw new Error('dieptegrid ' + r.status); return r.json(); })
+    if (!idxLaden) idxLaden = fetch('route/zee/index.json?v=4').then(function (r) { if (!r.ok) throw new Error('dieptegrid ' + r.status); return r.json(); })
       .then(function (d) { IDX = d; IDX.set = {}; d.tegels.forEach(function (t) { IDX.set[t] = 1; }); return d; });
     idxLaden.catch(function () { idxLaden = null; });
     return idxLaden;
@@ -108,7 +108,7 @@
         ok(x.getImageData(0, 0, img.width, img.height).data);
       };
       img.onerror = function () { ok(null); };
-      img.src = 'route/zee/' + key + '.png?v=3';
+      img.src = 'route/zee/' + key + '.png?v=4';
     });
     return tegels[key];
   }
