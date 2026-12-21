@@ -392,6 +392,33 @@
     return a[1] + (b[1] - a[1]) * (m - a[0]) / Math.max(1, b[0] - a[0]);
   }
   window.vrVerwachting = laadVerw;
+  // waterstand (m boven ALAT) op een plek en tijd: de twee dichtstbijzijnde getijstations, gewogen naar afstand;
+  // verwachting met wind als die er is, anders astronomisch. ALAT per station ≈ laagste voorspelde stand van het jaar (voorzichtig)
+  window.vrWaterstand = function (lat, lon, t) {
+    t = t || new Date();
+    if (typeof getijReeks !== 'function' || typeof GETIJ_STATIONS === 'undefined') return Promise.resolve(null);
+    var stations = GETIJ_STATIONS.filter(function (s) { return GETIJ_GEBRUIK.indexOf(s.code) >= 0; });
+    return Promise.all([laadVerw()].concat(stations.map(function (s) { return getijReeks(s.code); }))).then(function (alles) {
+      var verw = alles[0], st = [];
+      stations.forEach(function (s, i) {
+        var rk = alles[i + 1]; if (!rk || !rk.length) return;
+        var laag = Infinity; rk.forEach(function (e) { if (e.hoogte < laag) laag = e.hoogte; });
+        st.push({ s: s, rk: rk, laag: laag, d: dist([s.lat, s.lon], [lat, lon]) });
+      });
+      if (!st.length) return null;
+      st.sort(function (a, b) { return a.d - b.d; }); st = st.slice(0, 2);
+      var w = st.map(function (x) { return 1 / Math.pow(Math.max(500, x.d), 2); }), ws = w.reduce(function (a, b) { return a + b; }, 0);
+      var h = 0, wind = false;
+      for (var i = 0; i < st.length; i++) {
+        var x = st[i], v = null, vr = verw && verw[x.s.code];
+        if (vr) { v = verwOp(vr, t); if (v != null) wind = true; }
+        if (v == null) v = getijHoogteOp(x.rk, t);
+        if (v == null) return null;
+        h += w[i] / ws * (v - x.laag) / 100;
+      }
+      return { h: Math.max(0, h), wind: wind, station: st[0].s.naam, t: t };
+    });
+  };
   window.vrGetijAdvies = function (r, vertrek) {
     if (!r || !r.kritiek || !r.kritiek.length || typeof getijReeks !== 'function' || typeof GETIJ_STATIONS === 'undefined') return Promise.resolve(null);
     var stations = GETIJ_STATIONS.filter(function (s) { return GETIJ_GEBRUIK.indexOf(s.code) >= 0; });

@@ -100,13 +100,24 @@
     let dg = 1.1; try { if (typeof vrBoot === 'function') dg = +vrBoot().diepgang || dg; } catch (e) {}
     return Math.round((dg + 0.3) * 10) / 10;   // diepgang + 0,30 m kielspeling
   }
-  function dieptekleur(g) {
+  // h = waterstand boven ALAT (m) als "met actuele waterstand" aan staat, anders 0
+  let H = 0;
+  function dieptekleur(g, h) {
+    h = h || 0;
     return ['case', ['!', ['has', 'd1']], 'rgba(0,0,0,0)',
-      ['<', ['get', 'd1'], 0], '#b9cf98',          // droogvallend
-      ['<', ['get', 'd1'], g], '#f2b8b0',          // te ondiep voor je boot bij ALAT
-      ['<', ['get', 'd1'], 2], '#7fbde8',
-      ['<', ['get', 'd1'], 5], '#aed8f1',
-      ['<', ['get', 'd1'], 10], '#d0e9f8', '#eef7fd'];
+      ['<', ['get', 'd1'], -h], '#b9cf98',         // droogvallend (nu)
+      ['<', ['get', 'd1'], g - h], '#f2b8b0',      // te ondiep voor je boot (bij ALAT, of bij de huidige waterstand)
+      ['<', ['get', 'd1'], 2 - h], '#7fbde8',
+      ['<', ['get', 'd1'], 5 - h], '#aed8f1',
+      ['<', ['get', 'd1'], 10 - h], '#d0e9f8', '#eef7fd'];
+  }
+  function cijferTekst(h) {
+    if (!h) return ['get', 't'];
+    return ['number-format', ['+', ['get', 'd'], h], { 'locale': 'nl-NL', 'min-fraction-digits': 1, 'max-fraction-digits': 1 }];
+  }
+  function cijferKleur(g, h) {
+    h = h || 0;
+    return ['case', ['<', ['get', 'd'], -h], '#2f3d0c', ['<', ['get', 'd'], g - h], '#8a1208', '#04121f'];
   }
   const isC = (...c) => ['in', ['get', 'c'], ['literal', c]];
   function stijl() {
@@ -120,7 +131,7 @@
         pt: { type: 'geojson', data: leeg }
       },
       layers: [
-        { id: 'diepte', type: 'fill', source: 'vlak', filter: isC('DEPARE', 'DRGARE'), paint: { 'fill-color': dieptekleur(g), 'fill-opacity': 0.88, 'fill-antialias': false } },
+        { id: 'diepte', type: 'fill', source: 'vlak', filter: isC('DEPARE', 'DRGARE'), paint: { 'fill-color': dieptekleur(g, H), 'fill-opacity': 0.88, 'fill-antialias': false } },
         { id: 'land', type: 'fill', source: 'vlak', filter: isC('LNDARE'), paint: { 'fill-color': '#f2e3ad', 'fill-opacity': 0.9 } },
         { id: 'bouwwerk', type: 'fill', source: 'vlak', filter: isC('SLCONS', 'DAMCON', 'PONTON', 'BRIDGE'), paint: { 'fill-color': '#c9b98a', 'fill-outline-color': '#2b2b2b' } },
         { id: 'vaarwater', type: 'line', source: 'vlak', filter: isC('FAIRWY'), paint: { 'line-color': '#7a7a7a', 'line-width': 0.8, 'line-dasharray': [5, 3] } },
@@ -136,9 +147,9 @@
         { id: 'lijnen', type: 'line', source: 'lijn', filter: isC('NAVLNE', 'RECTRC', 'FERYRT'), paint: { 'line-color': '#333', 'line-width': 0.9, 'line-dasharray': [6, 3] } },
         // minder cijfers: vanaf zoom 14 in de app (MapLibre 13), ruime tussenafstand die bij inzoomen kleiner wordt; de ondiepste krijgen voorrang
         { id: 'dieptecijfers', type: 'symbol', source: 'snd', minzoom: 13,
-          layout: { 'text-field': ['get', 't'], 'text-size': ['interpolate', ['linear'], ['zoom'], 13, 13, 14, 14, 17, 17], 'text-font': ['Open Sans Regular'],
+          layout: { 'text-field': cijferTekst(H), 'text-size': ['interpolate', ['linear'], ['zoom'], 13, 13, 14, 14, 17, 17], 'text-font': ['Open Sans Regular'],
                     'text-padding': ['interpolate', ['linear'], ['zoom'], 13, 24, 14, 14, 15, 7, 16, 2], 'symbol-sort-key': ['get', 'd'] },
-          paint: { 'text-color': ['case', ['<', ['get', 'd'], 0], '#2f3d0c', ['<', ['get', 'd'], g], '#8a1208', '#04121f'], 'text-halo-color': 'rgba(255,255,255,0.95)', 'text-halo-width': 1.8 } },
+          paint: { 'text-color': cijferKleur(g, H), 'text-halo-color': 'rgba(255,255,255,0.95)', 'text-halo-width': 1.8 } },
         { id: 'punt-overig', type: 'symbol', source: 'pt', minzoom: 11, filter: ['!', ['in', ['slice', ['get', 'c'], 0, 3], ['literal', ['BOY', 'BCN']]]],
           layout: { 'icon-image': ['get', 'ic'], 'icon-allow-overlap': true, 'icon-padding': 0 } },
         { id: 'boeinaam', type: 'symbol', source: 'pt', minzoom: 13, filter: ['!=', ['get', 'naam'], ''],
@@ -171,13 +182,53 @@
     boeienSync();
     window._iencCellen = cellen.filter(Boolean).map(c => c.n + ' (' + c.d + ')');
   }
-  function plan() { clearTimeout(wacht); wacht = setTimeout(ververs, 200); }
+  function plan() { clearTimeout(wacht); wacht = setTimeout(() => { ververs(); if (getijAan) getijBij(false); }, 200); }
 
   // diepgang veranderd: kleuren bijwerken
   window.iencKleurBij = function () {
     if (!laag || !laag.getMaplibreMap) return;
     const gl = laag.getMaplibreMap(), g = grens();
-    try { gl.setPaintProperty('diepte', 'fill-color', dieptekleur(g)); } catch (e) {}
+    try {
+      gl.setPaintProperty('diepte', 'fill-color', dieptekleur(g, H));
+      gl.setLayoutProperty('dieptecijfers', 'text-field', cijferTekst(H));
+      gl.setPaintProperty('dieptecijfers', 'text-color', cijferKleur(g, H));
+    } catch (e) {}
+  };
+
+  // ── dieptecijfers en kleuren met de actuele waterstand (getij, met wind als de RWS-verwachting er is) ──
+  let getijAan = false, getijKlok = null, getijPlek = null;
+  try { getijAan = localStorage.getItem('vk-ienc-getij') === '1'; } catch (e) {}
+  const zetVinkje = () => { const cb = document.getElementById('toggle-iencgetij'); if (cb) cb.checked = getijAan; };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', zetVinkje); else zetVinkje();
+  function getijChip(tekst) {
+    let el = document.getElementById('ienc-getij');
+    if (!tekst) { if (el) el.remove(); return; }
+    if (!el) {
+      el = document.createElement('div'); el.id = 'ienc-getij';
+      el.style.cssText = 'position:absolute;left:10px;bottom:34px;z-index:800;background:rgba(10,22,40,.88);color:#fff;border:1px solid rgba(0,200,200,.45);border-radius:8px;padding:5px 9px;font-size:12px;line-height:1.35;pointer-events:none;max-width:70%';
+      map.getContainer().appendChild(el);
+    }
+    el.innerHTML = tekst;
+  }
+  async function getijBij(dwing) {
+    if (!aan || !getijAan || !laag || typeof vrWaterstand !== 'function') { H = 0; getijChip(null); window.iencKleurBij(); return; }
+    const c = map.getCenter();
+    if (!dwing && getijPlek && map.distance(c, getijPlek.c) < 8000 && Date.now() - getijPlek.t < 4 * 60000) return;
+    const w = await vrWaterstand(c.lat, c.lng, new Date()).catch(() => null);
+    if (!w) { H = 0; getijChip('Waterstand niet beschikbaar: cijfers t.o.v. ALAT'); window.iencKleurBij(); return; }
+    getijPlek = { c, t: Date.now() };
+    H = Math.round(w.h * 10) / 10;
+    const k = v => v.toFixed(1).replace('.', ',');
+    const uur = w.t.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+    getijChip(`🌊 Dieptes nu: ALAT <b>+${k(H)} m</b> · ${uur}<br><span style="opacity:.8">${w.station}, ${w.wind ? 'verwachting RWS met wind' : 'astronomisch getij'}</span>`);
+    window.iencKleurBij();
+  }
+  window.toggleIencGetij = function (zet) {
+    getijAan = !!zet;
+    try { localStorage.setItem('vk-ienc-getij', getijAan ? '1' : '0'); } catch (e) {}
+    clearInterval(getijKlok); getijKlok = null;
+    if (getijAan && aan) getijKlok = setInterval(() => getijBij(true), 5 * 60000);
+    getijBij(true);
   };
 
   // tik op de kaart: diepte van het vlak onder de vinger (alleen als er niets anders onder zit)
@@ -202,6 +253,8 @@
     L.popup({ maxWidth: 240 }).setLatLng(e.latlng).setContent(
       `<b>${p.c === 'DRGARE' ? 'Gebaggerd gebied' : 'Dieptevlak'}</b><br>${t} t.o.v. ALAT<br>` +
       `<span style="color:${ok ? '#1aa37a' : '#c0392b'}">${ok ? 'Diep genoeg bij laagwater' : 'Bij laagwater te ondiep'} voor ${k(g)} m (diepgang + 0,30 m)</span>` +
+      (H ? `<br>Nu (waterstand ALAT +${k(H.toFixed(1))} m): <b>${k((p.d1 + H).toFixed(1))} m</b> water · ` +
+        `<span style="color:${p.d1 + H >= g ? '#1aa37a' : '#c0392b'}">${p.d1 + H >= g ? 'nu diep genoeg' : 'nu te ondiep'}</span>` : '') +
       `<br><small style="color:#5b6573">Inland ENC Waddenzee, Rijkswaterstaat</small>`).openOn(map);
   }
 
@@ -240,6 +293,7 @@
     if (!aan) {
       if (laag) { map.removeLayer(laag); laag = null; }
       map.off('moveend zoomend', plan); map.off('click', klik); map.off('rotate', draai);
+      clearInterval(getijKlok); getijKlok = null; H = 0; getijChip(null);
       return;
     }
     try {
@@ -261,7 +315,7 @@
     laag.getContainer().style.zIndex = 260;   // boven de ondergrond (1), Basiskaart (150) en PDOK (200); anders dekt die de ENC af
     laag._update();   // meteen goed neerzetten (anders pas na de eerste verschuiving)
     const gl = laag.getMaplibreMap();
-    const start = () => { ververs(); boeienSync(); };
+    const start = () => { ververs(); boeienSync(); if (getijAan) window.toggleIencGetij(true); };
     if (gl.loaded()) start(); else gl.once('load', start);
     map.on('moveend zoomend', plan); map.on('click', klik); map.on('rotate', draai);
     if (map.getZoom() < MINZOOM && typeof notify === 'function') notify('Inland ENC Waddenzee: zoom verder in (vanaf zoom 11)');

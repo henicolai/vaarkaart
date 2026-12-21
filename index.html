@@ -908,6 +908,13 @@
           <span class="slider"></span>
         </label>
       </div>
+      <div class="toggle-row">
+        <span class="toggle-label">↳ Dieptes met actuele waterstand</span>
+        <label class="toggle">
+          <input type="checkbox" id="toggle-iencgetij" onchange="toggleIencGetij(this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
 
       <div class="toggle-row">
         <span class="toggle-label">Basiskaart</span>
@@ -7805,8 +7812,8 @@ function aisSchakel(fn, zet) {
 </script>
 <script src="ais.js?v=7"></script>
 <script src="zee.js?v=28"></script>
-<script src="enc-ml.js?v=7"></script>
-<script src="route.js?v=24"></script>
+<script src="enc-ml.js?v=8"></script>
+<script src="route.js?v=25"></script>
 <script src="bediening.js?v=2"></script>
 <script>
 // ---- Wantijen: ondiepste doorgang tussen twee getijdegeulen (bepaald uit de zeekaart-ENC, data/wantijen.json)
@@ -8022,6 +8029,6 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW', e)));
 }
 </script>
-<script src="layout.js?v=47"></script>
+<script src="layout.js?v=48"></script>
 </body>
 </html>
