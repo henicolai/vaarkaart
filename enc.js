@@ -125,6 +125,7 @@
     if (ENC.cat) return Promise.resolve(ENC.cat);
     if (!ENC._catP) {
       ENC._catP = fetch('./enc/index.json?t=' + Date.now()).then(r => r.json()).then(c => {
+        c = c.filter(e => !/^1R7(WAD|EMS)/.test(e.n));   // Inland ENC Waddenzee/Eems: die tekent de aparte MapLibre-laag (enc-ml.js)
         c.forEach(e => {
           e.mz = e.mz || minZoom(e.s);
           e.x0 = mx(e.bb[0]); e.x1 = mx(e.bb[2]); e.y0 = my(e.bb[3]); e.y1 = my(e.bb[1]);
@@ -366,9 +367,11 @@
           tekenDieptecijfer(g, s[i + 2], X(s[i]), Y(s[i + 1]));
         }
       }
-      // puntobjecten
+      // puntobjecten; boeien en bakens van de Inland ENC Waddenzee niet als de RWS-boeienlaag aan staat (anders dubbel, net naast elkaar)
+      const rwsB = /^1R7(WAD|EMS)/.test(cel.n) && !!(document.getElementById('toggle-boeinamen') || {}).checked;
       for (const f of cel.pt) {
         if (f.x < bx0 || f.x > bx1 || f.y < by0 || f.y > by1 || !zichtbaar(f.p)) continue;
+        if (rwsB && (f.c.startsWith('BOY') || f.c.startsWith('BCN'))) continue;
         const x = X(f.x), y = Y(f.y), c = f.c;
         if (c.startsWith('BOY')) { tekenBoei(g, f, x, y, detail < 1); if (f.p.OBJNAM && detail >= 2) label(g, f.p.OBJNAM, x + 8, y - 4, { px: 10, vet: true }); }
         else if (c === 'DAYMAR') { if (detail >= 2) tekenBaken(g, f, x, y); }
@@ -479,6 +482,7 @@
       if (map.hasLayer(ENC.laag)) ENC.laag.redraw(); else ENC.laag.addTo(map);
     } else if (ENC.laag && map.hasLayer(ENC.laag)) map.removeLayer(ENC.laag);
   }
+  document.addEventListener('change', e => { if (e.target && e.target.id === 'toggle-boeinamen' && ENC.laag && map.hasLayer(ENC.laag)) ENC.laag.redraw(); });
   window.toggleEnc = function (aan) {
     ENC.zee = aan; werkLaagBij();
     if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-enc', aan);
