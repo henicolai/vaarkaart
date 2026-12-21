@@ -268,9 +268,79 @@
     }
     return true;
   }
+  // rode en groene boeien in celcoördinaten van dit raster
+  function boeiCellen(R, x0, y0, B) {
+    var bc = [];
+    (B || []).forEach(function (b) {
+      var x = (b[1] - IDX.lon0) / IDX.dx - x0, y = (IDX.lat1 - b[0]) / IDX.dy - y0;
+      if (x > -5 && y > -5 && x < R.w + 5 && y < R.h + 5) bc.push([x, y]);
+    });
+    return bc;
+  }
+  var BOEI_DICHT = 45, BOEI_AFSTAND = 70;
+  // kleinste afstand (m) van een boei tot het lijnstuk a-c
+  function boeiAfstand(bc, a, c, kx, ky) {
+    var vx = (c[0] - a[0]) * kx, vy = (c[1] - a[1]) * ky, L2 = vx * vx + vy * vy, min = Infinity;
+    bc.forEach(function (q) {
+      var wx = (q[0] - a[0]) * kx, wy = (q[1] - a[1]) * ky, t = L2 ? Math.max(0, Math.min(1, (wx * vx + wy * vy) / L2)) : 0;
+      var d = Math.hypot(vx * t - wx, vy * t - wy); if (d < min) min = d;
+    });
+    return min;
+  }
+  // niet over of vlak langs een boei: komt de lijn binnen 45 m van een rode of groene boei (vaak waar de route
+  // in een bocht van de geul de hoek afsnijdt), dan het dichtstbijzijnde knikpunt (of een nieuw punt) 70 m van de boei leggen
+  function wegVanBoeien(R, P, min, kx, ky, bc) {
+    if (P.length < 3 || !bc.length) return P;
+    var Q = P.slice();
+    function past(i, p) {   // p als punt i: bevaarbaar en vrij van boeien?
+      var a = Q[i - 1], c = Q[i + 1];
+      return zichtF(R, a[0], a[1], p[0], p[1], min) && zichtF(R, p[0], p[1], c[0], c[1], min) &&
+        boeiAfstand(bc, a, p, kx, ky) >= BOEI_DICHT - 5 && boeiAfstand(bc, p, c, kx, ky) >= BOEI_DICHT - 5;
+    }
+    for (var ronde = 0; ronde < 4; ronde++) {
+      var veranderd = false;
+      for (var i = 0; i < Q.length - 1; i++) {
+        var a = Q[i], c = Q[i + 1], vx = (c[0] - a[0]) * kx, vy = (c[1] - a[1]) * ky, L2 = vx * vx + vy * vy;
+        if (L2 < 1) continue;
+        var best = null;
+        bc.forEach(function (q) {
+          var wx = (q[0] - a[0]) * kx, wy = (q[1] - a[1]) * ky, t = Math.max(0, Math.min(1, (wx * vx + wy * vy) / L2));
+          var px = vx * t - wx, py = vy * t - wy, d = Math.hypot(px, py);
+          if (d < BOEI_DICHT && (!best || d < best.d)) best = { q: q, t: t, d: d, px: px, py: py };
+        });
+        if (!best) continue;
+        var nl = Math.hypot(best.px, best.py), nx, ny;
+        if (nl < 1) { nx = -vy; ny = vx; nl = Math.hypot(nx, ny); nx /= nl; ny /= nl; } else { nx = best.px / nl; ny = best.py / nl; }
+        var gelukt = false;
+        // eerst het dichtstbijzijnde knikpunt verschuiven (geen extra knik), anders een punt invoegen
+        var k = best.t < 0.5 ? i : i + 1;
+        if (k > 0 && k < Q.length - 1) {
+          [1, -1].forEach(function (s) {
+            if (gelukt) return;
+            var p = [best.q[0] + s * nx * BOEI_AFSTAND / kx, best.q[1] + s * ny * BOEI_AFSTAND / ky];
+            if (past(k, p)) { Q[k] = p; gelukt = true; }
+          });
+        }
+        if (!gelukt && best.t > 0.02 && best.t < 0.98) {
+          Q.splice(i + 1, 0, null);
+          [1, -1].forEach(function (s) {
+            if (gelukt) return;
+            var p = [best.q[0] + s * nx * BOEI_AFSTAND / kx, best.q[1] + s * ny * BOEI_AFSTAND / ky];
+            if (past(i + 1, p)) { Q[i + 1] = p; gelukt = true; }
+          });
+          if (!gelukt) Q.splice(i + 1, 1);
+        }
+        if (gelukt) veranderd = true;
+      }
+      if (!veranderd) break;
+    }
+    return Q;
+  }
   // scherpe knikken en heen-en-terug-haakjes weghalen (ontstaan bij het rechts houden en langs de boeien),
   // alleen waar de rechte lijn zonder dat punt bevaarbaar is
-  function knikkenWeg(R, P, min, kx, ky) {
+  function knikkenWeg(R, P, min, kx, ky, bc) {
+    bc = bc || [];
+    function vrijB(p, q) { return !bc.length || boeiAfstand(bc, p, q, kx, ky) >= BOEI_DICHT - 5; }
     function hoek(a, b, c) {
       var ux = (b[0] - a[0]) * kx, uy = (b[1] - a[1]) * ky, vx = (c[0] - b[0]) * kx, vy = (c[1] - b[1]) * ky;
       var lu = Math.hypot(ux, uy), lv = Math.hypot(vx, vy);
@@ -283,9 +353,9 @@
       for (var i = 1; i < Q.length - 1; i++) {
         var h1 = hoek(Q[i - 1], Q[i], Q[i + 1]);
         if (h1 < 65) continue;
-        if (zichtF(R, Q[i - 1][0], Q[i - 1][1], Q[i + 1][0], Q[i + 1][1], min)) { Q.splice(i, 1); i--; weg = true; continue; }
+        if (zichtF(R, Q[i - 1][0], Q[i - 1][1], Q[i + 1][0], Q[i + 1][1], min) && vrijB(Q[i - 1], Q[i + 1])) { Q.splice(i, 1); i--; weg = true; continue; }
         // twee knikken achter elkaar (een blokje om): allebei weg als dat kan
-        if (i < Q.length - 2 && hoek(Q[i], Q[i + 1], Q[i + 2]) >= 65 && zichtF(R, Q[i - 1][0], Q[i - 1][1], Q[i + 2][0], Q[i + 2][1], min)) { Q.splice(i, 2); i--; weg = true; }
+        if (i < Q.length - 2 && hoek(Q[i], Q[i + 1], Q[i + 2]) >= 65 && zichtF(R, Q[i - 1][0], Q[i - 1][1], Q[i + 2][0], Q[i + 2][1], min) && vrijB(Q[i - 1], Q[i + 2])) { Q.splice(i, 2); i--; weg = true; }
       }
     }
     return Q;
@@ -420,7 +490,9 @@
               if (Math.min(l1, l2) < 250 && zichtF(R, p0[0], p0[1], p2[0], p2[1], min)) { kortXY.splice(q2, 1); q2--; }
             }
           }
-          kortXY = knikkenWeg(R, kortXY, min, kx, ky);
+          var bcel = boeiCellen(R, x0, y0, BOEIEN);
+          kortXY = wegVanBoeien(R, kortXY, min, kx, ky, bcel);
+          kortXY = knikkenWeg(R, kortXY, min, kx, ky, bcel);
           var lijn = [[A.lat, A.lon]].concat(kortXY.map(function (q) { return [IDX.lat1 - (q[1] + y0) * IDX.dy, IDX.lon0 + (q[0] + x0) * IDX.dx]; })).concat([[B.lat, B.lon]]);
           // ondiepste punt langs het pad
           var ond = 99, ondP = null, betond = 0, dammen = [];
