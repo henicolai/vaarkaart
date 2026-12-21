@@ -473,7 +473,7 @@
     return uit;
   }
 
-  // route op zee tussen twee punten. Probeert oplopende waterstanden boven LAT.
+  // route op zee tussen twee punten. Probeert oplopende waterstanden boven ALAT.
   window.zeeRoute = function (A, B, boot) {
     return zeeRouteM(A, B, boot, 0.12).then(function (r) {
       if (!r.fout) return r;
@@ -540,7 +540,7 @@
           });
           return { lijn: lijn, afstand: afst, getij: standen[t], ondiepst: ond, ondiepP: ondP, betond: betond / pad.length, dammen: dammen, kritiek: kritiek };
         }
-        return { fout: 'Geen route over water gevonden met voldoende diepte (tot 3 m boven LAT).' };
+        return { fout: 'Geen route over water gevonden met voldoende diepte (tot 3 m boven ALAT).' };
       });
     });
   }

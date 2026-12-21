@@ -399,7 +399,7 @@
       var st = [];
       stations.forEach(function (s, i) {
         var rk = reeksen[i]; if (!rk || !rk.length) return;
-        var lat = Infinity; rk.forEach(function (e) { if (e.hoogte < lat) lat = e.hoogte; });   // laagste voorspelde stand ≈ LAT (iets hoger dan echt LAT: voorzichtig)
+        var lat = Infinity; rk.forEach(function (e) { if (e.hoogte < lat) lat = e.hoogte; });   // laagste voorspelde stand ≈ ALAT (iets hoger dan echt ALAT: voorzichtig)
         st.push({ s: s, rk: rk, lat: lat });
       });
       if (!st.length) return null;
@@ -421,7 +421,7 @@
         if (vr) { var v = verwOp(vr, t); if (v != null) { metWind = true; return v; } }
         return getijHoogteOp(x.rk, t);
       }
-      function niveau(g, t) {   // m boven LAT
+      function niveau(g, t) {   // m boven ALAT
         var h = 0, nap = 0;
         for (var i = 0; i < g.st.length; i++) { var v = stand(g.st[i].x, g.st[i].dt ? new Date(t.getTime() - g.st[i].dt * 60000) : t); if (v == null) return null; h += g.st[i].w * (v - g.st[i].x.lat) / 100; nap += g.st[i].w * v / 100; }
         // met de ALAT-NAP van de dieptestaat zelf (zelfde referentie als de gelode diepte); anders de laagste voorspelde stand van het jaar
