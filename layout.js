@@ -270,10 +270,7 @@
           if (volgModus !== 'vrij') zetVolg('vrij', false);
           if (naam === 'Amsterdam') map.setView(L.latLngBounds(GEBIED[naam]).getCenter(), 15);
           else if (naam === 'Friese meren') map.setView(L.latLngBounds(GEBIED[naam]).getCenter(), 12);
-          else if (naam === 'Wadden') {   // zoom 12; ben je al op het wad, dan blijft de kaart daar
-            const g = L.latLngBounds(GEBIED[naam]), c = map.getCenter();
-            map.setView(g.contains(c) ? c : g.getCenter(), 12);
-          }
+          else if (naam === 'Wadden') map.setView([53.18, 5.37], 12);   // Harlingen, zoom 12
           else map.fitBounds(GEBIED[naam]);
           if (telefoon.matches) zetPaneel(false);
         }
