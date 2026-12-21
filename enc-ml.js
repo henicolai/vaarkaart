@@ -223,6 +223,7 @@
 
   window.toggleIenc = async function (zet) {
     aan = !!zet;
+    if (typeof _slaLaagOp === 'function') _slaLaagOp('toggle-ienc', aan);   // stand onthouden na herstart
     if (!aan) {
       if (laag) { map.removeLayer(laag); laag = null; }
       map.off('moveend zoomend', plan); map.off('click', klik); map.off('rotate', draai);
@@ -237,7 +238,14 @@
       return;
     }
     if (!aan || laag) return;
-    laag = maakLaag().addTo(map);
+    try { laag = maakLaag().addTo(map); }
+    catch (e) {   // geen WebGL: niet stil een lege kaart tonen
+      try { if (laag) map.removeLayer(laag); } catch (_) {}
+      laag = null; aan = false; const cb = document.getElementById('toggle-ienc'); if (cb) cb.checked = false;
+      if (typeof notify === 'function') notify('Inland ENC-laag kan niet starten op dit apparaat (WebGL niet beschikbaar)');
+      return;
+    }
+    laag.getContainer().style.zIndex = 260;   // boven de ondergrond (1), Basiskaart (150) en PDOK (200); anders dekt die de ENC af
     laag._update();   // meteen goed neerzetten (anders pas na de eerste verschuiving)
     const gl = laag.getMaplibreMap();
     const start = () => ververs();
@@ -245,4 +253,12 @@
     map.on('moveend zoomend', plan); map.on('click', klik); map.on('rotate', draai);
     if (map.getZoom() < MINZOOM && typeof notify === 'function') notify('Inland ENC Waddenzee: zoom verder in (vanaf zoom 11)');
   };
+
+  // stand van de vorige keer herstellen
+  try {
+    if (typeof _lagenStaten !== 'undefined' && _lagenStaten['toggle-ienc']) {
+      const cb = document.getElementById('toggle-ienc'); if (cb) cb.checked = true;
+      setTimeout(() => { if (!cb || cb.checked) window.toggleIenc(true); }, 1300);
+    }
+  } catch (e) {}
 })();
