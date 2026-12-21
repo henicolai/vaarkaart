@@ -575,6 +575,10 @@
   /* markers, tooltips en vensters boven de zeekaart-symbolen (OpenSeaMap-laag, z-index 450) */
   .leaflet-norotate-pane { z-index: 500 !important; }
   .leaflet-popup-close-button { color: #333 !important; }
+    /* Routeplanner: grijsblauwe tekst slecht leesbaar, daar wit maken */
+    #routeplanner-inhoud { --muted: #ffffff; }
+    #rp-details, #rp-start-label, #rp-koers, #rp-tijd { --teal: #ffffff; }
+    #routeplanner-inhoud input::placeholder { color: rgba(255,255,255,0.6); }
   </style>
   <link rel="stylesheet" href="layout.css?v=5">
 </head>
