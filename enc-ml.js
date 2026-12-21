@@ -134,8 +134,10 @@
         { id: 'kust', type: 'line', source: 'lijn', filter: isC('COALNE'), paint: { 'line-color': '#3b3113', 'line-width': 1 } },
         { id: 'dam', type: 'line', source: 'lijn', filter: isC('SLCONS', 'DAMCON', 'PONTON'), paint: { 'line-color': '#1f1f1f', 'line-width': 1.4 } },
         { id: 'lijnen', type: 'line', source: 'lijn', filter: isC('NAVLNE', 'RECTRC', 'FERYRT'), paint: { 'line-color': '#333', 'line-width': 0.9, 'line-dasharray': [6, 3] } },
-        { id: 'dieptecijfers', type: 'symbol', source: 'snd', minzoom: 12,   // MapLibre-zoom 12 = zoom 13 in de app
-          layout: { 'text-field': ['get', 't'], 'text-size': ['interpolate', ['linear'], ['zoom'], 12, 12, 14, 14, 17, 17], 'text-font': ['Open Sans Regular'], 'text-padding': 1 },
+        // minder cijfers: vanaf zoom 14 in de app (MapLibre 13), ruime tussenafstand die bij inzoomen kleiner wordt; de ondiepste krijgen voorrang
+        { id: 'dieptecijfers', type: 'symbol', source: 'snd', minzoom: 13,
+          layout: { 'text-field': ['get', 't'], 'text-size': ['interpolate', ['linear'], ['zoom'], 13, 13, 14, 14, 17, 17], 'text-font': ['Open Sans Regular'],
+                    'text-padding': ['interpolate', ['linear'], ['zoom'], 13, 24, 14, 14, 15, 7, 16, 2], 'symbol-sort-key': ['get', 'd'] },
           paint: { 'text-color': ['case', ['<', ['get', 'd'], 0], '#2f3d0c', ['<', ['get', 'd'], g], '#8a1208', '#04121f'], 'text-halo-color': 'rgba(255,255,255,0.95)', 'text-halo-width': 1.8 } },
         { id: 'punt-overig', type: 'symbol', source: 'pt', minzoom: 11, filter: ['!', ['in', ['slice', ['get', 'c'], 0, 3], ['literal', ['BOY', 'BCN']]]],
           layout: { 'icon-image': ['get', 'ic'], 'icon-allow-overlap': true, 'icon-padding': 0 } },
