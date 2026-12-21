@@ -268,6 +268,28 @@
     }
     return true;
   }
+  // scherpe knikken en heen-en-terug-haakjes weghalen (ontstaan bij het rechts houden en langs de boeien),
+  // alleen waar de rechte lijn zonder dat punt bevaarbaar is
+  function knikkenWeg(R, P, min, kx, ky) {
+    function hoek(a, b, c) {
+      var ux = (b[0] - a[0]) * kx, uy = (b[1] - a[1]) * ky, vx = (c[0] - b[0]) * kx, vy = (c[1] - b[1]) * ky;
+      var lu = Math.hypot(ux, uy), lv = Math.hypot(vx, vy);
+      if (!lu || !lv) return 180;
+      return Math.acos(Math.max(-1, Math.min(1, (ux * vx + uy * vy) / (lu * lv)))) * 180 / Math.PI;
+    }
+    var Q = P.slice(), weg = true;
+    for (var ronde = 0; ronde < 6 && weg; ronde++) {
+      weg = false;
+      for (var i = 1; i < Q.length - 1; i++) {
+        var h1 = hoek(Q[i - 1], Q[i], Q[i + 1]);
+        if (h1 < 65) continue;
+        if (zichtF(R, Q[i - 1][0], Q[i - 1][1], Q[i + 1][0], Q[i + 1][1], min)) { Q.splice(i, 1); i--; weg = true; continue; }
+        // twee knikken achter elkaar (een blokje om): allebei weg als dat kan
+        if (i < Q.length - 2 && hoek(Q[i], Q[i + 1], Q[i + 2]) >= 65 && zichtF(R, Q[i - 1][0], Q[i - 1][1], Q[i + 2][0], Q[i + 2][1], min)) { Q.splice(i, 2); i--; weg = true; }
+      }
+    }
+    return Q;
+  }
   // rechts houden in geulen: elk recht stuk naar het midden van de stuurboordhelft schuiven
   function rechtsHouden(R, P, min, kx, ky) {
     if (P.length < 2) return P;
@@ -398,6 +420,7 @@
               if (Math.min(l1, l2) < 250 && zichtF(R, p0[0], p0[1], p2[0], p2[1], min)) { kortXY.splice(q2, 1); q2--; }
             }
           }
+          kortXY = knikkenWeg(R, kortXY, min, kx, ky);
           var lijn = [[A.lat, A.lon]].concat(kortXY.map(function (q) { return [IDX.lat1 - (q[1] + y0) * IDX.dy, IDX.lon0 + (q[0] + x0) * IDX.dx]; })).concat([[B.lat, B.lon]]);
           // ondiepste punt langs het pad
           var ond = 99, ondP = null, betond = 0, dammen = [];
