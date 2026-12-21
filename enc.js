@@ -467,6 +467,9 @@
     if (beste) L.popup({ maxWidth: 260 }).setLatLng([beste.lat, beste.lon]).setContent(infoHtml(beste, bc)).openOn(map);
   }
 
+  // tekenfuncties ook voor de Inland ENC-laag Waddenzee (enc-ml.js)
+  window.EncTeken = { boei: tekenBoei, baken: tekenBaken, licht: tekenLicht, wrak: tekenWrak, obstakel: tekenObstakel, info: infoHtml };
+
   // ── aan/uit ──
   function werkLaagBij() {
     ENC.aan = ENC.zee || ENC.binnen;

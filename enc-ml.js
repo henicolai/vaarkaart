@@ -37,15 +37,42 @@
   }
   const VLAK = new Set(['DEPARE', 'DRGARE', 'LNDARE', 'UNSARE', 'SLCONS', 'DAMCON', 'PONTON', 'BRIDGE', 'FAIRWY', 'WRECKS', 'OBSTRN']);
   const LIJN = new Set(['DEPCNT', 'COALNE', 'SLCONS', 'DAMCON', 'PONTON', 'BRIDGE', 'NAVLNE', 'RECTRC', 'FERYRT']);
+  // ── boeien, bakens, lichten, wrakken en obstakels: zelfde symbolen als de gewone ENC-laag (enc.js) ──
+  const PUNT = /^(BOY|BCN|LIGHTS$|LITFLT$|LITVES$|WRECKS$|OBSTRN$|UWTROC$)/;
+  const ICOON = {};
+  function icoonNaam(f) {
+    const p = f.p, n = 'ienc|' + [f.c, p.COLOUR, p.COLPAT, p.BOYSHP, p.CATCAM, p.CATWRK, f.c === 'WRECKS' && p.VALSOU < 10 ? 1 : 0].join('|');
+    if (!ICOON[n]) ICOON[n] = f;
+    return n;
+  }
+  function iconenBij(gl, pt) {
+    const T = window.EncTeken; if (!T) return;
+    for (const n of new Set(pt.map(x => x.properties.ic))) {
+      if (gl.hasImage(n)) continue;
+      const f = ICOON[n], c = f.c, k = document.createElement('canvas'), B = 72;   // vak van 72 px, het punt in het midden
+      k.width = k.height = B * 2;
+      const g = k.getContext('2d'); g.scale(2, 2);
+      const teken = c.startsWith('BOY') ? T.boei : c.startsWith('BCN') ? T.baken : c === 'WRECKS' ? T.wrak : c === 'OBSTRN' || c === 'UWTROC' ? T.obstakel : T.licht;
+      teken(g, f, B / 2, B / 2);
+      // lege rand eraf (symmetrisch), zodat een symbool niet te veel dieptecijfers verdringt
+      const a = g.getImageData(0, 0, B * 2, B * 2).data; let rx = 2, ry = 2;
+      for (let y = 0; y < B * 2; y++) for (let x = 0; x < B * 2; x++) if (a[(y * B * 2 + x) * 4 + 3]) { rx = Math.max(rx, Math.abs(x - B) + 1); ry = Math.max(ry, Math.abs(y - B) + 1); }
+      gl.addImage(n, g.getImageData(B - rx, B - ry, rx * 2, ry * 2), { pixelRatio: 2 });
+    }
+  }
   function omzetten(o) {
-    const q = o.q || 0, vl = [], ln = [], snd = [];
+    const q = o.q || 0, vl = [], ln = [], snd = [], pt = [];
     for (const x of o.f) {
       const c = x[0], t = x[1], p = x[3] || {}, pr = { c };
       if (p.DRVAL1 != null) pr.d1 = +p.DRVAL1;
       if (p.DRVAL2 != null) pr.d2 = +p.DRVAL2;
       if (p.VALDCO != null) pr.v = +p.VALDCO;
       if (p.OBJNAM) pr.naam = p.OBJNAM;
-      if (t === 1 && LIJN.has(c)) ln.push({ type: 'Feature', properties: pr, geometry: { type: 'LineString', coordinates: ringen(x[2], q, true)[0] } });
+      if (t === 0) {
+        if (!PUNT.test(c)) continue;
+        const f = { c, p, lon: x[2][0], lat: x[2][1] }, i = pt.length;
+        pt.push({ type: 'Feature', properties: { c, i, cel: o.n, ic: icoonNaam(f), naam: /^(BOY|BCN)/.test(c) ? p.OBJNAM || '' : '' }, geometry: { type: 'Point', coordinates: x[2] }, f });
+      } else if (t === 1 && LIJN.has(c)) ln.push({ type: 'Feature', properties: pr, geometry: { type: 'LineString', coordinates: ringen(x[2], q, true)[0] } });
       else if (t === 2 && VLAK.has(c)) vl.push({ type: 'Feature', properties: pr, geometry: { type: 'Polygon', coordinates: ringen(x[2], q, false) } });
     }
     const a = o.snd || [];
@@ -54,7 +81,7 @@
       const heel = Math.floor(Math.abs(d)), dec = Math.round((Math.abs(d) - heel) * 10);
       snd.push({ type: 'Feature', properties: { d, t: (d < 0 ? '-' : '') + heel + (dec && heel < 31 ? ',' + dec : '') }, geometry: { type: 'Point', coordinates: [a[i], a[i + 1]] } });
     }
-    return { vl, ln, snd, d: o.d, n: o.n };
+    return { vl, ln, snd, pt, d: o.d, n: o.n, ed: o.ed, up: o.up };
   }
   function laadCel(e) {
     if (CEL[e.n]) return Promise.resolve(CEL[e.n]);
@@ -89,7 +116,8 @@
       sources: {
         vlak: { type: 'geojson', data: leeg, attribution: 'Inland ENC © Rijkswaterstaat' },
         lijn: { type: 'geojson', data: leeg },
-        snd: { type: 'geojson', data: leeg }
+        snd: { type: 'geojson', data: leeg },
+        pt: { type: 'geojson', data: leeg }
       },
       layers: [
         { id: 'diepte', type: 'fill', source: 'vlak', filter: isC('DEPARE', 'DRGARE'), paint: { 'fill-color': dieptekleur(g), 'fill-opacity': 0.88, 'fill-antialias': false } },
@@ -106,9 +134,16 @@
         { id: 'kust', type: 'line', source: 'lijn', filter: isC('COALNE'), paint: { 'line-color': '#3b3113', 'line-width': 1 } },
         { id: 'dam', type: 'line', source: 'lijn', filter: isC('SLCONS', 'DAMCON', 'PONTON'), paint: { 'line-color': '#1f1f1f', 'line-width': 1.4 } },
         { id: 'lijnen', type: 'line', source: 'lijn', filter: isC('NAVLNE', 'RECTRC', 'FERYRT'), paint: { 'line-color': '#333', 'line-width': 0.9, 'line-dasharray': [6, 3] } },
-        { id: 'dieptecijfers', type: 'symbol', source: 'snd', minzoom: 13,
-          layout: { 'text-field': ['get', 't'], 'text-size': ['interpolate', ['linear'], ['zoom'], 13, 9, 17, 12], 'text-font': ['Open Sans Regular'], 'text-padding': 2 },
-          paint: { 'text-color': ['case', ['<', ['get', 'd'], 0], '#56662a', ['<', ['get', 'd'], g], '#b03a2e', '#1a2a3a'], 'text-halo-color': 'rgba(255,255,255,0.75)', 'text-halo-width': 1 } }
+        { id: 'dieptecijfers', type: 'symbol', source: 'snd', minzoom: 12,   // MapLibre-zoom 12 = zoom 13 in de app
+          layout: { 'text-field': ['get', 't'], 'text-size': ['interpolate', ['linear'], ['zoom'], 12, 9, 17, 12], 'text-font': ['Open Sans Regular'], 'text-padding': 2 },
+          paint: { 'text-color': ['case', ['<', ['get', 'd'], 0], '#56662a', ['<', ['get', 'd'], g], '#b03a2e', '#1a2a3a'], 'text-halo-color': 'rgba(255,255,255,0.75)', 'text-halo-width': 1 } },
+        { id: 'punt-overig', type: 'symbol', source: 'pt', minzoom: 11, filter: ['!', ['in', ['slice', ['get', 'c'], 0, 3], ['literal', ['BOY', 'BCN']]]],
+          layout: { 'icon-image': ['get', 'ic'], 'icon-allow-overlap': true } },
+        { id: 'boeinaam', type: 'symbol', source: 'pt', minzoom: 13, filter: ['!=', ['get', 'naam'], ''],
+          layout: { 'text-field': ['get', 'naam'], 'text-size': 11, 'text-font': ['Open Sans Regular'], 'text-anchor': 'left', 'text-offset': [0.8, -0.4] },
+          paint: { 'text-color': '#111', 'text-halo-color': 'rgba(255,255,255,0.9)', 'text-halo-width': 1.5 } },
+        { id: 'boei', type: 'symbol', source: 'pt', minzoom: 10, filter: ['in', ['slice', ['get', 'c'], 0, 3], ['literal', ['BOY', 'BCN']]],
+          layout: { 'icon-image': ['get', 'ic'], 'icon-allow-overlap': true, 'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.55, 13, 1] } }
       ]
     };
   }
@@ -124,11 +159,13 @@
     const lijst = map.getZoom() >= MINZOOM ? cellenNu(map).slice(0, 6) : [];
     const cellen = await Promise.all(lijst.map(laadCel));
     if (nr !== volgnr || !aan) return;
-    const vl = [], ln = [], snd = [];
-    cellen.forEach(c => { if (c) { vl.push(...c.vl); ln.push(...c.ln); snd.push(...c.snd); } });
+    const vl = [], ln = [], snd = [], pt = [];
+    cellen.forEach(c => { if (c) { for (const f of c.vl) vl.push(f); for (const f of c.ln) ln.push(f); for (const f of c.snd) snd.push(f); for (const f of c.pt) pt.push(f); } });
     gl.getSource('vlak').setData({ type: 'FeatureCollection', features: vl });
     gl.getSource('lijn').setData({ type: 'FeatureCollection', features: ln });
     gl.getSource('snd').setData({ type: 'FeatureCollection', features: snd });
+    iconenBij(gl, pt);
+    gl.getSource('pt').setData({ type: 'FeatureCollection', features: pt.map(x => ({ type: 'Feature', properties: x.properties, geometry: x.geometry })) });
     window._iencCellen = cellen.filter(Boolean).map(c => c.n + ' (' + c.d + ')');
   }
   function plan() { clearTimeout(wacht); wacht = setTimeout(ververs, 200); }
@@ -144,6 +181,15 @@
   function klik(e) {
     if (!aan || !laag || !laag.getMaplibreMap || window._routeKlik > Date.now() - 400) return;
     const gl = laag.getMaplibreMap(); if (!gl) return;
+    // eerst een boei, baken, licht of wrak onder de vinger
+    if (window.EncTeken && map.getZoom() >= MINZOOM) {
+      let beste = null, bd = 18;
+      const tik = map.latLngToContainerPoint(e.latlng);
+      cellenNu(map).forEach(c => { const cel = CEL[c.n]; if (cel) cel.pt.forEach(x => {
+        const d = tik.distanceTo(map.latLngToContainerPoint([x.f.lat, x.f.lon])) + (/^(BOY|BCN)/.test(x.f.c) ? 0 : 0.5);
+        if (d < bd) { bd = d; beste = [x.f, cel]; } }); });
+      if (beste) { L.popup({ maxWidth: 260 }).setLatLng([beste[0].lat, beste[0].lon]).setContent(window.EncTeken.info(beste[0], beste[1])).openOn(map); return; }
+    }
     const pt = map.latLngToContainerPoint(e.latlng);
     const f = gl.queryRenderedFeatures([pt.x, pt.y], { layers: ['diepte'] })[0];
     if (!f || f.properties.d1 == null) return;
