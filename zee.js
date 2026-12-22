@@ -6,12 +6,23 @@
   var VEILIG = 0.3;    // m kielspeling
   var MAXCEL = 6e6;
 
-  var BOEIEN = null, boeienLaden = null;
+  var BOEIEN = null, boeienLaden = null, VOORKEUR = [];
+  // Aanbevolen vaarwater voor jachten: de route volgt deze boeienreeks liever dan het hoofdvaarwater van de beroepsvaart.
+  // Westerschelde: "onderlangs" door het Vaarwater langs Hoofdplaat (VH-boeien) tussen Breskens en Terneuzen.
+  var AANBEVOLEN = [
+    { serie: 'VH', bb: [51.35, 3.50, 51.45, 3.75], naam: 'Vaarwater langs Hoofdplaat' }
+  ];
   function boeien() {
     if (BOEIEN) return Promise.resolve(BOEIEN);
     if (!boeienLaden) boeienLaden = fetch('data/betonning.json?d=' + new Date().toISOString().slice(0, 10)).then(function (r) { return r.ok ? r.json() : { boeien: [] }; })
       .then(function (d) {   // alleen effen rode en groene lateraalboeien/-bakens
         BOEIEN = d.boeien.filter(function (b) { return b[4] === '3' || b[4] === '4'; }).map(function (b) { return [b[0], b[1], b[4] === '3' ? 'R' : 'G']; });
+        // aanbevolen routes voor de recreatievaart: lijn door de boeien van die serie (west naar oost)
+        VOORKEUR = AANBEVOLEN.map(function (a) {
+          var p = d.boeien.filter(function (b) { return b[2] && b[2].split(' ')[0] === a.serie && b[0] > a.bb[0] && b[1] > a.bb[1] && b[0] < a.bb[2] && b[1] < a.bb[3]; })
+            .map(function (b) { return [b[0], b[1]]; }).sort(function (x, y) { return x[1] - y[1]; });
+          return p;
+        }).filter(function (p) { return p.length > 1; });
         return BOEIEN;
       }).catch(function () { BOEIEN = []; return BOEIEN; });
     return boeienLaden;
@@ -207,7 +218,8 @@
     var S = s[1] * w + s[0], E = e[1] * w + e[0], ex = e[0], ey = e[1], H = new Heap();
     var dg = Math.sqrt(kx * kx + ky * ky);
     var di = [1, -1, 0, 0, 1, 1, -1, -1], dj = [0, 0, 1, -1, 1, -1, 1, -1], dl = [kx, kx, ky, ky, dg, dg, dg, dg];
-    function heur(i, j) { var a = Math.abs(i - ex) * kx, b = Math.abs(j - ey) * ky; return 0.55 * Math.sqrt(a * a + b * b); }
+    var hf = R.V ? 0.15 : 0.55;   // nooit meer schatten dan de goedkoopste cel kost, anders worden omwegen via aanbevolen vaarwater niet gevonden
+    function heur(i, j) { var a = Math.abs(i - ex) * kx, b = Math.abs(j - ey) * ky; return hf * Math.sqrt(a * a + b * b); }
     g[S] = 0; H.push(S, heur(s[0], s[1]));
     var stappen = 0;
     while (H.n.length) {
@@ -226,6 +238,7 @@
         var f = R.F[n], fac = 1;
         if (dam) fac = 40;
         else if (f & 16) fac = 3;            // ingetekende sluis-/havendoorgang: alleen als het moet, niet als binnendoorweg door een stad
+        else if (R.V && R.V[n]) fac = 0.15;  // aanbevolen vaarwater voor jachten (bijv. onderlangs langs Hoofdplaat)
         else if (f & 32) fac = 0.55;         // binnen de betonning (tussen rode en groene boeien)
         else if (f & 4) fac = 0.8;           // nabij boei/baken
         else if (f & 3) fac = 0.85;     // vaargeul / gebaggerd
@@ -480,6 +493,27 @@
       return zeeRouteM(A, B, boot, 0.4).catch(function () { return r; });
     });
   };
+  // cellen binnen ~200 m van een aanbevolen route
+  function voorkeurMasker(R, x0, y0, kx, ky) {
+    if (!VOORKEUR.length) return null;
+    var V = new Uint8Array(R.w * R.h), r = 200, rx = Math.ceil(r / kx), ry = Math.ceil(r / ky), iets = false;
+    VOORKEUR.forEach(function (p) {
+      for (var i = 0; i < p.length - 1; i++) {
+        var ax = (p[i][1] - IDX.lon0) / IDX.dx - x0, ay = (IDX.lat1 - p[i][0]) / IDX.dy - y0;
+        var bx = (p[i + 1][1] - IDX.lon0) / IDX.dx - x0, by = (IDX.lat1 - p[i + 1][0]) / IDX.dy - y0;
+        var n = Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay)) * 2) + 1;
+        for (var k = 0; k <= n; k++) {
+          var cx = Math.round(ax + (bx - ax) * k / n), cy = Math.round(ay + (by - ay) * k / n);
+          for (var dy = -ry; dy <= ry; dy++) for (var dx = -rx; dx <= rx; dx++) {
+            var x = cx + dx, y = cy + dy;
+            if (x < 0 || y < 0 || x >= R.w || y >= R.h) continue;
+            if ((dx * kx) * (dx * kx) + (dy * ky) * (dy * ky) <= r * r) { V[y * R.w + x] = 1; iets = true; }
+          }
+        }
+      }
+    });
+    return iets ? V : null;
+  }
   function zeeRouteM(A, B, boot, marge) {
     return Promise.all([index(), boeien()]).then(function () {
       var ax = gx(A.lon), ay = gy(A.lat), bx = gx(B.lon), by = gy(B.lat);
@@ -487,6 +521,7 @@
       var x0 = Math.min(ax, bx) - mx, x1 = Math.max(ax, bx) + mx, y0 = Math.min(ay, by) - my, y1 = Math.max(ay, by) + my;
       return raster(x0, y0, x1, y1).then(function (R) {
         var kx = IDX.dx * 111320 * Math.cos(((A.lat + B.lat) / 2) * Math.PI / 180), ky = IDX.dy * 111320;
+        R.V = voorkeurMasker(R, x0, y0, kx, ky);
         var standen = [0, 0.5, 1, 1.5, 2, 2.5, 3];
         for (var t = 0; t < standen.length; t++) {
           var nodig = boot.diepgang + VEILIG + MARGE - standen[t];
