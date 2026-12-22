@@ -12,6 +12,17 @@
   var AANBEVOLEN = [
     { serie: 'VH', bb: [51.35, 3.50, 51.45, 3.75], naam: 'Vaarwater langs Hoofdplaat' }
   ];
+  // BRTN (basisrecreatietoervaartnet, Rijkswaterstaat): de route volgt deze vaarwegen liever
+  var BRTN = null, brtnLaden = null;
+  function brtn() {
+    if (BRTN) return Promise.resolve(BRTN);
+    if (!brtnLaden) brtnLaden = fetch('data/brtn.json?m=' + new Date().toISOString().slice(0, 7)).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        BRTN = (d && d.v || []).map(function (x) { var c = x[2], p = []; for (var i = 0; i < c.length; i += 2) p.push([c[i + 1], c[i]]); return p; });
+        return BRTN;
+      }).catch(function () { BRTN = []; return BRTN; });
+    return brtnLaden;
+  }
   function boeien() {
     if (BOEIEN) return Promise.resolve(BOEIEN);
     if (!boeienLaden) boeienLaden = fetch('data/betonning.json?d=' + new Date().toISOString().slice(0, 10)).then(function (r) { return r.ok ? r.json() : { boeien: [] }; })
@@ -238,7 +249,8 @@
         var f = R.F[n], fac = 1;
         if (dam) fac = 40;
         else if (f & 16) fac = 3;            // ingetekende sluis-/havendoorgang: alleen als het moet, niet als binnendoorweg door een stad
-        else if (R.V && R.V[n]) fac = 0.15;  // aanbevolen vaarwater voor jachten (bijv. onderlangs langs Hoofdplaat)
+        else if (R.V && R.V[n] === 2) fac = 0.15;   // aanbevolen vaarwater voor jachten (bijv. onderlangs langs Hoofdplaat)
+        else if (R.V && R.V[n] === 1) fac = 0.45;   // BRTN-vaarweg (basisrecreatietoervaartnet)  // aanbevolen vaarwater voor jachten (bijv. onderlangs langs Hoofdplaat)
         else if (f & 32) fac = 0.55;         // binnen de betonning (tussen rode en groene boeien)
         else if (f & 4) fac = 0.8;           // nabij boei/baken
         else if (f & 3) fac = 0.85;     // vaargeul / gebaggerd
@@ -495,27 +507,36 @@
   };
   // cellen binnen ~200 m van een aanbevolen route
   function voorkeurMasker(R, x0, y0, kx, ky) {
-    if (!VOORKEUR.length) return null;
-    var V = new Uint8Array(R.w * R.h), r = 200, rx = Math.ceil(r / kx), ry = Math.ceil(r / ky), iets = false;
-    VOORKEUR.forEach(function (p) {
+    if (!VOORKEUR.length && !(BRTN && BRTN.length)) return null;
+    var V = new Uint8Array(R.w * R.h), iets = false;
+    function lijn(p, r, waarde) {
+      var rx = Math.ceil(r / kx), ry = Math.ceil(r / ky);
       for (var i = 0; i < p.length - 1; i++) {
         var ax = (p[i][1] - IDX.lon0) / IDX.dx - x0, ay = (IDX.lat1 - p[i][0]) / IDX.dy - y0;
         var bx = (p[i + 1][1] - IDX.lon0) / IDX.dx - x0, by = (IDX.lat1 - p[i + 1][0]) / IDX.dy - y0;
         var n = Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay)) * 2) + 1;
         for (var k = 0; k <= n; k++) {
           var cx = Math.round(ax + (bx - ax) * k / n), cy = Math.round(ay + (by - ay) * k / n);
+          if (cx < -rx || cy < -ry || cx >= R.w + rx || cy >= R.h + ry) continue;
           for (var dy = -ry; dy <= ry; dy++) for (var dx = -rx; dx <= rx; dx++) {
             var x = cx + dx, y = cy + dy;
             if (x < 0 || y < 0 || x >= R.w || y >= R.h) continue;
-            if ((dx * kx) * (dx * kx) + (dy * ky) * (dy * ky) <= r * r) { V[y * R.w + x] = 1; iets = true; }
+            if ((dx * kx) * (dx * kx) + (dy * ky) * (dy * ky) <= r * r && V[y * R.w + x] < waarde) { V[y * R.w + x] = waarde; iets = true; }
           }
         }
       }
+    }
+    // BRTN-vaarwegen (alleen stukken binnen dit raster)
+    var lat0 = IDX.lat1 - (y0 + R.h) * IDX.dy, lat1 = IDX.lat1 - y0 * IDX.dy, lon0 = IDX.lon0 + x0 * IDX.dx, lon1 = IDX.lon0 + (x0 + R.w) * IDX.dx;
+    (BRTN || []).forEach(function (p) {
+      if (!p.some(function (q) { return q[0] > lat0 && q[0] < lat1 && q[1] > lon0 && q[1] < lon1; })) return;
+      lijn(p, 150, 1);
     });
+    VOORKEUR.forEach(function (p) { lijn(p, 200, 2); });
     return iets ? V : null;
   }
   function zeeRouteM(A, B, boot, marge) {
-    return Promise.all([index(), boeien()]).then(function () {
+    return Promise.all([index(), boeien(), brtn()]).then(function () {
       var ax = gx(A.lon), ay = gy(A.lat), bx = gx(B.lon), by = gy(B.lat);
       var mx = Math.round(marge / IDX.dx), my = Math.round(marge / IDX.dy);
       var x0 = Math.min(ax, bx) - mx, x1 = Math.max(ax, bx) + mx, y0 = Math.min(ay, by) - my, y1 = Math.max(ay, by) + my;

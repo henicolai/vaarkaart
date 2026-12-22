@@ -968,6 +968,14 @@
       </div>
 
       <div class="toggle-row">
+        <span class="toggle-label">Recreatietoervaartnet (BRTN)</span>
+        <label class="toggle">
+          <input type="checkbox" id="toggle-brtn" onchange="toggleBrtn(this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-row">
         <span class="toggle-label">Marrekrite-ligplaatsen</span>
         <label class="toggle">
           <input type="checkbox" id="toggle-marrekrite" onchange="toggleMarrekrite(this.checked)">
@@ -7848,8 +7856,9 @@ function aisSchakel(fn, zet) {
 }
 </script>
 <script src="ais.js?v=7"></script>
-<script src="zee.js?v=29"></script>
+<script src="zee.js?v=30"></script>
 <script src="enc-ml.js?v=11"></script>
+<script src="brtn.js?v=1"></script>
 <script src="route.js?v=25"></script>
 <script src="bediening.js?v=2"></script>
 <script>
@@ -8066,6 +8075,6 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW', e)));
 }
 </script>
-<script src="layout.js?v=51"></script>
+<script src="layout.js?v=52"></script>
 </body>
 </html>
