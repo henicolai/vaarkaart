@@ -25,6 +25,7 @@
     { serie: 'BB', naam: 'Blauwe Balg', bb: [53.40, 5.58, 53.43, 5.62] },
     { serie: 'MG', naam: 'Molengat', bb: [53.40, 5.66, 53.44, 5.77] },
     { serie: 'VH', naam: 'Vaarwater van de Zwarte Haan', bb: [53.33, 5.57, 53.395, 5.705] },
+    { serie: 'AD', naam: 'Vaarwater langs de Afsluitdijk', bb: [52.94, 5.04, 53.05, 5.25] },
     { serie: 'R', naam: 'Reegeul Ameland', bb: [53.428, 5.762, 53.436, 5.778], af: 35, altijd: true, plaat: [[53.4283, 5.7672, 53.4345, 5.7830], [53.4298, 5.7600, 53.4345, 5.7672]], uitloop: ['R 11', 'R 13', 'R 15', 'R 17', 'R 19', 'R 21'] }
   ], GEULLIJN = [];
   function geulLijn(g, B) {
@@ -209,6 +210,62 @@
   function diepte(code) { return (code - 1) / 10 - 5; }
 
   // raster voor een gebied laden: {x0,y0,w,h,D,F}
+  // Afsluitdijk: op deze lijnen is geen doorvaart, ook al lopen de havens of spuikommen in het raster in elkaar over.
+  // Alleen de Stevinsluis (Den Oever) en de Lorentzsluizen (Kornwerderzand) blijven open.
+  var DICHT = [
+    // Breezanddijk: Waddenhaven en IJsselmeerhaven liggen rug aan rug, zonder sluis
+    [[53.0140, 5.1935], [53.0165, 5.1985], [53.0183, 5.2022], [53.0195, 5.2046], [53.0212, 5.2085], [53.0235, 5.2130], [53.0262, 5.2175]],
+    // Den Oever: uitwateringssluizen en de dam tussen spuikom en Stevinsluis
+    [[52.9384, 5.0500], [52.9373, 5.0478], [52.9364, 5.0460], [52.9354, 5.0441], [52.9345, 5.0446], [52.9331, 5.0458], [52.9318, 5.0482], [52.9306, 5.0493]],
+    // Den Oever: het land ten westen van de Stevinsluis
+    [[52.9336, 5.0370], [52.9325, 5.0415], [52.9312, 5.0438], [52.9300, 5.0453], [52.9285, 5.0465]],
+    // Kornwerderzand: uitwateringssluizen en de dam tussen spuikom en Lorentzsluizen
+    [[53.0727, 5.3235], [53.0733, 5.3300], [53.0741, 5.3322], [53.0720, 5.3332], [53.0699, 5.3342], [53.0680, 5.3350], [53.0662, 5.3356]]
+  ];
+  // hartlijn van de Afsluitdijk: punten aan weerszijden horen niet bij elkaar
+  var DIJK = [[52.9345, 5.0418], [52.9487, 5.0700], [52.9943, 5.1570], [53.0140, 5.1935], [53.0262, 5.2175], [53.0333, 5.2306], [53.0465, 5.2567], [53.0606, 5.2828], [53.0702, 5.3089], [53.0725, 5.3220], [53.0741, 5.3349], [53.0752, 5.3430], [53.0790, 5.3600]];
+  function overDijk(a, b) {
+    var z = function (p, q, r) { return (q[1] - p[1]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[1] - p[1]); };
+    for (var i = 0; i < DIJK.length - 1; i++) {
+      var c = DIJK[i], d = DIJK[i + 1];
+      if (z(a, b, c) * z(a, b, d) < 0 && z(c, d, a) * z(c, d, b) < 0) return true;
+    }
+    return false;
+  }
+  window.vrOverDijk = overDijk;
+  // vaarlijn door buitenhaven, bruggen en kolk van de schutsluizen in de Afsluitdijk (hartlijn uit het vaarwegennet)
+  var SLUISLIJN = [
+    [[52.9406, 5.0408], [52.9390, 5.0387], [52.9373, 5.0379], [52.9355, 5.0405], [52.9345, 5.0418], [52.9331, 5.0434], [52.9320, 5.0452], [52.9314, 5.0461], [52.9303, 5.0475], [52.9275, 5.0504], [52.9259, 5.0505]],
+    [[53.0836, 5.3361], [53.0796, 5.3348], [53.0780, 5.3335], [53.0754, 5.3344], [53.0741, 5.3349], [53.0699, 5.3367], [53.0683, 5.3373], [53.0660, 5.3382], [53.0650, 5.3389], [53.0643, 5.3402], [53.0640, 5.3429]]
+  ];
+  // schutsluizen in de Afsluitdijk: een schutting telt bij het vergelijken van routes als 8 km omvaren (wachten, schutten, brug)
+  var SCHUT = [[52.9314, 5.0461], [53.0692, 5.3370]];
+  function schuttingen(lijn) {
+    var n = 0, vorig = {};
+    for (var i = 1; i < lijn.length; i++) SCHUT.forEach(function (s, si) {
+      var K = 67000, vx = (lijn[i][1] - lijn[i - 1][1]) * K, vy = (lijn[i][0] - lijn[i - 1][0]) * 111320, wx = (s[1] - lijn[i - 1][1]) * K, wy = (s[0] - lijn[i - 1][0]) * 111320;
+      var t = (vx * wx + vy * wy) / (vx * vx + vy * vy || 1);
+      if (t >= 0 && t < 1 && Math.hypot(wx - t * vx, wy - t * vy) < 120) { if (vorig[si] == null || i - vorig[si] > 4) n++; vorig[si] = i; }   // aansluitende lijnstukjes in dezelfde kolk tellen als één
+    });
+    return n;
+  }
+  function dijkDicht(x0, y0, w, h, D, F, Bd) {
+    DICHT.forEach(function (L) {
+      for (var i = 0; i < L.length - 1; i++) {
+        var ax = (L[i][1] - IDX.lon0) / IDX.dx - x0, ay = (IDX.lat1 - L[i][0]) / IDX.dy - y0;
+        var bx = (L[i + 1][1] - IDX.lon0) / IDX.dx - x0, by = (IDX.lat1 - L[i + 1][0]) / IDX.dy - y0;
+        var n = Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay)) * 2) + 1;
+        for (var k = 0; k <= n; k++) {
+          var x = Math.floor(ax + (bx - ax) * k / n), y = Math.floor(ay + (by - ay) * k / n);
+          [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
+            var i2 = x + d[0], j2 = y + d[1];
+            if (i2 < 0 || j2 < 0 || i2 >= w || j2 >= h) return;
+            var c = j2 * w + i2; D[c] = 0; F[c] = 0; Bd[c] = 0;
+          });
+        }
+      }
+    });
+  }
   function raster(x0, y0, x1, y1) {
     var w = x1 - x0 + 1, h = y1 - y0 + 1;
     if (w * h > MAXCEL) return Promise.reject(new Error('te groot gebied'));
@@ -226,6 +283,7 @@
           for (var x = ax; x <= bx; x++, src += 4, dst++) { D[dst] = px[src]; F[dst] = px[src + 1]; Bd[dst] = px[src + 2]; }
         }
       });
+      dijkDicht(x0, y0, w, h, D, F, Bd);
       return { x0: x0, y0: y0, w: w, h: h, D: D, F: F, B: Bd };
     });
   }
@@ -277,10 +335,12 @@
         }
       }
     }
+    function plek(p) { return [IDX.lat1 - (p[1] + R.y0 + 0.5) * IDX.dy, IDX.lon0 + (p[0] + R.x0 + 0.5) * IDX.dx]; }
     function kandidaten(P) {
       var m = {};
       for (var j = Math.max(0, P[1] - r); j <= Math.min(h - 1, P[1] + r); j++) for (var i = Math.max(0, P[0] - r); i <= Math.min(w - 1, P[0] + r); i++) {
         var n = j * w + i; if (R.D[n] < min) continue;
+        if (overDijk(plek(P), plek([i, j]))) continue;
         if (!lab[n]) labelVan(n);
         var d = Math.hypot(i - P[0], j - P[1]), L = lab[n];
         if (!m[L] || d < m[L].d) m[L] = { d: d, c: [i, j] };
@@ -327,6 +387,7 @@
         else if (f & 4) fac = 0.8;           // nabij boei/baken
         else if (f & 3) fac = 0.85;     // vaargeul / gebaggerd
         else if (dc < min + 15) fac = 1.25; // krap onder de kiel
+        if (R.MIN0 && R.GF !== 0.6 && dc < R.MIN0 && !dam && !(R.V && (R.V[n] === 4 || R.V[n] === 5))) fac *= 2;   // hier is getij nodig: liever de diepere geul
         var ng = g[c] + dl[k] * fac;
         if (ng < g[n]) { g[n] = ng; van[n] = c; H.push(n, ng + heur(ni, nj)); }
       }
@@ -633,7 +694,7 @@
   // het pad opdelen: in een betonde wadgeul de tonnenlijn zelf nemen, daarbuiten de gewone afwerking
   function metGeulen(R, pad, x0, y0, kx, ky, verwerk) {
     var stuk = [];
-    GEULLIJN.forEach(function (g) {
+    GEULLIJN.concat(SLUISLIJN).forEach(function (g) {
       var L = g.map(function (p) { return [(p[1] - IDX.lon0) / IDX.dx - x0, (IDX.lat1 - p[0]) / IDX.dy - y0]; });
       var een = null, laat = null;
       pad.forEach(function (c, k) {
@@ -643,10 +704,21 @@
           var t = Math.max(0, Math.min(1, (vx * wx + vy * wy) / (vx * vx + vy * vy || 1))), e = Math.hypot(wx - t * vx, wy - t * vy);
           if (e < best) { best = e; pos = i + t; }
         }
-        if (best > 110) return;
+        if (best > (SLUISLIJN.indexOf(g) >= 0 ? 170 : 110)) return;
         if (!een) een = { k: k, pos: pos }; laat = { k: k, pos: pos };
       });
       if (!een || Math.abs(laat.pos - een.pos) < 1.5) return;      // alleen gekruist
+      if (SLUISLIJN.indexOf(g) >= 0) {
+        // helemaal door de buitenhaven varen, geen havendam afsnijden (tenzij de route in de haven begint of eindigt)
+        var heen = laat.pos > een.pos, bij = function (v) {
+          var bk = -1, bd = 1200;
+          pad.forEach(function (c, k) { var e = Math.hypot((c % R.w + 0.5 - v[0]) * kx, (Math.floor(c / R.w) + 0.5 - v[1]) * ky); if (e < bd) { bd = e; bk = k; } });
+          return bk;
+        };
+        var v0 = heen ? 0 : L.length - 1, v1 = heen ? L.length - 1 : 0;
+        if (een.k > 12) { var ka = bij(L[v0]); if (ka >= 0) een = { k: Math.min(ka, een.k), pos: v0 }; }
+        if (laat.k < pad.length - 13) { var kb = bij(L[v1]); if (kb >= 0) laat = { k: Math.max(kb, laat.k), pos: v1 }; }
+      }
       if (g.altijd) [een, laat].forEach(function (q) { if (q.pos < 2) q.pos = 0; });   // smalle havengeul: bij de eerste tonnen erin
       var pt = function (p) { var i = Math.min(L.length - 2, Math.floor(p)), t = p - i; return [L[i][0] + (L[i + 1][0] - L[i][0]) * t, L[i][1] + (L[i + 1][1] - L[i][1]) * t]; };
       var P = [pt(een.pos)], op = laat.pos > een.pos;
@@ -684,6 +756,7 @@
           var se = kies(R, [ax - x0, ay - y0], [bx - x0, by - y0], min, 40);
           if (!se) continue;
           var s = se[0], e = se[1];
+          R.MIN0 = Math.max(1, Math.ceil((boot.diepgang + VEILIG + MARGE + 5) * 10) + 1);   // diepte die zonder getij genoeg is
           R.GF = 0.35;
           var pad = astar(R, s, e, min, kx, ky);
           // betonde wadgeul volgen, tenzij dat meer dan 15% omvaren is
@@ -694,7 +767,7 @@
           }
           if (!pad) continue;
           var bcel = boeiCellen(R, x0, y0, BOEIEN);
-          var verwerk = function (deel) {
+          var verwerkStuk = function (deel, min) {
           // in betonde geulen korte stukken (~3 km), zodat de route de geul volgt en rechts kan houden
           var inGeul = 0; deel.forEach(function (c) { if (R.F[c] & 32) inGeul++; });
           var stapM = Math.min(kx, ky) * 1.2;
@@ -715,6 +788,29 @@
           kortXY = wegVanBoeien(R, kortXY, min, kx, ky, bcel);
           kortXY = knikkenWeg(R, kortXY, min, kx, ky, bcel);
           return kortXY;
+          };
+          // stukken waar het zonder getij diep genoeg is apart afwerken, zodat het gladstrijken daar niet over ondieptes snijdt
+          var verwerk = function (deel) {
+            if (min >= R.MIN0) return verwerkStuk(deel, min);
+            var diepG = function (c) { return Math.max(R.D[c], R.B[c]) >= R.MIN0; }, delen = [], a0 = 0;
+            while (a0 < deel.length) {
+              var dg = diepG(deel[a0]), b0 = a0;
+              while (b0 + 1 < deel.length && diepG(deel[b0 + 1]) === dg) b0++;
+              if (dg && b0 - a0 < 25) dg = false;                      // kort diep stukje: bij de buren
+              var lst = delen[delen.length - 1];
+              if (lst && lst.dg === dg) lst.b = b0; else delen.push({ dg: dg, a: a0, b: b0 });
+              a0 = b0 + 1;
+            }
+            if (delen.length < 2) return verwerkStuk(deel, min);
+            var uit = [];
+            delen.forEach(function (d, i) {
+              var st = deel.slice(d.a, Math.min(deel.length, d.b + 2 - (d.dg ? 1 : 0)));
+              if (!d.dg && i) st.unshift(deel[d.a - 1]);
+              if (st.length < 2) return;
+              var k = verwerkStuk(st, d.dg ? R.MIN0 : min);
+              uit = uit.concat(uit.length ? k.slice(1) : k);
+            });
+            return uit.length > 1 ? uit : verwerkStuk(deel, min);
           };
           var kortXY = metGeulen(R, pad, x0, y0, kx, ky, verwerk);
           var lijn = [[A.lat, A.lon]].concat(kortXY.map(function (q) { return [IDX.lat1 - (q[1] + y0) * IDX.dy, IDX.lon0 + (q[0] + x0) * IDX.dx]; })).concat([[B.lat, B.lon]]);
@@ -740,9 +836,10 @@
             kritiek.push({ s0: s, s: s, tekort: tekort, diepte: d, p: [latOf(j + y0), lonOf(i + x0)] });
           });
           var res = { lijn: lijn, afstand: afst, getij: standen[t], ondiepst: ond, ondiepP: ondP, betond: betond / pad.length, dammen: dammen, kritiek: kritiek };
+          res.telt = afst + schuttingen(lijn) * 8000;
           if (!eerste) { eerste = res; if (window.vrBinnendoor === false || res.getij >= 2.5) return res; continue; }
-          if (standen[t] <= 2.5 && res.afstand < eerste.afstand * 0.85) {   // boven 2,5 m (alleen bij springtij) niet verkiezen
-            res.alternatief = { afstand: eerste.afstand, getij: eerste.getij, lijn: eerste.lijn };
+          if (standen[t] <= 2.5 && res.telt < eerste.telt * 0.85) {   // boven 2,5 m (alleen bij springtij) niet verkiezen
+            res.alternatief = { afstand: eerste.afstand, getij: eerste.getij, lijn: eerste.lijn, sluis: schuttingen(eerste.lijn) };
             return res;
           }
         }

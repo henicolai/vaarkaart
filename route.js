@@ -225,7 +225,9 @@
     uit.zeeM = (uit.zeeM || 0) + r.afstand; uit.betondM = (uit.betondM || 0) + r.afstand * (r.betond || 0);
     uit.getij = Math.max(uit.getij || 0, r.getij);
     if (r.ondiepst < (uit.ondiepst == null ? 99 : uit.ondiepst)) { uit.ondiepst = r.ondiepst; uit.ondiepP = r.ondiepP; }
-    if (r.alternatief) uit.waarsch.push('Deze route gaat binnendoor over het wad en heeft ' + r.getij.toFixed(1).replace('.', ',') + ' m getij nodig (zie de tijvensters). Buitenom, zonder getij, is ' + (r.alternatief.afstand / 1000).toFixed(1).replace('.', ',') + ' km; die kun je kiezen met een tussenpunt op zee.');
+    if (r.alternatief) uit.waarsch.push('Deze route gaat over het wad en heeft ' + r.getij.toFixed(1).replace('.', ',') + ' m getij nodig (zie de tijvensters). ' + (r.alternatief.sluis
+      ? 'Over het IJsselmeer, door de sluizen in de Afsluitdijk en zonder getij, is ' + (r.alternatief.afstand / 1000).toFixed(1).replace('.', ',') + ' km; die kun je kiezen met een tussenpunt op het IJsselmeer.'
+      : 'Buitenom, zonder getij, is ' + (r.alternatief.afstand / 1000).toFixed(1).replace('.', ',') + ' km; die kun je kiezen met een tussenpunt op zee.'));
     (r.dammen || []).forEach(function (p) { uit.waarsch.push('De route gaat bij ' + p[0].toFixed(4) + ', ' + p[1].toFixed(4) + ' over een dam, kade of havenhoofd uit de kaart. Mogelijk is daar een doorgang, maar controleer het.'); });
     return r.lijn;
   }
@@ -323,15 +325,16 @@
       uit.dieptestaat = [];
       ds.geulen.forEach(function (g) {
         if (g.lat == null) return;
-        var q = [g.lat, g.lon], best = 1e9, bs = 0;
+        var q = [g.lat, g.lon], best = 1e9, bs = 0, bp = null;
         for (var i = 1; i < L_.length; i++) {
           var a = L_[i - 1], c = L_[i], m = mpl((a[0] + c[0]) / 2);
           var ax = (c[1] - a[1]) * m, ay = (c[0] - a[0]) * 111320, px = (q[1] - a[1]) * m, py = (q[0] - a[0]) * 111320;
           var l2 = ax * ax + ay * ay, t = l2 ? Math.max(0, Math.min(1, (px * ax + py * ay) / l2)) : 0;
           var d = Math.hypot(px - t * ax, py - t * ay);
-          if (d < best) { best = d; bs = cum[i - 1] + t * Math.sqrt(l2); }
+          if (d < best) { best = d; bs = cum[i - 1] + t * Math.sqrt(l2); bp = [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t]; }
         }
         if (best > 600) return;                                   // geul ligt niet op de route
+        if (bp && window.vrOverDijk && window.vrOverDijk(q, bp)) return;   // andere kant van de Afsluitdijk
         var tekort = b.diepgang + 0.3 - g.d;
         uit.dieptestaat.push({ n: g.n, d: g.d, datum: g.datum, loc: g.loc, p: q, s: bs * schaal });
         if (tekort > 0) uit.kritiek.push({ s: bs * schaal, tekort: tekort, diepte: g.d, p: q, naam: g.n, alat: g.a });
