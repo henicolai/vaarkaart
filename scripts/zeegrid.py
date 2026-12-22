@@ -3,7 +3,7 @@
 Per cel ~55 m. Rood = diepte-code (0 = land/onbekend, anders (diepte+5 m)*10+1, max 250),
 groen = vlaggen (1 vaargeul, 2 gebaggerd, 4 nabij boei/baken, 8 obstakel, 16 sluis/havenpassage, 32 binnen de betonning),
 blauw = diepte-code onder een dunne havendam/kadelijn (alleen nabij start/eind passeerbaar)."""
-import json, os, sys, math
+import re, json, os, sys, math
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -37,7 +37,9 @@ idx = json.load(open(os.path.join(ENC, 'index.json')))
 # zeekaart-cellen (NL*) plus de Inland-ENC van de Waddenzee en Eems (1R7WAD*, 1R7EMS*, Rijkswaterstaat, wekelijks
 # bijgewerkt, dieptevlakken per 0,5 m): die laatste komen als fijnste schaal als laatste en overschrijven alleen waar ze dieptevlakken hebben
 IENC_WAD = ('1R7WAD', '1R7EMS')
-cellen = sorted([c for c in idx if c['n'].startswith('NL') or c['n'].startswith(IENC_WAD)], key=lambda c: (-c['s'], c['n'].startswith(IENC_WAD)))   # grof eerst, fijn overschrijft
+_IENC_RE = re.compile(r'^1R7(WAD|EMS|[5-7][0-9A-Z]{4}I$)')   # Wadden, Eems en Zeeland (met diepte)
+def is_ienc(n): return bool(_IENC_RE.match(n))
+cellen = sorted([c for c in idx if c['n'].startswith('NL') or is_ienc(c['n'])], key=lambda c: (-c['s'], is_ienc(c['n'])))   # grof eerst, fijn overschrijft
 for c in cellen:
     bb = c['bb']
     if bb[2] < LON0 or bb[0] > LON1 or bb[3] < LAT0 or bb[1] > LAT1: continue
@@ -137,7 +139,7 @@ for c in cellen:
             fa[max(0, yi - 3):yi + 4, max(0, xi - 2):xi + 3] |= 4
     # alleen binnen de dekking overschrijven
     Dv = D[y0:y1, x0:x1]; Fv = F[y0:y1, x0:x1]; Bv = B[y0:y1, x0:x1]
-    if c['n'].startswith(IENC_WAD):
+    if is_ienc(c['n']):
         m = m & ((da > 0) | la)          # Inland-ENC: alleen waar een dieptevlak (of land) staat; elders blijft de zeekaart
         Dv[m] = da[m]; Fv[m] |= fa[m]; Bv[m] = np.maximum(Bv[m], ba[m])
     else:

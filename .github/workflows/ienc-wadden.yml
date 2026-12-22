@@ -1,4 +1,4 @@
-name: Inland ENC Waddenzee bijwerken
+name: Inland ENC Waddenzee en Zeeland bijwerken
 on:
   workflow_dispatch:
     inputs:
@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Gereedschap
         run: pip install -q pyogrio shapely numpy pillow scipy
-      - name: Nieuwste Waddenzee-ENC ophalen en omzetten
+      - name: Nieuwste Wadden- en Zeeland-ENC ophalen en omzetten
         id: ienc
         run: python3 scripts/ienc_wadden.py ${{ inputs.forceer && '--forceer' || '' }}
       - name: Dieptegrid routeplanner opnieuw opbouwen
@@ -30,5 +30,5 @@ jobs:
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           git add enc route/zee
-          git diff --cached --quiet || git commit -m "Inland ENC Waddenzee bijgewerkt ($(python3 -c "import json;print(json.load(open('enc/ienc-wadden.json'))['titel'])"))"
+          git diff --cached --quiet || git commit -m "Inland ENC Waddenzee/Zeeland bijgewerkt"
           git pull --rebase -q && git push -q
