@@ -304,7 +304,9 @@
       if (bA && zB) return gemengd(A, sA, B, false).then(function (l) { if (!l) throw new Error('Geen verbinding gevonden van ' + naam(A, ia, n) + ' naar open water.'); return l; });
       if (zA && bB) return gemengd(B, sB, A, true).then(function (l) { if (!l) throw new Error('Geen verbinding gevonden van open water naar ' + naam(B, ia + 1, n) + '.'); return l; });
       var ver = (!bA && !zA) ? naam(A, ia, n) : naam(B, ia + 1, n);
-      throw new Error(ver.charAt(0).toUpperCase() + ver.slice(1) + ' ligt niet aan een vaarweg of open water uit de ENC.');
+      var fw = new Error(ver.charAt(0).toUpperCase() + ver.slice(1) + ' ligt niet aan een vaarweg of open water uit de ENC.');
+      fw.punt = (!bA && !zA) ? ia : ia + 1;
+      throw fw;
     });
   }
 
@@ -346,7 +348,34 @@
   }
 
   // ---- route langs alle punten (start, tussenpunten, eind)
+  // Ligt een punt op het land (een plaatsnaam als Vlissingen of Terneuzen), neem dan de dichtstbijzijnde jachthaven of haven
+  // binnen 5 km die wel aan het water ligt, in plaats van een rechte lijn te tekenen.
+  function havensBij(P, niet) {
+    var L = []; try { L = HAVENS; } catch (e) {}
+    return L.filter(function (h) { return /haven/i.test(h.type || '') && niet.indexOf(h.naam) < 0; })
+      .map(function (h) { return { h: h, d: dist([P.lat, P.lon], [h.lat, h.lon]) }; })
+      .filter(function (x) { return x.d < 5000; }).sort(function (a, b) { return a.d - b.d; });
+  }
   window.vaarRoute = function (punten) {
+    var pt = punten.slice(), orig = punten.slice(), niet = punten.map(function () { return []; }), beurt = 0;
+    function probeer() {
+      return vaarRouteVast(pt).then(function (r) {
+        if (r.fout && r.punt != null && ++beurt < 14) {
+          var i = r.punt; if (pt[i] !== orig[i]) niet[i].push(pt[i].naam);
+          var k = havensBij(orig[i], niet[i])[0];
+          if (k) { pt[i] = { lat: k.h.lat, lon: k.h.lon, naam: k.h.naam }; return probeer(); }
+        }
+        if (!r.fout) pt.forEach(function (p, i) {
+          if (p === orig[i]) return;
+          var nm = naam(orig[i], i, pt.length);
+          r.waarsch.push(nm.charAt(0).toUpperCase() + nm.slice(1) + ' ligt niet aan het water. De route ' + (i === 0 ? 'begint' : i === pt.length - 1 ? 'eindigt' : 'gaat') + ' daarom bij ' + p.naam + ' (' + (dist([orig[i].lat, orig[i].lon], [p.lat, p.lon]) / 1000).toFixed(1).replace('.', ',') + ' km verderop).');
+        });
+        return r;
+      });
+    }
+    return probeer();
+  };
+  function vaarRouteVast(punten) {
     return laad().then(function () {
       var b = boot(), uit = { lijn: [], afstand: 0, bruggen: [], sluizen: [], namen: [], waarsch: [], boot: b, getij: 0, ondiepst: null, kritiek: [] };
       var n = punten.length, p = Promise.resolve();
@@ -356,9 +385,9 @@
       return p.then(function () { return dieptestaatLangs(uit, b); }).then(function () {
         if (uit.geblokkeerd) uit.waarsch.unshift('Er is geen route zonder te lage vaste brug of kabel. Deze route gaat onder een doorvaart door die lager is dan ' + b.hoogte.toFixed(2) + ' m!');
         return uit;
-      }, function (e) { return { fout: e.message }; });
+      }, function (e) { return { fout: e.message, punt: e.punt }; });
     });
-  };
+  }
   // ---- getij-advies: wanneer staat er genoeg water op de ondiepe stukken?
   var IJSSELMEER = [[52.93, 5.03], [53.083, 5.345], [53.0, 5.46], [52.75, 5.92], [52.25, 5.62], [52.3, 4.98], [52.45, 4.98]];
   function inPoly(lat, lon, P) {
