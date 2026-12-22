@@ -18,6 +18,67 @@
   var AANBEVOLEN_LIJN = [
     { naam: 'Oversteek Vlissingen – Vaarwater langs Hoofdplaat (ingang bij VH 2)', p: [[51.4385, 3.6005], [51.4220, 3.5820], [51.4069, 3.5640]] }
   ];
+  // Betonde wadgeulen die de route precies volgt: lijn ~55 m aan de vaarwaterkant van de rode (even) tonnen, in volgorde van
+  // nummer. De tonnen komen uit het dagelijkse boeienbestand, dus de lijn schuift mee als Rijkswaterstaat ze verlegt.
+  var WADGEUL = [
+    { serie: 'O', naam: 'Oosterom', bb: [53.33, 5.23, 53.43, 5.60], aanloop: ['SG 31', 'SG 33'] },
+    { serie: 'BB', naam: 'Blauwe Balg', bb: [53.40, 5.58, 53.43, 5.62] },
+    { serie: 'MG', naam: 'Molengat', bb: [53.40, 5.66, 53.44, 5.77] },
+    { serie: 'VH', naam: 'Vaarwater van de Zwarte Haan', bb: [53.33, 5.57, 53.395, 5.705] },
+    { serie: 'R', naam: 'Reegeul Ameland', bb: [53.428, 5.762, 53.436, 5.778], af: 35, altijd: true, plaat: [[53.4283, 5.7672, 53.4345, 5.7830], [53.4298, 5.7600, 53.4345, 5.7672]], uitloop: ['R 11', 'R 13', 'R 15', 'R 17', 'R 19', 'R 21'] }
+  ], GEULLIJN = [];
+  function geulLijn(g, B) {
+    var t = {}, groen = [], af = g.af || 55, afG = Math.min(45, af);
+    B.forEach(function (b) {
+      if (b[0] < g.bb[0] || b[1] < g.bb[1] || b[0] > g.bb[2] || b[1] > g.bb[3]) return;
+      String(b[2] || '').split('-').forEach(function (d) {
+        var m = d.trim().match(/^([A-Z]+)\s*(\d+)\s*([A-Z]?)$/);
+        if (!m || m[1] !== g.serie) return;
+        if (+m[2] % 2 === 0) t[('000' + m[2]).slice(-3) + m[3]] = [b[0], b[1]];
+        else if (g.uitloop && g.uitloop.indexOf(b[2]) >= 0) return;
+        else if (b[4] === '4' || /-/.test(b[2])) groen.push([b[0], b[1]]);
+      });
+    });
+    var L = Object.keys(t).sort().map(function (k) { return t[k]; });
+    var K = 111320 * Math.cos(g.bb[0] * Math.PI / 180);
+    var P = L.map(function (b, i) {
+      var a = L[Math.max(0, i - 1)], c = L[Math.min(L.length - 1, i + 1)];
+      var ux = (c[1] - a[1]) * K, uy = (c[0] - a[0]) * 111320, l = Math.hypot(ux, uy) || 1;
+      return [b[0] - ux / l * af / 111320, b[1] + uy / l * af / K];
+    });
+    // groene (oneven) tonnen moeten aan de andere kant liggen: anders een punt 45 m aan de vaarwaterkant invoegen
+    groen.forEach(function (q) {
+      var best = 1e9, bi = -1, bt = 0, bz = 0, ex = 0, ey = 0;
+      for (var i = 0; i < P.length - 1; i++) {
+        var vx = (P[i + 1][1] - P[i][1]) * K, vy = (P[i + 1][0] - P[i][0]) * 111320, wx = (q[1] - P[i][1]) * K, wy = (q[0] - P[i][0]) * 111320;
+        var l2 = vx * vx + vy * vy || 1, t0 = (vx * wx + vy * wy) / l2, t = Math.max(i ? 0 : -1e9, Math.min(1, t0)), e = Math.hypot(wx - t * vx, wy - t * vy);
+        if (e < best) { best = e; bi = i; bt = t; bz = vx * wy - vy * wx; ex = vx / Math.sqrt(l2); ey = vy / Math.sqrt(l2); }
+      }
+      if (bi < 0 || best > (bi === 0 && bt < -0.05 ? 700 : 200)) return;
+      var n = [q[0] + ex * afG / 111320, q[1] - ey * afG / K];
+      if (bi === 0 && bt < -0.05) { P.unshift(n); return; }          // groene ton vóór de eerste rode: lijn verlengen
+      if (bz < 0 && best >= 20) return;
+      if (bt < 0.05) P[bi] = n; else if (bt > 0.95) P[bi + 1] = n; else P.splice(bi + 1, 0, n);
+    });
+    // groene tonnen van de uitloop (havengeul) erachter
+    if (g.uitloop) {
+      var U = [P[P.length - 1]].concat(g.uitloop.map(function (n) { return B.filter(function (b) { return b[2] === n && b[0] > g.bb[0] && b[1] > g.bb[1] && b[0] < g.bb[2] && b[1] < g.bb[3]; })[0]; }).filter(Boolean).map(function (b) { return [b[0], b[1]]; }));
+      for (var u = 1; u < U.length; u++) {
+        var va = U[Math.max(1, u - 1)], vb = U[Math.min(U.length - 1, u + 1)], wx2 = (vb[1] - va[1]) * K, wy2 = (vb[0] - va[0]) * 111320, wl = Math.hypot(wx2, wy2) || 1;
+        P.push([U[u][0] + wx2 / wl * 25 / 111320, U[u][1] - wy2 / wl * 25 / K]);
+      }
+    }
+    // groene tonnen van de aanloop (havenmond) ervoor
+    if (g.aanloop) {
+      var V = g.aanloop.map(function (n) { return B.filter(function (b) { return b[2] === n; })[0]; }).filter(Boolean).map(function (b) { return [b[0], b[1]]; });
+      V.push(P[0]);
+      P = V.slice(0, -1).map(function (b, i) {
+        var c = V[i + 1], ux = (c[1] - b[1]) * K, uy = (c[0] - b[0]) * 111320, l = Math.hypot(ux, uy) || 1;
+        return [b[0] + ux / l * 45 / 111320, b[1] - uy / l * 45 / K];
+      }).concat(P);
+    }
+    return P;
+  }
   // BRTN (basisrecreatietoervaartnet, Rijkswaterstaat): de route volgt deze vaarwegen liever
   var BRTN = null, brtnLaden = null;
   function brtn() {
@@ -40,6 +101,7 @@
             .map(function (b) { return [b[0], b[1]]; }).sort(function (x, y) { return x[1] - y[1]; });
           return p;
         }).filter(function (p) { return p.length > 1; }).concat(AANBEVOLEN_LIJN.map(function (a) { return a.p; }));
+        GEULLIJN = WADGEUL.map(function (g) { var l = geulLijn(g, d.boeien); l.altijd = g.altijd; l.plaat = g.plaat; return l; }).filter(function (p) { return p.length > 1; });
         return BOEIEN;
       }).catch(function () { BOEIEN = []; return BOEIEN; });
     return boeienLaden;
@@ -256,6 +318,9 @@
         if (dam) fac = 40;
         else if (f & 16) fac = 3;            // ingetekende sluis-/havendoorgang: alleen als het moet, niet als binnendoorweg door een stad
         else if (R.V && R.V[n] === 2) fac = 0.05;   // aanbevolen vaarwater voor jachten (bijv. onderlangs langs Hoofdplaat)
+        else if (R.V && R.V[n] === 6) fac = 10;     // plaat naast de havengeul
+        else if (R.V && R.V[n] === 5) fac = 0.05;   // smalle havengeul over het wad: altijd volgen
+        else if (R.V && R.V[n] === 4) fac = R.GF || 0.35;    // betonde wadgeul
         else if (R.V && R.V[n] === 1) fac = 0.45;   // BRTN-vaarweg (basisrecreatietoervaartnet)
         else if (R.V && R.V[n] === 3) fac = 2;      // hoofdvaarwater beroepsvaart: liever alleen kruisen  // aanbevolen vaarwater voor jachten (bijv. onderlangs langs Hoofdplaat)
         else if (f & 32) fac = 0.55;         // binnen de betonning (tussen rode en groene boeien)
@@ -514,7 +579,7 @@
   };
   // cellen binnen ~200 m van een aanbevolen route
   function voorkeurMasker(R, x0, y0, kx, ky) {
-    if (!VOORKEUR.length && !(BRTN && BRTN.length) && !MIJD_DIEP.length) return null;
+    if (!VOORKEUR.length && !GEULLIJN.length && !(BRTN && BRTN.length) && !MIJD_DIEP.length) return null;
     var V = new Uint8Array(R.w * R.h), iets = false;
     function lijn(p, r, waarde) {
       var rx = Math.ceil(r / kx), ry = Math.ceil(r / ky);
@@ -540,6 +605,15 @@
       lijn(p, 150, 1);
     });
     VOORKEUR.forEach(function (p) { lijn(p, 200, 2); });
+    GEULLIJN.forEach(function (p) { lijn(p, 70, p.altijd ? 5 : 4); });
+    // droogvallende plaat naast een smalle havengeul: niet afsnijden, ook niet bij hoogwater
+    GEULLIJN.forEach(function (p) {
+      (p.plaat || []).forEach(function (pl) {
+      var j0 = Math.max(0, Math.floor((IDX.lat1 - pl[2]) / IDX.dy - y0)), j1 = Math.min(R.h - 1, Math.ceil((IDX.lat1 - pl[0]) / IDX.dy - y0));
+      var i0 = Math.max(0, Math.floor((pl[1] - IDX.lon0) / IDX.dx - x0)), i1 = Math.min(R.w - 1, Math.ceil((pl[3] - IDX.lon0) / IDX.dx - x0));
+      for (var j = j0; j <= j1; j++) for (var i = i0; i <= i1; i++) if (!V[j * R.w + i]) { V[j * R.w + i] = 6; iets = true; }
+      });
+    });
     // hoofdvaarwater: diep water (> 10 m) in deze gebieden markeren met 3 (zwaarder), behalve waar al een voorkeur ligt
     MIJD_DIEP.forEach(function (m) {
       var y0m = Math.max(0, Math.floor((IDX.lat1 - m.bb[2]) / IDX.dy - y0)), y1m = Math.min(R.h - 1, Math.ceil((IDX.lat1 - m.bb[0]) / IDX.dy - y0));
@@ -550,6 +624,47 @@
       }
     });
     return iets ? V : null;
+  }
+  function padLengte(R, pad, kx, ky) {
+    var l = 0;
+    for (var i = 1; i < pad.length; i++) { var a = pad[i - 1], b = pad[i]; l += Math.hypot((b % R.w - a % R.w) * kx, (Math.floor(b / R.w) - Math.floor(a / R.w)) * ky); }
+    return l;
+  }
+  // het pad opdelen: in een betonde wadgeul de tonnenlijn zelf nemen, daarbuiten de gewone afwerking
+  function metGeulen(R, pad, x0, y0, kx, ky, verwerk) {
+    var stuk = [];
+    GEULLIJN.forEach(function (g) {
+      var L = g.map(function (p) { return [(p[1] - IDX.lon0) / IDX.dx - x0, (IDX.lat1 - p[0]) / IDX.dy - y0]; });
+      var een = null, laat = null;
+      pad.forEach(function (c, k) {
+        var x = c % R.w + 0.5, y = Math.floor(c / R.w) + 0.5, best = 1e9, pos = 0;
+        for (var i = 0; i < L.length - 1; i++) {
+          var vx = (L[i + 1][0] - L[i][0]) * kx, vy = (L[i + 1][1] - L[i][1]) * ky, wx = (x - L[i][0]) * kx, wy = (y - L[i][1]) * ky;
+          var t = Math.max(0, Math.min(1, (vx * wx + vy * wy) / (vx * vx + vy * vy || 1))), e = Math.hypot(wx - t * vx, wy - t * vy);
+          if (e < best) { best = e; pos = i + t; }
+        }
+        if (best > 110) return;
+        if (!een) een = { k: k, pos: pos }; laat = { k: k, pos: pos };
+      });
+      if (!een || Math.abs(laat.pos - een.pos) < 1.5) return;      // alleen gekruist
+      if (g.altijd) [een, laat].forEach(function (q) { if (q.pos < 2) q.pos = 0; });   // smalle havengeul: bij de eerste tonnen erin
+      var pt = function (p) { var i = Math.min(L.length - 2, Math.floor(p)), t = p - i; return [L[i][0] + (L[i + 1][0] - L[i][0]) * t, L[i][1] + (L[i + 1][1] - L[i][1]) * t]; };
+      var P = [pt(een.pos)], op = laat.pos > een.pos;
+      if (op) for (var a = Math.floor(een.pos) + 1; a < laat.pos; a++) P.push(L[a]);
+      else for (var b = Math.ceil(een.pos) - 1; b > laat.pos; b--) P.push(L[b]);
+      P.push(pt(laat.pos));
+      stuk.push({ van: een.k, tot: laat.k, P: P });
+    });
+    if (!stuk.length) return verwerk(pad);
+    stuk.sort(function (a, b) { return a.van - b.van; });
+    var uit = [], k0 = 0;
+    stuk.forEach(function (s) {
+      if (s.van < k0) return;
+      if (s.van - k0 > 1) uit = uit.concat(verwerk(pad.slice(k0, s.van + 1)).slice(uit.length ? 1 : 0, -1));
+      uit = uit.concat(s.P); k0 = s.tot;
+    });
+    if (pad.length - 1 - k0 > 1) uit = uit.concat(verwerk(pad.slice(k0)).slice(1));
+    return uit;
   }
   function zeeRouteM(A, B, boot, marge) {
     return Promise.all([index(), boeien(), brtn()]).then(function () {
@@ -569,12 +684,21 @@
           var se = kies(R, [ax - x0, ay - y0], [bx - x0, by - y0], min, 40);
           if (!se) continue;
           var s = se[0], e = se[1];
+          R.GF = 0.35;
           var pad = astar(R, s, e, min, kx, ky);
+          // betonde wadgeul volgen, tenzij dat meer dan 15% omvaren is
+          if (pad && pad.some(function (c) { return R.V && R.V[c] === 4; })) {
+            R.GF = 0.6;
+            var pad2 = astar(R, s, e, min, kx, ky);
+            if (pad2 && padLengte(R, pad, kx, ky) > padLengte(R, pad2, kx, ky) * 1.15) pad = pad2;
+          }
           if (!pad) continue;
+          var bcel = boeiCellen(R, x0, y0, BOEIEN);
+          var verwerk = function (deel) {
           // in betonde geulen korte stukken (~3 km), zodat de route de geul volgt en rechts kan houden
-          var inGeul = 0; pad.forEach(function (c) { if (R.F[c] & 32) inGeul++; });
+          var inGeul = 0; deel.forEach(function (c) { if (R.F[c] & 32) inGeul++; });
           var stapM = Math.min(kx, ky) * 1.2;
-          var kort = trek(R, pad, min, inGeul > pad.length * 0.2 ? Math.max(8, Math.round(3000 / stapM)) : 400);
+          var kort = trek(R, deel, min, inGeul > deel.length * 0.2 ? Math.max(8, Math.round(3000 / stapM)) : 400);
           var kortXY = kort.map(function (c) { var i = c % R.w; return [i + 0.5, (c - i) / R.w + 0.5]; });
           if (!window.vrRechtsHouden || window.vrRechtsHouden()) {
             kortXY = rechtsHouden(R, kortXY, min, kx, ky);
@@ -588,9 +712,11 @@
               if (Math.min(l1, l2) < 250 && zichtF(R, p0[0], p0[1], p2[0], p2[1], min)) { kortXY.splice(q2, 1); q2--; }
             }
           }
-          var bcel = boeiCellen(R, x0, y0, BOEIEN);
           kortXY = wegVanBoeien(R, kortXY, min, kx, ky, bcel);
           kortXY = knikkenWeg(R, kortXY, min, kx, ky, bcel);
+          return kortXY;
+          };
+          var kortXY = metGeulen(R, pad, x0, y0, kx, ky, verwerk);
           var lijn = [[A.lat, A.lon]].concat(kortXY.map(function (q) { return [IDX.lat1 - (q[1] + y0) * IDX.dy, IDX.lon0 + (q[0] + x0) * IDX.dx]; })).concat([[B.lat, B.lon]]);
           // ondiepste punt langs het pad
           var ond = 99, ondP = null, betond = 0, dammen = [];
