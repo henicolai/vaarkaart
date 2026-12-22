@@ -268,14 +268,32 @@
   function maakLaag() {
     if (!Klasse) Klasse = L.MaplibreGL.extend({
       getSize: function () { const s = this._map.getSize(), d = Math.ceil(Math.hypot(s.x, s.y)) + 2; return L.point(d, d); },
-      _update: function () {
-        if (!this._map) return;
+      // Eigen plaatsing in plaats van die van de bibliotheek: die gaat uit van een canvas zo groot als de kaart. Met ons grotere
+      // vierkant bleef de laag na zoomen met twee vingers een halve rand verschoven staan (boeien en dieptes op de verkeerde plek).
+      getEvents: function () {
+        return { move: this._throttledUpdate, zoomanim: this._animateZoom, zoom: this._zetNeer, zoomend: this._zetNeer, moveend: this._zetNeer, resize: this._resize };
+      },
+      _hoek: function () { return L.point(this._roundPoint(this._map.latLngToLayerPoint(this._map.getCenter()).subtract(this.getSize().divideBy(2)))); },
+      _zetNeer: function () {
+        if (!this._map || !this._glMap) return;
+        this._animatie = false; this._zooming = false;
         this._offset = this._map.containerPointToLayerPoint([0, 0]);
-        if (this._zooming) return;
-        const half = this.getSize().divideBy(2), c = this._map.latLngToLayerPoint(this._map.getCenter());
-        L.DomUtil.setPosition(this._container, this._roundPoint(c.subtract(half)));
+        L.DomUtil.setTransform(this._glMap._actualCanvas, null, 1);
+        L.DomUtil.setPosition(this._container, this._hoek());
         this._transformGL(this._glMap);
-      }
+      },
+      _update: function () { if (!this._animatie) this._zetNeer(); },
+      _animateZoom: function (e) {   // vloeiende zoom: de linkerbovenhoek van het canvas meebewegen en schalen
+        if (!this._map || !this._glMap) return;
+        this._animatie = true;
+        const p0 = L.DomUtil.getPosition(this._container) || this._hoek(), ll = this._map.layerPointToLatLng(p0);
+        L.DomUtil.setTransform(this._glMap._actualCanvas, this._map._latLngToNewLayerPoint(ll, e.zoom, e.center).subtract(p0), this._map.getZoomScale(e.zoom));
+      },
+      _pinchZoom: function () { this._zetNeer(); },
+      _zoomStart: function () {},
+      _zoomEnd: function () { this._zetNeer(); },
+      _transitionEnd: function () {},
+      _resize: function () { if (!this._map || !this._glMap) return; this._resizeContainer(); this._glMap.resize(); this._zetNeer(); }
     });
     return new Klasse({ style: stijl(), interactive: false, attributionControl: false, padding: 0 });
   }
