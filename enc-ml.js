@@ -214,15 +214,19 @@
     if (!aan || !getijAan || !laag || typeof vrWaterstand !== 'function') { H = 0; getijChip(null); window.iencKleurBij(); return; }
     const c = map.getCenter();
     if (!dwing && getijPlek && map.distance(c, getijPlek.c) < 8000 && Date.now() - getijPlek.t < 4 * 60000) return;
-    const w = await vrWaterstand(c.lat, c.lng, new Date()).catch(() => null);
+    // tijd volgt de uurknoppen van het tabblad Getij (◀ ▶): daar kun je het getij laten oplopen
+    let uren = 0; try { if (typeof stroomUurOffset === 'number') uren = stroomUurOffset; } catch (e) {}
+    const w = await vrWaterstand(c.lat, c.lng, new Date(Date.now() + uren * 3600000)).catch(() => null);
     if (!w) { H = 0; getijChip('Waterstand niet beschikbaar: cijfers t.o.v. ALAT'); window.iencKleurBij(); return; }
     getijPlek = { c, t: Date.now() };
     H = Math.round(w.h * 10) / 10;
     const k = v => v.toFixed(1).replace('.', ',');
     const uur = w.t.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
-    getijChip(`🌊 Dieptes nu: ALAT <b>+${k(H)} m</b> · ${uur}<br><span style="opacity:.8">${w.station}, ${w.wind ? 'verwachting RWS met wind' : 'astronomisch getij'}</span>`);
+    const wanneer = uren ? `${uren > 0 ? 'over ' + uren : Math.abs(uren) + ' uur geleden'}${uren > 0 ? ' uur' : ''}, ${w.t.toLocaleDateString('nl-NL', { weekday: 'short' })} ${uur}` : uur;
+    getijChip(`🌊 Dieptes${uren ? '' : ' nu'}: ALAT <b>+${k(H)} m</b> · ${wanneer}<br><span style="opacity:.8">${w.station}, ${w.wind ? 'verwachting RWS met wind' : 'astronomisch getij'}</span>`);
     window.iencKleurBij();
   }
+  window.iencGetijTijd = function () { if (getijAan && aan) getijBij(true); };
   window.toggleIencGetij = function (zet) {
     getijAan = !!zet;
     try { localStorage.setItem('vk-ienc-getij', getijAan ? '1' : '0'); } catch (e) {}

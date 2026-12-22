@@ -5661,6 +5661,7 @@ function stroomUurStap(stap) {
   stroomUurOffset = Math.max(-12, Math.min(48, stroomUurOffset + stap));
   updateStroomUurLabel();
   if (stroomActief) laadStroomPijlen();
+  if (typeof iencGetijTijd === 'function') iencGetijTijd();   // dieptes met waterstand op dat uur
   // Update grote pijl in sidebar
   const positie = sgPositie();
   if (positie) laadStroomsnelheid(positie.lat, positie.lon);
@@ -5669,6 +5670,7 @@ function stroomUurStap(stap) {
 function stroomUurReset() {
   stroomUurOffset = 0;
   updateStroomUurLabel();
+  if (typeof iencGetijTijd === 'function') iencGetijTijd();
   if (stroomActief) laadStroomPijlen();
   const positie = sgPositie();
   if (positie) laadStroomsnelheid(positie.lat, positie.lon);
@@ -7812,7 +7814,7 @@ function aisSchakel(fn, zet) {
 </script>
 <script src="ais.js?v=7"></script>
 <script src="zee.js?v=28"></script>
-<script src="enc-ml.js?v=8"></script>
+<script src="enc-ml.js?v=9"></script>
 <script src="route.js?v=25"></script>
 <script src="bediening.js?v=2"></script>
 <script>
