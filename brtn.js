@@ -15,7 +15,7 @@
   }
   function punten(c) { const p = []; for (let i = 0; i < c.length; i += 2) p.push([c[i + 1], c[i]]); return p; }
   window.toggleBrtn = async function (aan) {
-    if (!aan) { if (laag) { map.removeLayer(laag); laag = null; } return; }
+    if (!aan) { if (laag) { map.removeLayer(laag); laag = null; } map.off('zoomend', zichtbaar); return; }
     try { await laad(); } catch (e) { if (typeof notify === 'function') notify('BRTN kon niet laden'); return; }
     if (laag) return;
     laag = L.layerGroup();
@@ -26,6 +26,20 @@
           `<br><small style="color:#5b6573">Basisrecreatietoervaartnet, Rijkswaterstaat (${data.t})</small>`)
         .addTo(laag);
     });
-    laag.addTo(map);
+    zichtbaar();
+    map.on('zoomend', zichtbaar);
   };
+  // de BRTN-lijnen zijn schematisch (getekend voor een overzichtskaart): ingezoomd liggen ze naast het water,
+  // daarom alleen tonen tot en met zoom 12; daarna volg je de echte vaarweg op de kaart
+  const MAXZOOM = 12;
+  let gemeld = false;
+  function zichtbaar() {
+    if (!laag) return;
+    const z = map.getZoom();
+    if (z <= MAXZOOM) { if (!map.hasLayer(laag)) laag.addTo(map); }
+    else if (map.hasLayer(laag)) {
+      map.removeLayer(laag);
+      if (!gemeld && typeof notify === 'function') { notify('BRTN is een overzichtskaart: zichtbaar tot zoom 12'); gemeld = true; }
+    }
+  }
 })();
