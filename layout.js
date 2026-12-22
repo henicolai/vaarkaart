@@ -173,7 +173,7 @@
     '<button type="button" class="btn btn-ghost" id="vk-tijd-nu">Nu</button></div>' +
     '<input type="range" id="vk-tijd" min="-12" max="48" step="1" value="0">' +
     '<div class="vk-tijd-schaal"><span>−12 u</span><span>nu</span><span>+24 u</span><span>+48 u</span></div>' +
-    '<div id="vk-tijd-noot" class="vk-tijd-noot">Geldt voor stroompijlen, stroom bij jou en windpijlen.</div>';
+    '<div id="vk-tijd-noot" class="vk-tijd-noot">Geldt voor stroom, getij, wind en de dieptes op de Waddenkaart.</div>';
   const eersteGetij = sidebar.querySelector(':scope > .sidebar-section[data-tab="getij"]');
   sidebar.insertBefore(tijdSec, eersteGetij || null);
   // Oude losse ◀ ▶ knoppen van wind en stroom verbergen
@@ -205,7 +205,7 @@
     } catch (e) {}
     const noot = [];
     if (u < -6) noot.push('wind toont −6 u');
-    $('vk-tijd-noot').textContent = noot.length ? 'Let op: ' + noot.join('; ') + '.' : 'Geldt voor stroompijlen, stroom bij jou en windpijlen.';
+    $('vk-tijd-noot').textContent = noot.length ? 'Let op: ' + noot.join('; ') + '.' : 'Geldt voor stroom, getij, wind en de dieptes op de Waddenkaart.';
   }
   schuif.addEventListener('input', () => { $('vk-tijd-label').textContent = tijdTekst(+schuif.value); });
   schuif.addEventListener('change', () => zetTijd(+schuif.value));
