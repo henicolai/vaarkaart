@@ -222,6 +222,7 @@
     uit.afstand += r.afstand;
     if (uit.namen[uit.namen.length - 1] !== 'open water') uit.namen.push('open water');
     uit.zee = true;
+    (r.sluizen || []).forEach(function (n) { if (uit.sluizen.indexOf(n) < 0) uit.sluizen.push(n); });
     uit.zeeM = (uit.zeeM || 0) + r.afstand; uit.betondM = (uit.betondM || 0) + r.afstand * (r.betond || 0);
     uit.getij = Math.max(uit.getij || 0, r.getij);
     if (r.ondiepst < (uit.ondiepst == null ? 99 : uit.ondiepst)) { uit.ondiepst = r.ondiepst; uit.ondiepP = r.ondiepP; }
