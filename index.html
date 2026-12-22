@@ -5386,11 +5386,14 @@ async function fetchJson(url, opties = {}) {
   return null;
 }
 
+let _getijUur = 0;   // uurverschuiving waarvoor het getijblok is opgebouwd
 async function laadGetijden(lat, lon) {
-  if (getijGeladen && getijLat !== null) {
+  const uurNu = typeof stroomUurOffset === 'number' ? stroomUurOffset : 0;
+  if (getijGeladen && getijLat !== null && uurNu === _getijUur) {
     const d = Math.sqrt((lat - getijLat) ** 2 + (lon - getijLon) ** 2);
     if (d < 0.05) return;
   }
+  _getijUur = uurNu;
   getijLat = lat; getijLon = lon;
   getijGeladen = true;
 
@@ -5404,7 +5407,8 @@ async function laadGetijden(lat, lon) {
   listEl.style.display = 'none';
   statEl.style.display = 'none';
 
-  const now = new Date();
+  // tijd volgt de uurknoppen ◀ ▶ (0 = nu): lijst van die dag, en de waterstand op dat moment
+  const now = new Date(Date.now() + _getijUur * 3600000);
 
   // RWS Waterinfo API — astronomisch getij extremen (hoog/laagwater tijden)
   // Dit is de publieke JSON feed van waterinfo.rws.nl
@@ -5467,6 +5471,33 @@ async function laadGetijden(lat, lon) {
   loadEl.style.display = 'none';
   statEl.style.display = 'block';
   toonExtremen(extremen, now);
+  toonGetijMoment(station, now, extremen);
+}
+
+// Waterstand op het gekozen moment boven de lijst: "Om 13:23 (di): +45 cm NAP, opkomend · HW over 1u10"
+async function toonGetijMoment(station, t, extremen) {
+  const listEl = document.getElementById('getij-lijst');
+  if (!listEl) return;
+  let h = null, bron = 'astronomisch';
+  try {
+    const vw = typeof vrVerwachting === 'function' ? await vrVerwachting() : null, rk = vw && vw[station.code];
+    if (rk) { const m = t.getTime() / 60000; for (let i = 0; i < rk.length - 1; i++) if (rk[i][0] <= m && rk[i + 1][0] >= m && rk[i + 1][0] - rk[i][0] <= 60) { h = rk[i][1] + (rk[i + 1][1] - rk[i][1]) * (m - rk[i][0]) / Math.max(1, rk[i + 1][0] - rk[i][0]); bron = 'verwachting met wind'; break; } }
+  } catch (e) {}
+  if (h == null) { const reeks = await getijReeks(station.code); if (reeks) h = getijHoogteOp(reeks, t); }
+  const volgende = (extremen || []).filter(e => e.tijd > t).sort((a, b) => a.tijd - b.tijd)[0];
+  const min = volgende ? Math.round((volgende.tijd - t) / 60000) : null;
+  const duur = min == null ? '' : ` · ${volgende.type === 'hoog' ? 'HW' : 'LW'} over ${min >= 60 ? Math.floor(min / 60) + 'u' : ''}${String(min % 60).padStart(min >= 60 ? 2 : 1, '0')}${min >= 60 ? '' : ' min'}`;
+  const richting = volgende ? (volgende.type === 'hoog' ? 'opkomend' : 'afgaand') : '';
+  const uur = t.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+  const dag = _getijUur ? ' (' + t.toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' }) + ')' : '';
+  const kop = _getijUur ? `Om ${uur}${dag}` : `Nu (${uur})`;
+  const div = document.createElement('div');
+  div.id = 'getij-moment';
+  div.style.cssText = 'margin:0 0 8px;padding:7px 10px;border-radius:8px;background:rgba(0,200,200,.10);border:1px solid rgba(0,200,200,.35);font-size:12px;color:var(--white)';
+  div.innerHTML = `<b>${kop}</b>: ${h != null ? (h >= 0 ? '+' : '') + Math.round(h) + ' cm NAP' : 'waterstand onbekend'}${richting ? ', ' + richting : ''}${duur}` +
+    `<div style="font-size:10px;opacity:.75;margin-top:2px">${station.naam} · ${bron}</div>`;
+  const oud = document.getElementById('getij-moment'); if (oud) oud.remove();
+  listEl.insertBefore(div, listEl.firstChild);
 }
 
 function vindExtremen(tijdreeks) {
@@ -5662,6 +5693,7 @@ function stroomUurStap(stap) {
   updateStroomUurLabel();
   if (stroomActief) laadStroomPijlen();
   if (typeof iencGetijTijd === 'function') iencGetijTijd();   // dieptes met waterstand op dat uur
+  const pg = sgPositie(); if (pg) laadGetijden(pg.lat, pg.lon);   // getijlijst en waterstand op dat uur
   // Update grote pijl in sidebar
   const positie = sgPositie();
   if (positie) laadStroomsnelheid(positie.lat, positie.lon);
@@ -5671,6 +5703,7 @@ function stroomUurReset() {
   stroomUurOffset = 0;
   updateStroomUurLabel();
   if (typeof iencGetijTijd === 'function') iencGetijTijd();
+  { const pg = sgPositie(); if (pg) laadGetijden(pg.lat, pg.lon); }
   if (stroomActief) laadStroomPijlen();
   const positie = sgPositie();
   if (positie) laadStroomsnelheid(positie.lat, positie.lon);
