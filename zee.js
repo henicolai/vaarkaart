@@ -12,6 +12,12 @@
   var AANBEVOLEN = [
     { serie: 'VH', bb: [51.35, 3.50, 51.45, 3.75], naam: 'Vaarwater langs Hoofdplaat' }
   ];
+  // Hoofdvaarwater van de beroepsvaart dat jachten liever alleen kruisen: daar telt diep water (> 10 m) zwaarder
+  var MIJD_DIEP = [];
+  // vaste aanbevolen lijnen (lat, lon), bijv. de oversteek van de hoofdgeul: kort en haaks
+  var AANBEVOLEN_LIJN = [
+    { naam: 'Oversteek Vlissingen – Vaarwater langs Hoofdplaat (ingang bij VH 2)', p: [[51.4385, 3.6005], [51.4220, 3.5820], [51.4069, 3.5640]] }
+  ];
   // BRTN (basisrecreatietoervaartnet, Rijkswaterstaat): de route volgt deze vaarwegen liever
   var BRTN = null, brtnLaden = null;
   function brtn() {
@@ -33,7 +39,7 @@
           var p = d.boeien.filter(function (b) { return b[2] && b[2].split(' ')[0] === a.serie && b[0] > a.bb[0] && b[1] > a.bb[1] && b[0] < a.bb[2] && b[1] < a.bb[3]; })
             .map(function (b) { return [b[0], b[1]]; }).sort(function (x, y) { return x[1] - y[1]; });
           return p;
-        }).filter(function (p) { return p.length > 1; });
+        }).filter(function (p) { return p.length > 1; }).concat(AANBEVOLEN_LIJN.map(function (a) { return a.p; }));
         return BOEIEN;
       }).catch(function () { BOEIEN = []; return BOEIEN; });
     return boeienLaden;
@@ -229,7 +235,7 @@
     var S = s[1] * w + s[0], E = e[1] * w + e[0], ex = e[0], ey = e[1], H = new Heap();
     var dg = Math.sqrt(kx * kx + ky * ky);
     var di = [1, -1, 0, 0, 1, 1, -1, -1], dj = [0, 0, 1, -1, 1, -1, 1, -1], dl = [kx, kx, ky, ky, dg, dg, dg, dg];
-    var hf = R.V ? 0.15 : 0.55;   // nooit meer schatten dan de goedkoopste cel kost, anders worden omwegen via aanbevolen vaarwater niet gevonden
+    var hf = R.V ? 0.05 : 0.55;   // nooit meer schatten dan de goedkoopste cel kost, anders worden omwegen via aanbevolen vaarwater niet gevonden
     function heur(i, j) { var a = Math.abs(i - ex) * kx, b = Math.abs(j - ey) * ky; return hf * Math.sqrt(a * a + b * b); }
     g[S] = 0; H.push(S, heur(s[0], s[1]));
     var stappen = 0;
@@ -249,8 +255,9 @@
         var f = R.F[n], fac = 1;
         if (dam) fac = 40;
         else if (f & 16) fac = 3;            // ingetekende sluis-/havendoorgang: alleen als het moet, niet als binnendoorweg door een stad
-        else if (R.V && R.V[n] === 2) fac = 0.15;   // aanbevolen vaarwater voor jachten (bijv. onderlangs langs Hoofdplaat)
-        else if (R.V && R.V[n] === 1) fac = 0.45;   // BRTN-vaarweg (basisrecreatietoervaartnet)  // aanbevolen vaarwater voor jachten (bijv. onderlangs langs Hoofdplaat)
+        else if (R.V && R.V[n] === 2) fac = 0.05;   // aanbevolen vaarwater voor jachten (bijv. onderlangs langs Hoofdplaat)
+        else if (R.V && R.V[n] === 1) fac = 0.45;   // BRTN-vaarweg (basisrecreatietoervaartnet)
+        else if (R.V && R.V[n] === 3) fac = 2;      // hoofdvaarwater beroepsvaart: liever alleen kruisen  // aanbevolen vaarwater voor jachten (bijv. onderlangs langs Hoofdplaat)
         else if (f & 32) fac = 0.55;         // binnen de betonning (tussen rode en groene boeien)
         else if (f & 4) fac = 0.8;           // nabij boei/baken
         else if (f & 3) fac = 0.85;     // vaargeul / gebaggerd
@@ -507,7 +514,7 @@
   };
   // cellen binnen ~200 m van een aanbevolen route
   function voorkeurMasker(R, x0, y0, kx, ky) {
-    if (!VOORKEUR.length && !(BRTN && BRTN.length)) return null;
+    if (!VOORKEUR.length && !(BRTN && BRTN.length) && !MIJD_DIEP.length) return null;
     var V = new Uint8Array(R.w * R.h), iets = false;
     function lijn(p, r, waarde) {
       var rx = Math.ceil(r / kx), ry = Math.ceil(r / ky);
@@ -533,6 +540,15 @@
       lijn(p, 150, 1);
     });
     VOORKEUR.forEach(function (p) { lijn(p, 200, 2); });
+    // hoofdvaarwater: diep water (> 10 m) in deze gebieden markeren met 3 (zwaarder), behalve waar al een voorkeur ligt
+    MIJD_DIEP.forEach(function (m) {
+      var y0m = Math.max(0, Math.floor((IDX.lat1 - m.bb[2]) / IDX.dy - y0)), y1m = Math.min(R.h - 1, Math.ceil((IDX.lat1 - m.bb[0]) / IDX.dy - y0));
+      var x0m = Math.max(0, Math.floor((m.bb[1] - IDX.lon0) / IDX.dx - x0)), x1m = Math.min(R.w - 1, Math.ceil((m.bb[3] - IDX.lon0) / IDX.dx - x0));
+      for (var y = y0m; y <= y1m; y++) for (var x = x0m; x <= x1m; x++) {
+        var c = y * R.w + x;
+        if (!V[c] && R.D[c] > 151) { V[c] = 3; iets = true; }
+      }
+    });
     return iets ? V : null;
   }
   function zeeRouteM(A, B, boot, marge) {
