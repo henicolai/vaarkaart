@@ -158,6 +158,21 @@ for c in cellen:
         sx.append(s_[i] * 111320 * COSG); sy.append(s_[i + 1] * 111320); sd.append(float(s_[i + 2]))
 if sd:
     boom = cKDTree(np.c_[sx, sy]); sd = np.array(sd)
+    # Inland-ENC: droogvallende vlakken staan als 0..2 m en 2..4 m droogvallend (DRVAL1 -2 / -4). Zonder verfijning
+    # liggen alle wantijen op -2 m en vindt de planner geen route binnendoor (bijv. Terschelling - Ameland over het
+    # wantij van Oosterom). De dieptecijfers liggen daar ~100 m uit elkaar: neem de hoogste plaat binnen 130 m,
+    # begrensd tot het eigen dieptevlak.
+    for laag, hoog in ((-2.0, 0.0), (-3.0, -2.0), (-4.0, -2.0)):
+        ys, xs = np.nonzero(D == code(laag))
+        if not len(ys): continue
+        mx = (LON0 + (xs + 0.5) * DX) * 111320 * COSG; my = (LAT1 - (ys + 0.5) * DY) * 111320
+        buren = boom.query_ball_point(np.c_[mx, my], r=130)
+        n = 0
+        for k, b_ in enumerate(buren):
+            if not b_: continue
+            v = max(laag, min(hoog, sd[b_].min()))
+            if code(v) != D[ys[k], xs[k]]: D[ys[k], xs[k]] = code(v); n += 1
+        print('droogvalvlak', laag, 'verfijnd', n, 'van', len(ys))
     ys, xs = np.nonzero(D == code(-5.0))               # cellen in de droogvalzone (-5 .. 0 m)
     mx = (LON0 + (xs + 0.5) * DX) * 111320 * COSG; my = (LAT1 - (ys + 0.5) * DY) * 111320
     buren = boom.query_ball_point(np.c_[mx, my], r=700)

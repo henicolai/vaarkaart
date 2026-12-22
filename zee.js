@@ -120,7 +120,7 @@
 
   function index() {
     if (IDX) return Promise.resolve(IDX);
-    if (!idxLaden) idxLaden = fetch('route/zee/index.json?v=4').then(function (r) { if (!r.ok) throw new Error('dieptegrid ' + r.status); return r.json(); })
+    if (!idxLaden) idxLaden = fetch('route/zee/index.json?v=5').then(function (r) { if (!r.ok) throw new Error('dieptegrid ' + r.status); return r.json(); })
       .then(function (d) { IDX = d; IDX.set = {}; d.tegels.forEach(function (t) { IDX.set[t] = 1; }); return d; });
     idxLaden.catch(function () { idxLaden = null; });
     return idxLaden;
@@ -136,7 +136,7 @@
         ok(x.getImageData(0, 0, img.width, img.height).data);
       };
       img.onerror = function () { ok(null); };
-      img.src = 'route/zee/' + key + '.png?v=4';
+      img.src = 'route/zee/' + key + '.png?v=5';
     });
     return tegels[key];
   }
@@ -559,7 +559,10 @@
       return raster(x0, y0, x1, y1).then(function (R) {
         var kx = IDX.dx * 111320 * Math.cos(((A.lat + B.lat) / 2) * Math.PI / 180), ky = IDX.dy * 111320;
         R.V = voorkeurMasker(R, x0, y0, kx, ky);
-        var standen = [0, 0.5, 1, 1.5, 2, 2.5, 3];
+        var standen = [0, 0.5, 1, 1.5, 2, 2.25, 2.5, 2.75, 3];
+        // Eerst de route met het minste getij. Is er met meer tij een veel kortere route (binnendoor over het wad in plaats
+        // van buitenom over zee), dan die nemen: met minder dan 85% van de afstand. De lange route blijft als alternatief bekend.
+        var eerste = null;
         for (var t = 0; t < standen.length; t++) {
           var nodig = boot.diepgang + VEILIG + MARGE - standen[t];
           var min = Math.max(1, Math.ceil((nodig + 5) * 10) + 1);
@@ -610,8 +613,14 @@
             if (laatste && s - laatste.s0 < 400) { if (tekort > laatste.tekort) { laatste.tekort = tekort; laatste.diepte = d; laatste.p = [latOf(j + y0), lonOf(i + x0)]; laatste.s = s; } return; }
             kritiek.push({ s0: s, s: s, tekort: tekort, diepte: d, p: [latOf(j + y0), lonOf(i + x0)] });
           });
-          return { lijn: lijn, afstand: afst, getij: standen[t], ondiepst: ond, ondiepP: ondP, betond: betond / pad.length, dammen: dammen, kritiek: kritiek };
+          var res = { lijn: lijn, afstand: afst, getij: standen[t], ondiepst: ond, ondiepP: ondP, betond: betond / pad.length, dammen: dammen, kritiek: kritiek };
+          if (!eerste) { eerste = res; if (window.vrBinnendoor === false || res.getij >= 2.5) return res; continue; }
+          if (standen[t] <= 2.5 && res.afstand < eerste.afstand * 0.85) {   // boven 2,5 m (alleen bij springtij) niet verkiezen
+            res.alternatief = { afstand: eerste.afstand, getij: eerste.getij, lijn: eerste.lijn };
+            return res;
+          }
         }
+        if (eerste) return eerste;
         return { fout: 'Geen route over water gevonden met voldoende diepte (tot 3 m boven ALAT).' };
       });
     });
