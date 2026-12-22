@@ -5,6 +5,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          curl -s -m 60 'https://data.overheid.nl/data/api/3/action/package_show?id=40881-nwp-basisrecreatietoervaartnetwerk' | python3 -c "import json,sys; d=json.load(sys.stdin)['result']; [print(r.get('name'),'|',r.get('format'),'|',r.get('url')) for r in d['resources']]; print(d.get('notes','')[:500])" || true
-          echo ----
-          curl -s -m 60 'https://data.overheid.nl/data/api/3/action/package_search?q=basisrecreatietoervaartnet&rows=20' | python3 -c "import json,sys; d=json.load(sys.stdin)['result']; [print(p['name'],'|',p.get('organization',{}).get('title'),'|',[ (r.get('format'),r.get('url')) for r in p['resources']][:4]) for p in d['results']]" || true
+          curl -s -m 60 'https://data.overheid.nl/data/api/3/action/package_show?id=40881-nwp-basisrecreatietoervaartnetwerk' | head -c 1500; echo
+          echo ----GN
+          curl -s -m 60 -H 'Accept: application/json' -H 'Content-Type: application/json' -X POST 'https://maps.rijkswaterstaat.nl/dataregister/srv/api/search/records/_search' -d '{"query":{"query_string":{"query":"basisrecreatietoervaartnetwerk"}},"size":5}' | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)
+          for h in d['hits']['hits']:
+              s=h['_source']; print(h['_id'], s.get('resourceTitleObject',{}).get('default'))
+              for l in s.get('link',[]): print('   ', l.get('protocol'), l.get('urlObject',{}).get('default'), l.get('nameObject',{}).get('default') if l.get('nameObject') else '')
+          " || true
