@@ -1,0 +1,17 @@
+name: BRTN (recreatietoervaartnet) ophalen
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 4 3 * *'   # maandelijks
+permissions:
+  contents: write
+jobs:
+  brtn:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/brtn.py
+      - run: |
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git add data/brtn.json
+          git diff --cached --quiet || (git commit -m "BRTN bijgewerkt" && git pull --rebase -q && git push -q)
