@@ -6,7 +6,7 @@
   const ML_CSS = 'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css';
   const ML_JS = 'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js';
   const MLL_JS = 'https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.1.3/leaflet-maplibre-gl.js';
-  const IENC_RE = /^1R7(WAD|EMS|[5-7][0-9A-Z]{4}I$)/;   // Inland ENC met diepte: Waddenzee, Eems en Zeeland
+  const IENC_RE = /^1R7(WAD|EMS|[5-7][0-9A-Z]{3}I$)/;   // Inland ENC met diepte: Waddenzee, Eems en Zeeland
   const MINZOOM = 11;
   let laag = null, aan = false, CAT = null, volgnr = 0, wacht = null, laden = null;
   const CEL = {}, BEZIG = {};

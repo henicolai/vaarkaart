@@ -125,7 +125,7 @@
     if (ENC.cat) return Promise.resolve(ENC.cat);
     if (!ENC._catP) {
       ENC._catP = fetch('./enc/index.json?t=' + Date.now()).then(r => r.json()).then(c => {
-        c = c.filter(e => !/^1R7(WAD|EMS|[5-7][0-9A-Z]{4}I$)/.test(e.n));   // Inland ENC Wadden/Eems/Zeeland: die tekent de aparte MapLibre-laag (enc-ml.js)
+        c = c.filter(e => !/^1R7(WAD|EMS|[5-7][0-9A-Z]{3}I$)/.test(e.n));   // Inland ENC Wadden/Eems/Zeeland: die tekent de aparte MapLibre-laag (enc-ml.js)
         c.forEach(e => {
           e.mz = e.mz || minZoom(e.s);
           e.x0 = mx(e.bb[0]); e.x1 = mx(e.bb[2]); e.y0 = my(e.bb[3]); e.y1 = my(e.bb[1]);

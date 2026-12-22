@@ -37,7 +37,7 @@ idx = json.load(open(os.path.join(ENC, 'index.json')))
 # zeekaart-cellen (NL*) plus de Inland-ENC van de Waddenzee en Eems (1R7WAD*, 1R7EMS*, Rijkswaterstaat, wekelijks
 # bijgewerkt, dieptevlakken per 0,5 m): die laatste komen als fijnste schaal als laatste en overschrijven alleen waar ze dieptevlakken hebben
 IENC_WAD = ('1R7WAD', '1R7EMS')
-_IENC_RE = re.compile(r'^1R7(WAD|EMS|[5-7][0-9A-Z]{4}I$)')   # Wadden, Eems en Zeeland (met diepte)
+_IENC_RE = re.compile(r'^1R7(WAD|EMS|[5-7][0-9A-Z]{3}I$)')   # Wadden, Eems en Zeeland (met diepte)
 def is_ienc(n): return bool(_IENC_RE.match(n))
 cellen = sorted([c for c in idx if c['n'].startswith('NL') or is_ienc(c['n'])], key=lambda c: (-c['s'], is_ienc(c['n'])))   # grof eerst, fijn overschrijft
 for c in cellen:

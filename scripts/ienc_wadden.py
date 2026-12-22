@@ -9,7 +9,7 @@ CATALOGUS = 'https://raw.githubusercontent.com/chartcatalogs/catalogs/master/NL_
 # sets met diepte (wekelijks door RWS bijgewerkt): titel in de catalogus -> stempelbestand en welke cellen erbij horen
 SETS = [
     ('waddenzee met diepte', 'enc/ienc-wadden.json', re.compile(r'^1R7(WAD|EMS)')),
-    ('zeeland met diepte', 'enc/ienc-zeeland.json', re.compile(r'^1R7[5-7][0-9A-Z]{4}I$')),
+    ('zeeland met diepte', 'enc/ienc-zeeland.json', re.compile(r'^1R7[5-7][0-9A-Z]{3}I$')),
 ]
 
 def haal(url, pad=None):
