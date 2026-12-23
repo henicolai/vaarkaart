@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- Gemaakt door scripts/handleiding.py uit docs/handleiding.md: pas de tekst daar aan. -->
+  <title>VaarKaart — Handleiding</title>
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Teko:wght@300;400;500;600&family=Source+Sans+3:wght@300;400;600;700&display=swap" />
+  <style>
+    :root {
+      --navy: #0a1628; --deep: #0d1f3c; --teal: #00c8c8; --amber: #f5a623; --white: #e8f0f8;
+      --muted: #9db6cd; --border: rgba(0,200,200,0.18); --card: rgba(13,31,60,0.92); --kop: 116px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-padding-top: calc(var(--kop) + 14px); }
+    body { font-family: 'Source Sans 3', system-ui, sans-serif; background: var(--navy); color: var(--white); min-height: 100vh; font-size: 16px; line-height: 1.6; }
+    a { color: var(--teal); }
+    :focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+    .boven { position: sticky; top: 0; z-index: 100; background: var(--deep); border-bottom: 1px solid var(--border); }
+    header { height: 56px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+    .brand-icon { width: 32px; height: 32px; background: var(--teal); clip-path: polygon(50% 0%,80% 25%,100% 50%,80% 75%,50% 100%,20% 75%,0% 50%,20% 25%); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+    .brand-name { font-family: 'Teko', sans-serif; font-size: 26px; font-weight: 500; letter-spacing: 2px; color: var(--white); }
+    .brand-name span, .page-title span { color: var(--teal); }
+    .btn-open { background: var(--teal); color: var(--navy); font-family: 'Teko', sans-serif; font-size: 16px; font-weight: 500; letter-spacing: 1.5px; text-transform: uppercase; text-decoration: none; padding: 6px 18px; border-radius: 6px; white-space: nowrap; }
+
+    .zoek { display: flex; align-items: center; gap: 8px; padding: 0 24px 12px; max-width: 1180px; margin: 0 auto; }
+    .zoekveld { position: relative; flex: 1; min-width: 0; }
+    .zoek input { width: 100%; height: 44px; padding: 0 44px 0 14px; font: inherit; color: var(--white); background: var(--navy); border: 1px solid rgba(0,200,200,0.45); border-radius: 8px; }
+    .zoek input::placeholder { color: var(--muted); }
+    .zoek input::-webkit-search-cancel-button { display: none; }
+    .zoek button { height: 44px; min-width: 44px; font: inherit; font-size: 18px; color: var(--white); background: none; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+    .zoek #wis { position: absolute; right: 0; top: 0; border: 0; }
+    #stand { font-size: 14px; color: var(--muted); white-space: nowrap; min-width: 52px; text-align: center; }
+    [hidden] { display: none !important; }
+
+    .vel { max-width: 1180px; margin: 0 auto; padding: 32px 24px 80px; display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 40px; align-items: start; }
+    .page-title { font-family: 'Teko', sans-serif; font-size: 48px; font-weight: 400; letter-spacing: 4px; line-height: 1.1; text-transform: uppercase; }
+    .page-sub { margin-bottom: 28px; }
+
+    .inhoud { position: sticky; top: calc(var(--kop) + 20px); max-height: calc(100vh - var(--kop) - 40px); overflow: auto; font-size: 15px; }
+    .inhoud summary { font-family: 'Teko', sans-serif; font-size: 20px; letter-spacing: 1px; color: var(--teal); cursor: pointer; padding: 4px 0; }
+    .inhoud ul { list-style: none; }
+    .inhoud a { display: block; padding: 5px 8px; color: var(--white); text-decoration: none; border-radius: 6px; }
+    .inhoud a:hover { background: rgba(0,200,200,0.1); }
+    .inhoud > details > ul > li > a { display: flex; }
+    .inhoud .nr { flex: 0 0 26px; color: var(--teal); }
+    .inhoud ul ul { display: none; margin: 0 0 6px 33px; font-size: 14px; }
+    .inhoud ul ul a { padding: 3px 8px; color: var(--muted); }
+    .inhoud li.nu > ul { display: block; }
+    .inhoud li.nu > a { background: rgba(0,200,200,0.12); font-weight: 600; }
+
+    .hoofdstuk { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 22px 28px 26px; margin-bottom: 24px; }
+    .hoofdstuk h2 { font-family: 'Teko', sans-serif; font-size: 30px; font-weight: 500; letter-spacing: 1px; line-height: 1.15; color: var(--teal); padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+    .hoofdstuk h2 .nr { margin-right: 12px; opacity: 0.65; font-weight: 300; }
+    .deel { padding-top: 20px; }
+    .deel h3 { font-size: 18px; font-weight: 700; line-height: 1.35; margin-bottom: 6px; }
+    .deel p, .deel ul, .deel .tabel { margin-bottom: 12px; max-width: 78ch; }
+    .deel > :last-child { margin-bottom: 0; }
+    .deel ul { padding-left: 20px; }
+    .deel li { margin-bottom: 5px; }
+    .deel li::marker { color: var(--teal); }
+    .tabel { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; font-size: 15px; }
+    th, td { text-align: left; vertical-align: top; padding: 8px 14px 8px 0; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    td:first-child { font-weight: 600; }
+    mark { background: var(--amber); color: #0a1628; border-radius: 3px; padding: 0 1px; }
+    mark.nu { background: #fff; box-shadow: 0 0 0 2px var(--amber); }
+
+    .functies { background: none; border: 0; padding: 0; }
+    .raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 12px; margin-top: 16px; }
+    .functie.deel { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+    .functie .icoon { font-size: 24px; }
+    .functie h3 { color: var(--teal); font-size: 17px; }
+    .functie p { font-size: 15px; line-height: 1.5; }
+    #niets { padding: 24px 0; }
+
+    #omhoog { position: fixed; right: 16px; bottom: 16px; padding: 10px 14px; border-radius: 22px; background: var(--deep); border: 1px solid var(--teal); color: var(--white); text-decoration: none; font-size: 14px; }
+
+    footer { border-top: 1px solid var(--border); padding: 32px 24px 72px; text-align: center; }
+    .footer-brand { font-family: 'Teko', sans-serif; font-size: 22px; letter-spacing: 3px; color: var(--muted); margin-bottom: 8px; }
+    .footer-attrib { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
+    .btn-doneer { display: inline-block; padding: 8px 20px; border: 1px solid var(--border); border-radius: 6px; text-decoration: none; }
+
+    @media (max-width: 900px) {
+      .vel { display: block; padding: 24px 16px 60px; }
+      header { padding: 0 16px; gap: 10px; } .brand-name { font-size: 23px; letter-spacing: 1px; } .btn-open { padding: 6px 12px; letter-spacing: 0.5px; } .zoek { padding: 0 16px 12px; }
+      .inhoud { position: static; max-height: none; margin-bottom: 28px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
+      .inhoud a { padding: 9px 6px; }
+      .inhoud li.nu > ul { display: none; }
+      .inhoud li.nu > a { background: none; font-weight: 400; }
+      .page-title { font-size: 38px; }
+      .hoofdstuk { padding: 18px 16px 20px; } .functies { padding: 0; }
+    }
+    @media print { .boven, .inhoud, #omhoog, footer { display: none; } body { background: #fff; color: #000; } .vel { display: block; } .hoofdstuk { border: 0; background: none; } }
+  </style>
+</head>
+<body>
+
+<div class="boven">
+  <header>
+    <a class="brand" href="index.html"><div class="brand-icon">⚓</div><div class="brand-name">VAAR<span>KAART</span></div></a>
+    <a class="btn-open" href="index.html">⚓ Open App</a>
+  </header>
+  <div class="zoek" role="search">
+    <div class="zoekveld">
+      <input id="zoek" type="search" placeholder="Zoek in de handleiding" aria-label="Zoek in de handleiding" autocomplete="off" enterkeyhint="search" />
+      <button id="wis" type="button" aria-label="Zoeken wissen" hidden>✕</button>
+    </div>
+    <span id="stand" role="status" hidden></span>
+    <button id="vorige" type="button" aria-label="Vorige treffer" hidden>↑</button>
+    <button id="volgende" type="button" aria-label="Volgende treffer" hidden>↓</button>
+  </div>
+</div>
+
+<div class="vel" id="top">
+  <nav class="inhoud" aria-label="Inhoud"><details id="inhoud"><summary>Inhoud</summary><ul>{{INHOUD}}</ul></details></nav>
+  <main>
+    <h1 class="page-title">Handle<span>iding</span></h1>
+    <p class="page-sub">Alles wat je nodig hebt om met VaarKaart aan de slag te gaan.</p>
+    <p id="niets" hidden></p>
+
+{{HOOFDSTUKKEN}}
+
+  </main>
+</div>
+<a id="omhoog" href="#top" hidden>↑ Inhoud</a>
+
+<footer>
+  <div class="footer-brand">VAARKAART</div>
+  <div class="footer-attrib">Data: Rijkswaterstaat · Dienst der Hydrografie · OpenStreetMap · OpenSeaMap · PDOK · Open-Meteo · aisstream.io<br>© 2026 VaarKaart — Geen abonnement, geen registratie</div>
+  <a class="btn-doneer" href="https://bunq.me/HendrikEeuwe">☕ Doneer via Bunq</a>
+</footer>
+
+<script>
+(function () {
+  var $ = function (i) { return document.getElementById(i); };
+  var veld = $('zoek'), hoofdstukken = [].slice.call(document.querySelectorAll('.hoofdstuk')), treffers = [], nu = -1;
+  var breed = window.matchMedia('(min-width: 901px)');
+  function inhoudOpen() { $('inhoud').open = breed.matches; }
+  inhoudOpen(); if (breed.addEventListener) breed.addEventListener('change', inhoudOpen);
+  // op de telefoon klapt de inhoudsopgave dicht zodra je iets kiest
+  $('inhoud').addEventListener('click', function (e) { if (e.target.closest('a')) { if (veld.value) { veld.value = ''; zoek(); } if (!breed.matches) $('inhoud').open = false; } });
+
+  // zonder accenten en hoofdletters, met per teken dezelfde lengte zodat de plek in de tekst klopt
+  function plat(s) { return Array.prototype.map.call(s, function (c) { var p = c.normalize('NFD')[0].toLowerCase(); return p.length === 1 ? p : c; }).join(''); }
+  function teksten(el) { var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), l = [], n; while ((n = w.nextNode())) l.push(n); return l; }
+  function schoon() { [].slice.call(document.querySelectorAll('mark')).forEach(function (m) { var p = m.parentNode; p.replaceChild(document.createTextNode(m.textContent), m); p.normalize(); }); }
+  function markeer(el, woorden) {
+    teksten(el).forEach(function (n) {
+      var t = plat(n.data), stuk = [], i = 0;
+      while (i < t.length) {
+        var best = null;
+        woorden.forEach(function (w) { var p = t.indexOf(w, i); if (p >= 0 && (!best || p < best[0] || (p === best[0] && w.length > best[1]))) best = [p, w.length]; });
+        if (!best) break;
+        stuk.push(best); i = best[0] + best[1];
+      }
+      if (!stuk.length) return;
+      var f = document.createDocumentFragment(), op = 0;
+      stuk.forEach(function (s) { f.appendChild(document.createTextNode(n.data.slice(op, s[0]))); var m = document.createElement('mark'); m.textContent = n.data.slice(s[0], s[0] + s[1]); f.appendChild(m); op = s[0] + s[1]; });
+      f.appendChild(document.createTextNode(n.data.slice(op))); n.parentNode.replaceChild(f, n);
+    });
+  }
+  function zoek() {
+    schoon(); treffers = []; nu = -1;
+    var q = veld.value.trim(), woorden = plat(q).split(/\s+/).filter(function (w, i, a) { return w && a.indexOf(w) === i; }), aan = q.length > 1, n = 0;
+    hoofdstukken.forEach(function (h) {
+      var titel = plat(h.dataset.titel), raak = 0;
+      [].slice.call(h.querySelectorAll('.deel')).forEach(function (d) {
+        var t = plat(d.textContent), ja = !aan || (woorden.every(function (w) { return t.indexOf(w) >= 0 || titel.indexOf(w) >= 0; }) && (woorden.some(function (w) { return t.indexOf(w) >= 0; }) || woorden.every(function (w) { return titel.indexOf(w) >= 0; })));
+        d.hidden = !ja; if (ja) { raak++; if (aan) markeer(d, woorden); }
+      });
+      h.hidden = !raak; if (aan && raak) { n += raak; markeer(h.querySelector('h2'), woorden); }
+    });
+    if (aan) treffers = [].slice.call(document.querySelectorAll('.hoofdstuk mark'));
+    $('wis').hidden = !veld.value;
+    $('vorige').hidden = $('volgende').hidden = $('stand').hidden = !treffers.length;
+    $('niets').hidden = !aan || n > 0;
+    if (aan && !n) $('niets').textContent = 'Niets gevonden voor "' + q + '". Probeer één woord of een korter woord, bijvoorbeeld "getij" in plaats van "getijden berekenen".';
+    stand();
+  }
+  function stand() { $('stand').textContent = (nu < 0 ? '' : nu + 1 + ' / ') + treffers.length + (nu < 0 ? ' gevonden' : ''); }
+  function ga(d) {
+    if (!treffers.length) return;
+    if (nu >= 0) treffers[nu].classList.remove('nu');
+    nu = nu < 0 ? (d > 0 ? 0 : treffers.length - 1) : (nu + d + treffers.length) % treffers.length;
+    treffers[nu].classList.add('nu'); treffers[nu].scrollIntoView({ block: 'center' }); stand();
+  }
+  var wacht;
+  veld.addEventListener('input', function () { clearTimeout(wacht); wacht = setTimeout(function () { zoek(); if (veld.value.trim().length > 1) window.scrollTo({ top: breed.matches ? 0 : Math.max(0, document.querySelector('main').offsetTop - 130), behavior: 'auto' }); }, 150); });
+  veld.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); clearTimeout(wacht); if (!treffers.length) zoek(); ga(e.shiftKey ? -1 : 1); }
+    if (e.key === 'Escape') { veld.value = ''; zoek(); }
+  });
+  $('wis').onclick = function () { veld.value = ''; zoek(); veld.focus(); };
+  $('volgende').onclick = function () { ga(1); }; $('vorige').onclick = function () { ga(-1); };
+  document.addEventListener('keydown', function (e) { if (e.key === '/' && document.activeElement !== veld) { e.preventDefault(); veld.focus(); } });
+
+  // in de inhoudsopgave het hoofdstuk tonen waar je nu leest
+  var links = {}; [].slice.call(document.querySelectorAll('#inhoud > ul > li')).forEach(function (li) { links[li.firstChild.getAttribute('href').slice(1)] = li; });
+  function volg() {
+    var hier = null; hoofdstukken.forEach(function (h) { if (!h.hidden && h.getBoundingClientRect().top < 170) hier = h.id; });
+    Object.keys(links).forEach(function (k) { links[k].classList.toggle('nu', k === hier); });
+    $('omhoog').hidden = window.scrollY < 900;
+  }
+  addEventListener('scroll', volg, { passive: true }); volg();
+  $('omhoog').addEventListener('click', function (e) { e.preventDefault(); if (!breed.matches) $('inhoud').open = true; window.scrollTo(0, 0); });
+})();
+</script>
+</body>
+</html>

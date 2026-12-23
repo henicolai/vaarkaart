@@ -3,652 +3,550 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- Gemaakt door scripts/handleiding.py uit docs/handleiding.md: pas de tekst daar aan. -->
   <title>VaarKaart — Handleiding</title>
   <link rel="apple-touch-icon" href="icon-192.png" />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Teko:wght@300;400;500;600&family=Source+Sans+3:wght@300;400;600&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Teko:wght@300;400;500;600&family=Source+Sans+3:wght@300;400;600;700&display=swap" />
   <style>
     :root {
-      --navy:   #0a1628;
-      --deep:   #0d1f3c;
-      --water:  #0e3d5e;
-      --teal:   #00c8c8;
-      --amber:  #f5a623;
-      --danger: #e84545;
-      --white:  #e8f0f8;
-      --muted:  #7a9ab8;
-      --border: rgba(0,200,200,0.18);
-      --card:   rgba(13,31,60,0.92);
+      --navy: #0a1628; --deep: #0d1f3c; --teal: #00c8c8; --amber: #f5a623; --white: #e8f0f8;
+      --muted: #9db6cd; --border: rgba(0,200,200,0.18); --card: rgba(13,31,60,0.92); --kop: 116px;
     }
-
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-padding-top: calc(var(--kop) + 14px); }
+    body { font-family: 'Source Sans 3', system-ui, sans-serif; background: var(--navy); color: var(--white); min-height: 100vh; font-size: 16px; line-height: 1.6; }
+    a { color: var(--teal); }
+    :focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 
-    body {
-      font-family: 'Source Sans 3', sans-serif;
-      background: var(--navy);
-      color: var(--white);
-      min-height: 100vh;
-    }
+    .boven { position: sticky; top: 0; z-index: 100; background: var(--deep); border-bottom: 1px solid var(--border); }
+    header { height: 56px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+    .brand-icon { width: 32px; height: 32px; background: var(--teal); clip-path: polygon(50% 0%,80% 25%,100% 50%,80% 75%,50% 100%,20% 75%,0% 50%,20% 25%); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+    .brand-name { font-family: 'Teko', sans-serif; font-size: 26px; font-weight: 500; letter-spacing: 2px; color: var(--white); }
+    .brand-name span, .page-title span { color: var(--teal); }
+    .btn-open { background: var(--teal); color: var(--navy); font-family: 'Teko', sans-serif; font-size: 16px; font-weight: 500; letter-spacing: 1.5px; text-transform: uppercase; text-decoration: none; padding: 6px 18px; border-radius: 6px; white-space: nowrap; }
 
-    /* ── HEADER ── */
-    header {
-      background: var(--deep);
-      border-bottom: 1px solid var(--border);
-      padding: 0 24px;
-      height: 56px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      position: sticky;
-      top: 0;
-      z-index: 100;
-    }
+    .zoek { display: flex; align-items: center; gap: 8px; padding: 0 24px 12px; max-width: 1180px; margin: 0 auto; }
+    .zoekveld { position: relative; flex: 1; min-width: 0; }
+    .zoek input { width: 100%; height: 44px; padding: 0 44px 0 14px; font: inherit; color: var(--white); background: var(--navy); border: 1px solid rgba(0,200,200,0.45); border-radius: 8px; }
+    .zoek input::placeholder { color: var(--muted); }
+    .zoek input::-webkit-search-cancel-button { display: none; }
+    .zoek button { height: 44px; min-width: 44px; font: inherit; font-size: 18px; color: var(--white); background: none; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+    .zoek #wis { position: absolute; right: 0; top: 0; border: 0; }
+    #stand { font-size: 14px; color: var(--muted); white-space: nowrap; min-width: 52px; text-align: center; }
+    [hidden] { display: none !important; }
 
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      text-decoration: none;
-    }
+    .vel { max-width: 1180px; margin: 0 auto; padding: 32px 24px 80px; display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 40px; align-items: start; }
+    .page-title { font-family: 'Teko', sans-serif; font-size: 48px; font-weight: 400; letter-spacing: 4px; line-height: 1.1; text-transform: uppercase; }
+    .page-sub { margin-bottom: 28px; }
 
-    .brand-icon {
-      width: 32px; height: 32px;
-      background: var(--teal);
-      clip-path: polygon(50% 0%,80% 25%,100% 50%,80% 75%,50% 100%,20% 75%,0% 50%,20% 25%);
-      display: flex; align-items: center; justify-content: center;
-      font-size: 16px; flex-shrink: 0;
-    }
+    .inhoud { position: sticky; top: calc(var(--kop) + 20px); max-height: calc(100vh - var(--kop) - 40px); overflow: auto; font-size: 15px; }
+    .inhoud summary { font-family: 'Teko', sans-serif; font-size: 20px; letter-spacing: 1px; color: var(--teal); cursor: pointer; padding: 4px 0; }
+    .inhoud ul { list-style: none; }
+    .inhoud a { display: block; padding: 5px 8px; color: var(--white); text-decoration: none; border-radius: 6px; }
+    .inhoud a:hover { background: rgba(0,200,200,0.1); }
+    .inhoud > details > ul > li > a { display: flex; }
+    .inhoud .nr { flex: 0 0 26px; color: var(--teal); }
+    .inhoud ul ul { display: none; margin: 0 0 6px 33px; font-size: 14px; }
+    .inhoud ul ul a { padding: 3px 8px; color: var(--muted); }
+    .inhoud li.nu > ul { display: block; }
+    .inhoud li.nu > a { background: rgba(0,200,200,0.12); font-weight: 600; }
 
-    .brand-name {
-      font-family: 'Teko', sans-serif;
-      font-size: 26px;
-      font-weight: 500;
-      letter-spacing: 2px;
-      color: var(--white);
-    }
-    .brand-name span { color: var(--teal); }
+    .hoofdstuk { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 22px 28px 26px; margin-bottom: 24px; }
+    .hoofdstuk h2 { font-family: 'Teko', sans-serif; font-size: 30px; font-weight: 500; letter-spacing: 1px; line-height: 1.15; color: var(--teal); padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+    .hoofdstuk h2 .nr { margin-right: 12px; opacity: 0.65; font-weight: 300; }
+    .deel { padding-top: 20px; }
+    .deel h3 { font-size: 18px; font-weight: 700; line-height: 1.35; margin-bottom: 6px; }
+    .deel p, .deel ul, .deel .tabel { margin-bottom: 12px; max-width: 78ch; }
+    .deel > :last-child { margin-bottom: 0; }
+    .deel ul { padding-left: 20px; }
+    .deel li { margin-bottom: 5px; }
+    .deel li::marker { color: var(--teal); }
+    .tabel { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; font-size: 15px; }
+    th, td { text-align: left; vertical-align: top; padding: 8px 14px 8px 0; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    td:first-child { font-weight: 600; }
+    mark { background: var(--amber); color: #0a1628; border-radius: 3px; padding: 0 1px; }
+    mark.nu { background: #fff; box-shadow: 0 0 0 2px var(--amber); }
 
-    .btn-open {
-      background: var(--teal);
-      color: var(--navy);
-      font-family: 'Teko', sans-serif;
-      font-size: 16px;
-      font-weight: 500;
-      letter-spacing: 1.5px;
-      text-transform: uppercase;
-      text-decoration: none;
-      padding: 8px 20px;
-      border-radius: 6px;
-      transition: background 0.2s;
-    }
-    .btn-open:hover { background: #00e0e0; }
+    .functies { background: none; border: 0; padding: 0; }
+    .raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 12px; margin-top: 16px; }
+    .functie.deel { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+    .functie .icoon { font-size: 24px; }
+    .functie h3 { color: var(--teal); font-size: 17px; }
+    .functie p { font-size: 15px; line-height: 1.5; }
+    #niets { padding: 24px 0; }
 
-    /* ── MAIN ── */
-    main {
-      max-width: 860px;
-      margin: 0 auto;
-      padding: 48px 24px 80px;
-    }
+    #omhoog { position: fixed; right: 16px; bottom: 16px; padding: 10px 14px; border-radius: 22px; background: var(--deep); border: 1px solid var(--teal); color: var(--white); text-decoration: none; font-size: 14px; }
 
-    .page-title {
-      font-family: 'Teko', sans-serif;
-      font-size: 48px;
-      font-weight: 400;
-      letter-spacing: 4px;
-      color: var(--white);
-      text-transform: uppercase;
-      margin-bottom: 8px;
-    }
-    .page-title span { color: var(--teal); }
+    footer { border-top: 1px solid var(--border); padding: 32px 24px 72px; text-align: center; }
+    .footer-brand { font-family: 'Teko', sans-serif; font-size: 22px; letter-spacing: 3px; color: var(--muted); margin-bottom: 8px; }
+    .footer-attrib { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
+    .btn-doneer { display: inline-block; padding: 8px 20px; border: 1px solid var(--border); border-radius: 6px; text-decoration: none; }
 
-    .page-sub {
-      font-size: 16px;
-      color: #ffffff;
-      margin-bottom: 48px;
+    @media (max-width: 900px) {
+      .vel { display: block; padding: 24px 16px 60px; }
+      header { padding: 0 16px; gap: 10px; } .brand-name { font-size: 23px; letter-spacing: 1px; } .btn-open { padding: 6px 12px; letter-spacing: 0.5px; } .zoek { padding: 0 16px 12px; }
+      .inhoud { position: static; max-height: none; margin-bottom: 28px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
+      .inhoud a { padding: 9px 6px; }
+      .inhoud li.nu > ul { display: none; }
+      .inhoud li.nu > a { background: none; font-weight: 400; }
+      .page-title { font-size: 38px; }
+      .hoofdstuk { padding: 18px 16px 20px; } .functies { padding: 0; }
     }
-
-    /* ── SECTIE TITEL ── */
-    .section-label {
-      font-family: 'Teko', sans-serif;
-      font-size: 13px;
-      letter-spacing: 3px;
-      text-transform: uppercase;
-      color: var(--teal);
-      margin-bottom: 20px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .section-label::after {
-      content: '';
-      flex: 1;
-      height: 1px;
-      background: var(--border);
-    }
-
-    /* ── FUNCTIE KAARTEN ── */
-    .functies-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-      gap: 12px;
-      margin-bottom: 56px;
-    }
-
-    .functie-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 18px;
-      transition: border-color 0.2s;
-    }
-    .functie-card:hover { border-color: rgba(0,200,200,0.4); }
-
-    .functie-icon {
-      font-size: 26px;
-      margin-bottom: 10px;
-      display: block;
-    }
-
-    .functie-naam {
-      font-family: 'Teko', sans-serif;
-      font-size: 18px;
-      font-weight: 500;
-      letter-spacing: 1px;
-      color: var(--teal);
-      margin-bottom: 6px;
-    }
-
-    .functie-desc {
-      font-size: 13px;
-      color: #ffffff;
-      line-height: 1.5;
-    }
-
-    /* ── STAPPEN ── */
-    .stappen {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-      margin-bottom: 56px;
-    }
-
-    .stap {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 20px 24px;
-      display: grid;
-      grid-template-columns: 48px 1fr;
-      gap: 16px;
-      align-items: start;
-    }
-
-    .stap-nr {
-      font-family: 'Teko', sans-serif;
-      font-size: 28px;
-      font-weight: 300;
-      color: var(--teal);
-      opacity: 0.6;
-      line-height: 1;
-      padding-top: 2px;
-    }
-
-    .stap-titel {
-      font-family: 'Teko', sans-serif;
-      font-size: 19px;
-      font-weight: 500;
-      letter-spacing: 0.5px;
-      color: var(--white);
-      margin-bottom: 6px;
-    }
-
-    .stap-tekst {
-      font-size: 14px;
-      color: #ffffff;
-      line-height: 1.6;
-    }
-    .stap-tekst p { margin: 0 0 9px; }
-    .stap-tekst p:last-child { margin-bottom: 0; }
-    .stap-tekst h4 { font-size: 14px; font-weight: 600; color: var(--white); margin: 14px 0 4px; }
-    .stap-tekst ul { margin: 0 0 9px 18px; }
-    .stap-tekst li { margin-bottom: 3px; }
-
-    .tip {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      margin-top: 10px;
-      padding: 5px 10px;
-      background: rgba(0,200,200,0.08);
-      border: 1px solid rgba(0,200,200,0.2);
-      border-radius: 5px;
-      font-size: 12px;
-      color: var(--teal);
-    }
-
-    .tip.amber {
-      background: rgba(245,166,35,0.08);
-      border-color: rgba(245,166,35,0.2);
-      color: var(--amber);
-    }
-
-    /* ── FOOTER ── */
-    footer {
-      border-top: 1px solid var(--border);
-      padding: 32px 24px;
-      text-align: center;
-    }
-
-    .footer-brand {
-      font-family: 'Teko', sans-serif;
-      font-size: 22px;
-      letter-spacing: 3px;
-      color: var(--muted);
-      margin-bottom: 8px;
-    }
-
-    .footer-attrib {
-      font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 16px;
-    }
-
-    .btn-doneer {
-      display: inline-block;
-      padding: 8px 20px;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      color: var(--teal);
-      text-decoration: none;
-      font-family: 'Teko', sans-serif;
-      font-size: 16px;
-      letter-spacing: 1px;
-      transition: background 0.2s;
-    }
-    .btn-doneer:hover { background: rgba(0,200,200,0.1); }
-
-    @media (max-width: 600px) {
-      .functies-grid { grid-template-columns: 1fr 1fr; }
-      .page-title { font-size: 36px; }
-      header { padding: 0 16px; }
-      main { padding: 32px 16px 60px; }
-    }
+    @media print { .boven, .inhoud, #omhoog, footer { display: none; } body { background: #fff; color: #000; } .vel { display: block; } .hoofdstuk { border: 0; background: none; } }
   </style>
 </head>
 <body>
 
-<header>
-  <a class="brand" href="index.html">
-    <div class="brand-icon">⚓</div>
-    <div class="brand-name">VAAR<span>KAART</span></div>
-  </a>
-  <a class="btn-open" href="index.html">⚓ Open App</a>
-</header>
-
-<main>
-
-  <h1 class="page-title">HANDLE<span>IDING</span></h1>
-  <p class="page-sub">Alles wat je nodig hebt om met VaarKaart aan de slag te gaan.</p>
-
-  <!-- FUNCTIES -->
-  <div class="section-label">Functies</div>
-  <div class="functies-grid">
-
-    <div class="functie-card">
-      <span class="functie-icon">⛵</span>
-      <div class="functie-naam">GPS Positie</div>
-      <div class="functie-desc">Live positie op de kaart, snelheid in knopen of km/h. Kaart met noord boven of koers boven. Externe GPS via USB mogelijk (Chrome of Edge op een computer).</div>
+<div class="boven">
+  <header>
+    <a class="brand" href="index.html"><div class="brand-icon">⚓</div><div class="brand-name">VAAR<span>KAART</span></div></a>
+    <a class="btn-open" href="index.html">⚓ Open App</a>
+  </header>
+  <div class="zoek" role="search">
+    <div class="zoekveld">
+      <input id="zoek" type="search" placeholder="Zoek in de handleiding" aria-label="Zoek in de handleiding" autocomplete="off" enterkeyhint="search" />
+      <button id="wis" type="button" aria-label="Zoeken wissen" hidden>✕</button>
     </div>
-
-    <div class="functie-card">
-      <span class="functie-icon">🌊</span>
-      <div class="functie-naam">Stroom & Getijden</div>
-      <div class="functie-desc">Hoog- en laagwater van Rijkswaterstaat (astronomisch getij) voor het station bij jou in de buurt: op basis van je GPS-positie, zonder GPS het midden van de kaart, of een station dat je zelf kiest. Stroompijlen: echte metingen op enkele meetpunten, daarbuiten een schatting op basis van het getij.</div>
-    </div>
-
-    <div class="functie-card">
-      <span class="functie-icon">💨</span>
-      <div class="functie-naam">Wind</div>
-      <div class="functie-desc">Windpijlen via Open-Meteo weermodel. Beaufort schaal. 72 uur voorspelling met tijdlijn.</div>
-    </div>
-
-    <div class="functie-card">
-      <span class="functie-icon">⚓</span>
-      <div class="functie-naam">Havens</div>
-      <div class="functie-desc">50+ havens langs Waddenzee, Zeeland en IJsselmeer. Diepgang, VHF kanaal en contactgegevens.</div>
-    </div>
-
-    <div class="functie-card">
-      <span class="functie-icon">🌊</span>
-      <div class="functie-naam">WadPlanner</div>
-      <div class="functie-desc">Bereken wanneer je een wantij of drempel kunt passeren op basis van je diepgang, veiligheidsmarge en het getij van Rijkswaterstaat.</div>
-    </div>
-
-    <div class="functie-card">
-      <span class="functie-icon">🧭</span>
-      <div class="functie-naam">Route Planner</div>
-      <div class="functie-desc">Start en eind kiezen; de app zoekt zelf een route over de vaarwegen, met bruggen die open moeten, te lage doorvaarten en sluizen. Export als GPX.</div>
-    </div>
-
-    <div class="functie-card">
-      <span class="functie-icon">🌉</span>
-      <div class="functie-naam">Bruggen & Sluizen</div>
-      <div class="functie-desc">Duizenden bruggen en sluizen met doorvaarthoogte, breedte, marifoonkanaal en bedieningstijden (Rijkswaterstaat en OpenStreetMap). Zoeken, filteren en tonen als kaartmarkers; in Amsterdam met brugnummer.</div>
-    </div>
-
-    <div class="functie-card">
-      <span class="functie-icon">⚠️</span>
-      <div class="functie-naam">Stremmingen</div>
-      <div class="functie-desc">Actuele scheepvaartberichten van Rijkswaterstaat op de kaart. De routeplanner waarschuwt als je route op het moment van passeren een stremming tegenkomt, en onderweg krijg je een melding als je een stremming nadert.</div>
-    </div>
-
-    <div class="functie-card">
-      <span class="functie-icon">🚢</span>
-      <div class="functie-naam">AIS Scheepvaart</div>
-      <div class="functie-desc">Schepen live op de kaart via AIS, met vaarrichting en kleur per scheepstype. Tik op een schip voor naam, snelheid, afstand en dichtste nadering.</div>
-    </div>
-
-    <div class="functie-card">
-      <span class="functie-icon">🗺</span>
-      <div class="functie-naam">Eigen Zeekaarten</div>
-      <div class="functie-desc">Kant-en-klare tegelkaarten onder "Mijn zeekaarten" blijven scherp bij inzoomen. Daarnaast zelf PNG, JPG, BMP of GeoTIFF laden, met eigen doorzichtigheid.</div>
-    </div>
-
-    <div class="functie-card">
-      <span class="functie-icon">📌</span>
-      <div class="functie-naam">Waypoints & GPX</div>
-      <div class="functie-desc">GPX bestanden laden (waypoints, routes én tracks). Kies zelf het icoon per import. Handmatig waypoints op kaart tikken.</div>
-    </div>
-
-    <div class="functie-card">
-      <span class="functie-icon">🔴</span>
-      <div class="functie-naam">Boeien & Bakens</div>
-      <div class="functie-desc">Zeetekens via OpenSeaMap. Met "Boeien" zie je de drijvende betonning van Rijkswaterstaat met vorm, kleur, topteken en naam.<br>Tik op een boei voor het vaarwater en het licht. "Vaste bakens &amp; lichten" is een aparte laag. Zet je de RWS-boeien aan, dan gaat de laag Zeetekens (OpenSeaMap) uit, anders staan de boeien er dubbel op.<br>Je kunt OpenSeaMap daarna zelf weer aanzetten.</div>
-    </div>
-
-    <div class="functie-card">
-      <span class="functie-icon">📏</span>
-      <div class="functie-naam">Dieptes</div>
-      <div class="functie-desc">Dieptevlakken en dieptecijfers uit de ENC zeekaart, de actuele Wadvaarders-dieptestaat en de dieptemetingen van de Friese vaarwegen.</div>
-    </div>
-
-    <div class="functie-card">
-      <span class="functie-icon">⚙</span>
-      <div class="functie-naam">Instellingen</div>
-      <div class="functie-desc">Eenheden (kn/km/h, km/NM), coördinatenformaat, kaartrichting (noord boven of koers boven) en scherm wakker houden.</div>
-    </div>
-
+    <span id="stand" role="status" hidden></span>
+    <button id="vorige" type="button" aria-label="Vorige treffer" hidden>↑</button>
+    <button id="volgende" type="button" aria-label="Volgende treffer" hidden>↓</button>
   </div>
-
-  <!-- AAN DE SLAG -->
-  <div class="section-label">Aan de slag</div>
-  <div class="stappen">
-
-    <div class="stap">
-      <div class="stap-nr">01</div>
-      <div>
-        <div class="stap-titel">App openen & installeren</div>
-        <div class="stap-tekst">Open de app via de knop rechtsboven en geef toestemming voor locatietoegang. In Chrome of Edge op Android kies je "App installeren" via de drie puntjes; dan staat VaarKaart als app op je startscherm. Zie je na een update nog de oude versie, sluit de app dan helemaal af en open hem opnieuw (op de computer: Ctrl+Shift+R).</div>
-      </div>
-    </div>
-
-    <div class="stap">
-      <div class="stap-nr">i</div>
-      <div>
-        <div class="stap-titel">Indeling van het scherm</div>
-        <div class="stap-tekst"><p>Bij de eerste keer openen verschijnt een welkomstvenster met knoppen naar Instellingen, deze handleiding en de kaartlagen. Alles staat onder vijf tabbladen: <b>🗺 Kaart</b> (kaartlagen), <b>🧭 Route</b> (route plannen), <b>🌊 Getij</b> (stroom, getij en wind), <b>⏺ Opnemen</b> (mijn positie, tocht opnemen, bewaarde tochten) en <b>☰ Meer</b> (instellingen, handleiding, doneren, havens, bruggen en sluizen, stremmingen, wadplanner, GPX laden, mijn zeekaarten).</p>
-<p>Op een telefoon staan de tabbladen onderin; tik op een tabblad en het paneel schuift omhoog. Sleep het streepje bovenaan het paneel om het groter of kleiner te maken. Sluiten doe je met ✕ Sluiten rechtsboven in het paneel, of door nog eens op hetzelfde tabblad te tikken. Op een tablet of computer staan de tabbladen bovenin het zijpaneel links.</p>
-<ul><li><b>Statusbalk</b> bovenin de kaart: snelheid, koers over de grond (COG) en het volgende hoog- of laagwater. Tik op het getij voor het tabblad Getij. Een rood <b>⚠</b> met een getal betekent dat er op je geplande route een te lage brug of een stremming ligt; tik erop voor de details.</li>
-<li><b>Knoppen rechts</b> onder + en − en het zoomniveau: 🗂 opent de kaartlagen; met 🔍 zoek je op plaats, adres, meer of haven (tik op een resultaat om erheen te gaan, met een knop Route hierheen); de volgknop wisselt tussen <b>◎ vrij</b> (kaart blijft staan), <b>⦿ volgen</b> (kaart schuift mee met je positie, noord boven) en <b>⮝ koers boven</b> (volgen en de kaart draait mee). Zodra je de kaart met je vinger verschuift, gaat de knop terug naar vrij. Met <b>⛶</b> zet je VaarKaart schermvullend (op een computer kan ook F11); met 🗗 of Esc ga je terug. Op de iPhone ontbreekt deze knop: zet VaarKaart daar via Delen → Zet op beginscherm, dan opent hij zonder adresbalk.</li>
-<li><b>Kaartlagen</b> staan in groepen:<br>Ondergrond,<br>Navigatie,<br>Wad/getij/weer,<br>Voorzieningen,<br>Amsterdam en Waarschuwingen.<br>Met <b>Snel kiezen</b> zet je in één tik een handige set aan: Wadden, Friese meren, IJsselmeer, Binnenwateren, Zee(land) of Amsterdam.<br><br>Amsterdam springt naar de grachten, toont de gewone OpenStreetMap-kaart (zonder PDOK-waterkaart en OpenSeaMap) en zet onder het kopje <b>Amsterdam</b> de laag <b>Bruggen met brugnummer en hoogte</b> aan, met het Amsterdamse brugnummer en de doorvaarthoogte uit de Vaarwijzer Amsterdam. Groen past onder jouw boothoogte, rood is te laag, oranje moet open. Standaard zie je alleen de bruggen die lager zijn dan je boothoogte (instelbaar bij Boot); zet <b>↳ Alleen te lage bruggen</b> uit om ze allemaal te zien. De stippen verschijnen vanaf zoom 13, de labels met nummer en hoogte vanaf zoom 16. Deze bruggen staan in een eigen laag onder het kopje Amsterdam, los van de gewone bruggenknop, zodat de kaart elders niet te vol wordt. In de bruggenlijst kun je ook op brugnummer zoeken.<br><br>Ook de laag <b>Vaarwijzer-routes</b> gaat dan aan: zeven rondvaarten uit de Vaarwijzer (De Wallen, De Grachten, De Plantage, Westelijke Eilanden, De IJroute, Oostelijk Havengebied en De Stadionroute). Het label ▶ staat bij het startpunt; pijltjes langs de lijn geven de vaarrichting aan (vanaf zoom 13). Tik op een route voor de afstand, wat je onderweg ziet, de laagste brug (vergeleken met jouw boothoogte), alle bruggen in volgorde en een GPX-download. Vanaf zoom 14 staan de bezienswaardigheden als een rondje met een <i>i</i> op de kaart (vanaf zoom 16 met naam); tik erop voor een korte uitleg.<br><br><b>Vertel onderweg wat je ziet</b> (staat aan bij de snelkeuze Amsterdam): als je met GPS binnen 75 m van een bezienswaardigheid vaart, verschijnt onderin een kaartje met de uitleg. Zet ook <b>Gesproken (voorlezen)</b> aan om de tekst te laten voorlezen; doe dat met een tik voordat je vertrekt, dan mag de telefoon daarna vanzelf praten. Elke plek komt hooguit eens per twee uur voorbij.<br><br>Wil je een route eerst uitproberen? Tik op de route en kies <b>▶ Simuleer tocht</b>. De boot vaart dan de route af met 6 km/u, standaard 10× versneld (kies 1×, 5×, 10× of 30× in de balk bovenaan), en de vertellingen verschijnen onderweg; bij elke bezienswaardigheid wacht de simulatie even, zodat je kunt lezen of luisteren. Met ⏸ pauzeer je, met ⏹ stop je en neemt de echte GPS het weer over.<br><br>Binnenwateren zet OpenSeaMap, diepte binnenwater, AIS scheepvaart, tankstations, stremmingen en Vaarwegen Zuid-Holland aan en springt naar de provinciale vaarwegen van Zuid-Holland.<br><br>Bij Wadden en Zee(land) staat als kaart alleen de Inland ENC Wadden &amp; Zeeland aan (geen basiskaart, ENC zeekaart, PDOK, satelliet of OpenSeaMap), met de RWS-boeien erbij. Bij Wadden, Friese meren, IJsselmeer, Binnenwateren (Zuid-Holland), Zee(land) en Amsterdam gaat de kaart ook meteen naar dat gebied (en staat de volgknop op vrij). AIS scheepvaart gaat bij elke snelkeuze aan, stremmingen bij alle behalve Wadden. Wadden zet ook alle Amsterdam-lagen uit en springt naar Harlingen op zoomniveau 12. Daarna kun je losse lagen nog aan of uit zetten.</li>
-<li><b>Tijdschuif</b> bij Getij: één schuif voor de stroompijlen, de stroom bij jou en de windpijlen, van 12 uur terug tot 48 uur vooruit (stroom vooruit is berekend uit de hoog- en laagwatertijden).</li>
-<li><b>Navigatiebalk</b>: als je een route hebt gepland en in de buurt van die route bent, staat onder de statusbalk de volgende brug op de route met afstand, doorvaarthoogte en of je erdoor past of dat hij open moet, plus de resterende afstand en de verwachte aankomsttijd (ETA, bij je huidige snelheid, of 5 kn als je stil ligt). Ben je meer dan 150 m van de route af, dan staat dat erbij. Met × verberg je de balk tot je een nieuwe route plant.</li></ul></div>
-      </div>
-    </div>
-
-    <div class="stap">
-      <div class="stap-nr">⌚</div>
-      <div>
-        <div class="stap-titel">Horloge (Galaxy Watch, Wear OS)</div>
-        <div class="stap-tekst"><p>VaarKaart draait niet op het horloge zelf, maar kan een melding op je telefoon zetten die vanzelf op een gekoppeld horloge verschijnt. Zet bij ☰ Meer → ⚙ Instellingen → Horloge de <b>Melding voor je horloge</b> aan en geef toestemming voor meldingen.<br>In de melding staan snelheid en COG, en met een geplande route de volgende brug (afstand, doorvaarthoogte, past/moet open/te laag), de resterende afstand met ETA, en het volgende hoog- of laagwater.<br>De melding wordt ongeveer elke 15 seconden bijgewerkt zonder geluid; nadert je een brug die open moet of te laag is (binnen 1,5 km), of raak je meer dan 150 m van de route, dan trilt het horloge één keer. Tik op de melding om VaarKaart te openen.</p>
-<p>Werkt met een Android-telefoon, zolang VaarKaart open staat (zet eventueel ook <i>Scherm wakker houden</i> aan). Met een iPhone kan het niet, omdat een Galaxy Watch niet met een iPhone koppelt.</p></div>
-      </div>
-    </div>
-
-    <div class="stap">
-      <div class="stap-nr">02</div>
-      <div>
-        <div class="stap-titel">Het menu</div>
-        <div class="stap-tekst">Het menu links is verdeeld in vier groepen: Varen, Kaart, Water en weer, Onderweg. Onder elke naam staat in één regel wat erin zit. Tik op een naam om het onderdeel open of dicht te klappen; de app onthoudt wat open stond.</div>
-      </div>
-    </div>
-
-    <div class="stap">
-      <div class="stap-nr">03</div>
-      <div>
-        <div class="stap-titel">Mijn positie & instellingen</div>
-        <div class="stap-tekst">Je positie verschijnt automatisch op de kaart.<br>Onder ☰ Meer → ⚙ Instellingen kies je eenheden, coördinatenformaat en de kaartrichting: "Noord boven" of "Koers boven".<br>Bij koers boven draait de kaart mee zodra je sneller vaart dan ongeveer 1 knoop.<br>Zet "Scherm wakker houden" aan zodat het scherm niet uitgaat; staat er "Activeren mislukt", zet dan de batterijbesparing van het toestel uit.</div>
-      </div>
-    </div>
-
-    <div class="stap">
-      <div class="stap-nr">04</div>
-      <div>
-        <div class="stap-titel">Externe GPS (USB)</div>
-        <div class="stap-tekst">Onder "Mijn positie" staat "Externe GPS / AIS koppelen". Dit werkt met een GPS-ontvanger of een AIS-transponder (bijvoorbeeld de Digital Yacht Nomad) die via USB NMEA 0183 levert, in Chrome of Edge op een computer (op iPhone en iPad is de knop verborgen, omdat Safari dat niet kan). Kies in het venster de USB-poort van het apparaat; de app zoekt zelf de snelheid (38400 baud voor AIS, 4800 voor een gewone GPS). Je positie komt dan van het apparaat, en de schepen die je transponder ontvangt verschijnen op de kaart in de AIS-laag, ook zonder internet. In het schermpje van een schip staat dan "eigen AIS-ontvanger". Op een telefoon of tablet gebruikt de app de ingebouwde GPS.</div>
-      </div>
-    </div>
-
-    <div class="stap">
-      <div class="stap-nr">05</div>
-      <div>
-        <div class="stap-titel">Kaartlagen</div>
-        <div class="stap-tekst">Onder "Kaartlagen" zet je met schakelaars lagen aan of uit: OpenSeaMap zeetekens, ENC zeekaart en binnenwater, Basiskaart, PDOK topografische kaart, boeien, vaste bakens &amp; lichten, Marrekrite-ligplaatsen, tankstations aan het water, wantijen, dieptestaat, diepte Friese vaarwegen en meer. De app onthoudt je keuze. </div><div class="stap-tekst"><h4>Tankstations aan het water</h4><p>Met de schakelaar "Tankstations aan het water" zie je de bunkerstations voor de pleziervaart in heel Nederland als oranje vierkantje met een pomp. Tik erop voor de naam, de brandstof (diesel, benzine), openingstijden, telefoon en marifoonkanaal als die bekend zijn, en "Route hierheen".<br>De gegevens komen maandelijks uit OpenStreetMap en zijn niet altijd volledig: bel bij twijfel vooraf.</p></div><div class="stap-tekst"><h4>Marrekrite-ligplaatsen</h4><p>Met de schakelaar "Marrekrite-ligplaatsen" zie je vanaf zoomniveau 10 de ruim 650 ligplaatsen van de Marrekrite in Friesland: blauwe vierkantjes met een M voor steigers en damwanden, blauwe rondjes voor de marboeien.<br>Tik op een ligplaats voor het nummer, de plaats, het soort ligplaats en of kamperen, een container en een walverbinding er zijn, en voor "Route hierheen".<br>Je mag er gratis liggen, maximaal 3 dagen achter elkaar. De gegevens komen maandelijks van de provincie Fryslân.</p></div><div class="stap-tekst"><h4>Boeien / Vaste bakens &amp; lichten</h4><p>De betonning komt dagelijks uit het bestand vaarwegmarkeringen van Rijkswaterstaat: alle boeien én vaste bakens en lichten in de rijkswateren (Waddenzee, IJsselmeer, Markermeer, Zeeland, rivieren).</p><p>Daarbij komt de provinciale betonning van Fryslân (bestand vaarwegmarkeringen van de provincie, ruim 1100 boeien, landbakens en lichtopstanden op de Friese meren en vaarwegen). Gele boeien van vogelrustgebieden en snelvaargebieden staan er alleen in hun seizoen in; de marboeien staan in de Marrekrite-laag. In de popup staat de bron. <b>Verlegde boeien:</b> elke dag vergelijkt de app het nieuwe boeienbestand met dat van de dag ervoor. Boeien die meer dan 25 m verlegd zijn krijgen 30 dagen lang een oranje ring, met een stippellijn naar de oude plek (gestippelde cirkel); nieuw gelegde boeien een groene ring, weggehaalde boeien een grijs ✕ op de oude plek.<br>In de popup van de boei staat bijvoorbeeld &lsquo;verlegd op 9 december, 140 m naar het noordoosten&rsquo;. Onder de schakelaar Boeien staat &lsquo;Gewijzigd in 30 dagen&rsquo;: tik erop voor de lijst, en tik op een boei om ernaartoe te gaan. Alleen boeien met een naam worden gevolgd. Er zijn twee schakelaars: "Boeien" voor de drijvende betonning, en "Vaste bakens &amp; lichten" voor havenlichten, lichtopstanden, lichtenlijnen, sectorlichten, vuurtorens en kribbakens.<br>Elke boei staat er met zijn vorm (spits, stomp, spar, bol, pilaar), kleur en topteken; vaste bakens als paaltje. Een paars vlammetje betekent dat er een licht op staat.</p><ul><li>Het zoomniveau staat rechtsboven onder de + en − knoppen (bijv. "z 14"). Vanaf zoomniveau 12 zie je de symbolen. Namen staan er standaard niet bij (tik op een boei voor de naam); zet <b>↳ Met namen</b> aan om ze te tonen, dan verschijnen ze vanaf zoom 14 bij boeien en vaste bakens; kribbakens langs de rivieren verschijnen vanaf zoom 14, met naam een niveau later. Bij Instellingen → "Teksten op de kaart" kies je zelf vanaf welk zoomniveau de namen verschijnen.</li><li>Bij een sectorlicht staan in de popup de sectoren met hun kleur, bijvoorbeeld "R 90–115°, W 115–120,5°".</li><li>Tik op een boei voor het vaarwater, het topteken en het licht, bijvoorbeeld "Iso G 4s". Bij kardinale boeien staat erbij aan welke kant het veilige water ligt.</li><li>Waar Rijkswaterstaat geen boei heeft (vaste bakens, provinciale betonning) staan de namen uit OpenStreetMap als label.</li></ul><p>In de routeplanner staat onder de route de lijst <b>Betonning langs de route</b>: alle boeien en bakens binnen 150 m van de routelijn, op volgorde, met de afstand vanaf de start, of ze aan bakboord (BB) of stuurboord (SB) liggen, en hun licht. Tik op een regel om de boei op de kaart te zien. Kribbakens staan niet in de lijst.</p><p>Boeien worden in de Waddenzee regelmatig verlegd. Vertrouw altijd op wat je buiten ziet.</p></div>
-      </div>
-    </div>
-
-    <div class="stap">
-      <div class="stap-nr">★</div>
-      <div>
-        <div class="stap-titel">ENC zee- en binnenkaart</div>
-        <div class="stap-tekst">
-<p>Onder "Kaartlagen" staan twee schakelaars, die je los of samen aanzet:</p>
-<ul>
-<li><b>ENC zeekaart</b>: de elektronische zeekaart van de Dienst der Hydrografie (kust, Waddenzee, IJsselmeer, zeehavens) met dieptevlakken, dieptecijfers, boeien, bakens en lichten. S57 kaart een zogenaamde vectorkaart.</li>
-<li><b>Inland ENC Wadden &amp; Zeeland (RWS)</b>: de Inland ENC van Rijkswaterstaat voor de Waddenzee, de Eems en Zeeland (Westerschelde, Oosterschelde, Veerse Meer, kanalen), met dieptevlakken per halve meter, dieptelijnen en dieptecijfers. Rijkswaterstaat werkt deze kaart elke week bij met nieuwe peilingen; VaarKaart haalt hem elke zaterdag automatisch op. De laag wordt getekend met MapLibre GL (snel, ook bij veel detail) en verschijnt vanaf zoom 11; hij staat aan bij de snelkeuzes Wadden en Zee(land).<br>De kleuren hangen af van de diepgang van je boot (Mijn boot): <span style="color:#c0392b">roze</span> is bij laagwater (ALAT) te ondiep voor je diepgang plus 0,30 m, groen is droogvallend, en hoe dieper hoe lichter blauw. De dieptelijn op jouw grens is rood. Tik op het water voor de diepte van dat vlak.<br>De routeplanner rekent op het wad en in Zeeland ook met deze diepten, zodat de route de geulen beter volgt.<br>Zet <b>↳ Dieptes met actuele waterstand</b> aan om de dieptecijfers en kleuren op te hogen met de waterstand van dit moment. Linksonder staat dan bijvoorbeeld "Dieptes nu: ALAT +1,2 m" met het getijstation. De waterstand komt van de twee dichtstbijzijnde getijstations: de verwachting van Rijkswaterstaat met wind (de komende twee dagen), anders het astronomische getij. Hij wordt elke 5 minuten bijgewerkt en als je de kaart ver verschuift. Met de uurknoppen ◀ ▶ in het tabblad Getij laat je het getij oplopen: de dieptes gaan dan mee naar dat uur (tot 48 uur vooruit). Bij een tik op het water zie je ook hoeveel water er nu staat. Het blijft een schatting: houd marge aan.</li>
-<li><b>Basiskaart</b>: een overzichtskaart van de hele Nederlandse kust, van Zeeland en de Belgische kust tot de Eems, met de Waddenzee en het IJsselmeer (zoomniveau 8 tot 14). In de Waddenzee en de Eems zijn de dieptevlakken, de dieptelijnen (0, 2 en 5 m) en de dieptecijfers bijgewerkt uit de ENC-cellen van 2025–2026.</li>
-<li>De kleuren zijn dezelfde als op de ENC zeekaart: groen is droogvallend, donkerblauw 0–2 m, middenblauw 2–5 m, lichtblauw 5–10 m en bijna wit dieper dan 10 m; land is beige. Hoe ondieper, hoe donkerder.<br>Waar dieptegegevens uit de ENC zijn, bepalen die de kleur van het water (dus ook het Noordzeekanaal en de Grevelingen); daarbuiten de kleur van de oorspronkelijke kaart.<br>De paarse vlakken van de verkeersscheidingsstelsels zijn vervangen door de dieptekleur, de magenta grenzen blijven staan. Droogvallende hoogtes staan onderstreept.<br>Geulen in de Waddenzee verplaatsen zich elk jaar: gebruik de laag Boeien en de dieptestaat voor het actuele vaarwater.</li>
-<li><b>Vaarwaterkaart Overijssel</b> (bij Voorzieningen): de gegevens van de gratis vaarwaterkaart van de provincie Overijssel, maandelijks bijgewerkt.<br>Maximale vaarsnelheid in Noordwest-Overijssel (oranje 6 km/u, groen 9 km/u), maximale diepgang op de vaarwegen voor de beroepsvaart (paars, bijvoorbeeld D 3,25 m op het Meppelerdiep en Zwarte Water), de assen van de provinciale vaarwegen (blauw gestreept), en de afmeerplaatsen: <b>L</b> ligplaats, <b>W</b> wachtplaats bij een brug of sluis, <b>S</b> loswal.</li>
-<li><b>Tijd verschuiven</b> (tabblad Getij, knoppen ◀ ▶ en Nu): kijk tot 12 uur terug of 48 uur vooruit. De stroompijlen, het stroomblok, de getijlijst en de dieptes op de Waddenkaart (met "Dieptes met actuele waterstand" aan) gaan mee naar dat uur. Boven de getijlijst staat de waterstand op dat moment, bijvoorbeeld "Om 13:39 (di 22 dec): −67 cm NAP, afgaand · LW over 1u05", en de lijst toont hoog- en laagwater van die dag. De statusbalk bovenin blijft op het huidige moment.</li>
-<li><b>Weerbericht</b> (tabblad Getij, onder Wind): het KNMI-marifoonbericht voor jouw vaargebied. Automatisch kiest VaarKaart het district bij je positie of het kaartmidden (Vlissingen, Zierikzee, Hoek van Holland, IJmuiden, Texel, Harlingen, Rottum, Delfzijl, IJsselmeer, Marken); je kunt ook zelf een district kiezen.<br>Je ziet de waarschuwingen voor de scheepvaart (rood kader), de verwachting voor de komende twee perioden van 12 uur (windkracht in Beaufort; het randje kleurt geel bij 5, oranje bij 6, rood bij 7 en meer) en het weeroverzicht.<br>Het bericht wordt elk uur opgehaald; KNMI geeft het vier keer per dag uit.</li>
-<li>Bij Kaartlagen → Wad, getij en weer kun je <b>Weerbericht per vaargebied (KNMI)</b> aanzetten: dan staat bij elk district een label met windrichting en hoogste windkracht van de komende 12 uur (groen tot 4, geel 5, oranje 6, rood 7+; geel randje en ⚠ bij een waarschuwing). Tik op een label voor de volledige verwachting.</li>
-<li><b>Ligplaatsen Waddeneilanden</b> (bij Voorzieningen, staat aan bij Wadden): een P-bolletje bij de passantenhavens van Texel, Vlieland, Terschelling, Ameland en Schiermonnikoog.<br>De kleur geeft aan of er nu plek is voor jouw boot: groen ruim voldoende, lichtgroen voldoende, oranje beperkt, rood geen plek, grijs niet van toepassing (buiten het seizoen).<br>De popup toont de hele tabel voor nu en de komende dagen, per lengte en voor zeil- en motorboten; jouw lengteklasse is gemarkeerd.<br>Stel lengte en soort boot in bij Meer → Instellingen → Mijn boot. Bron: waddenhavens.nl (Stichting Jachthavens Waddeneilanden), elk uur tussen 5 en 21 uur gecontroleerd.</li>
-<li><b>Vaarwegen Zuid-Holland</b> (bij Voorzieningen): de provinciale vaarwegen van Zuid-Holland (o.a. Oude Rijn, Gouwe, Rijn-Schiekanaal, Delftse Schie, Merwedekanaal), maandelijks bijgewerkt. Maximale snelheid per traject (oranje 9 km/u, groen 12 km/u), de leggerdiepte en maximale diepgang per vaarwegdeel (paars; het label kleurt rood als de diepgang van je boot groter is dan toegestaan), en vanaf zoom 12 de afmeerplaatsen: <b>W</b> wachtplaats bij brug of sluis, <b>L</b> openbare ligplaats, <b>S</b> loswal, <b>N</b> overnachtingssteiger en <b>A</b> aanlegsteiger.</li>
-<li><b>ENC binnenwater</b>: de binnenvaartkaart van Rijkswaterstaat (rivieren en kanalen) met bruggen en doorvaarthoogtes, sluizen, kribbakens en kilometerraaien. Deze kaart heeft geen dieptecijfers (losse lodingen); waar Rijkswaterstaat een minimale diepte van een vaarwater of een baggerdiepte opgeeft, staat die als <b>≥ 5,6 m</b> of <b>⚒ 5,1 m</b> in het vlak (vanaf zoom 13–14). Voor dieptes op de Friese en Hollandse wateren gebruik je de laag Diepte binnenwater.</li>
-</ul>
-<p>Hoe verder je inzoomt, hoe gedetailleerder de kaart. Tik op een brug of sluiskolk voor hoogte, breedte en afmetingen, of op een boei, licht of wrak voor de gegevens.</p>
-<p>De weergave is vereenvoudigd en geen officieel ECDIS; de kaart wordt niet automatisch bijgewerkt.</p>
 </div>
-      </div>
-    </div>
 
-    <div class="stap">
-      <div class="stap-nr">06</div>
-      <div>
-        <div class="stap-titel">Mijn zeekaarten</div>
-        <div class="stap-tekst">Onder "Mijn zeekaarten" staat de lijst met kant-en-klare kaarten van de site. Tik op een kaart om hem te tonen; deze kaarten zijn in tegels opgedeeld en blijven scherp bij inzoomen. Elke gebruiker van de site ziet dezelfde lijst. Met de ✕-knop bij de kaart haal je hem weer van het scherm.</div>
-      </div>
-    </div>
+<div class="vel" id="top">
+  <nav class="inhoud" aria-label="Inhoud"><details id="inhoud"><summary>Inhoud</summary><ul><li><a href="#functies-in-het-kort"><span class="nr">·</span>Functies in het kort</a></li><li><a href="#aan-de-slag"><span class="nr">1</span>Aan de slag</a><ul><li><a href="#aan-de-slag-app-openen-en-installeren">App openen en installeren</a></li><li><a href="#aan-de-slag-oude-versie-na-een-update">Oude versie na een update</a></li><li><a href="#aan-de-slag-vul-eerst-je-boot-in">Vul eerst je boot in</a></li><li><a href="#aan-de-slag-positie-eenheden-en-kaartrichting">Positie, eenheden en kaartrichting</a></li></ul></li><li><a href="#het-scherm"><span class="nr">2</span>Het scherm</a><ul><li><a href="#het-scherm-de-vijf-tabbladen">De vijf tabbladen</a></li><li><a href="#het-scherm-op-een-telefoon">Op een telefoon</a></li><li><a href="#het-scherm-op-een-tablet-of-computer">Op een tablet of computer</a></li><li><a href="#het-scherm-statusbalk">Statusbalk</a></li><li><a href="#het-scherm-knoppen-rechts-op-de-kaart">Knoppen rechts op de kaart</a></li><li><a href="#het-scherm-navigatiebalk">Navigatiebalk</a></li></ul></li><li><a href="#kaartlagen"><span class="nr">3</span>Kaartlagen</a><ul><li><a href="#kaartlagen-lagen-aan-en-uitzetten">Lagen aan- en uitzetten</a></li><li><a href="#kaartlagen-snel-kiezen">Snel kiezen</a></li><li><a href="#kaartlagen-vaarwegen-brtn">Vaarwegen (BRTN)</a></li><li><a href="#kaartlagen-openseamap-en-rws-boeien">OpenSeaMap en RWS-boeien</a></li></ul></li><li><a href="#zeekaarten-enc"><span class="nr">4</span>Zeekaarten (ENC)</a><ul><li><a href="#zeekaarten-enc-welke-kaart-gebruik-je-waar">Welke kaart gebruik je waar?</a></li><li><a href="#zeekaarten-enc-enc-zeekaart">ENC zeekaart</a></li><li><a href="#zeekaarten-enc-inland-enc-wadden-zeeland">Inland ENC Wadden &amp; Zeeland</a></li><li><a href="#zeekaarten-enc-kleuren-op-de-inland-enc">Kleuren op de Inland ENC</a></li><li><a href="#zeekaarten-enc-dieptes-met-actuele-waterstand">Dieptes met actuele waterstand</a></li><li><a href="#zeekaarten-enc-basiskaart">Basiskaart</a></li><li><a href="#zeekaarten-enc-kleuren-op-de-basiskaart-en-de-enc-zeekaart">Kleuren op de basiskaart en de ENC zeekaart</a></li><li><a href="#zeekaarten-enc-enc-binnenwater">ENC binnenwater</a></li></ul></li><li><a href="#dieptes-en-wantijen"><span class="nr">5</span>Dieptes en wantijen</a><ul><li><a href="#dieptes-en-wantijen-diepte-binnenwater">Diepte binnenwater</a></li><li><a href="#dieptes-en-wantijen-dieptestippen-lezen">Dieptestippen lezen</a></li><li><a href="#dieptes-en-wantijen-dieptestaat-wadvaarders">Dieptestaat (Wadvaarders)</a></li><li><a href="#dieptes-en-wantijen-wijzigingen-in-de-dieptestaat">Wijzigingen in de dieptestaat</a></li><li><a href="#dieptes-en-wantijen-wantijen">Wantijen</a></li><li><a href="#dieptes-en-wantijen-wadplanner">Wadplanner</a></li></ul></li><li><a href="#boeien-bakens-en-lichten"><span class="nr">6</span>Boeien, bakens en lichten</a><ul><li><a href="#boeien-bakens-en-lichten-twee-schakelaars">Twee schakelaars</a></li><li><a href="#boeien-bakens-en-lichten-waar-de-gegevens-vandaan-komen">Waar de gegevens vandaan komen</a></li><li><a href="#boeien-bakens-en-lichten-symbolen-en-namen">Symbolen en namen</a></li><li><a href="#boeien-bakens-en-lichten-tik-op-een-boei-of-licht">Tik op een boei of licht</a></li><li><a href="#boeien-bakens-en-lichten-verlegde-boeien">Verlegde boeien</a></li><li><a href="#boeien-bakens-en-lichten-betonning-langs-de-route">Betonning langs de route</a></li></ul></li><li><a href="#voorzieningen-op-de-kaart"><span class="nr">7</span>Voorzieningen op de kaart</a><ul><li><a href="#voorzieningen-op-de-kaart-tankstations-aan-het-water">Tankstations aan het water</a></li><li><a href="#voorzieningen-op-de-kaart-marrekrite-ligplaatsen">Marrekrite-ligplaatsen</a></li><li><a href="#voorzieningen-op-de-kaart-ligplaatsen-waddeneilanden">Ligplaatsen Waddeneilanden</a></li><li><a href="#voorzieningen-op-de-kaart-vaarwaterkaart-overijssel">Vaarwaterkaart Overijssel</a></li><li><a href="#voorzieningen-op-de-kaart-vaarwegen-zuid-holland">Vaarwegen Zuid-Holland</a></li></ul></li><li><a href="#amsterdam"><span class="nr">8</span>Amsterdam</a><ul><li><a href="#amsterdam-snelkeuze-amsterdam">Snelkeuze Amsterdam</a></li><li><a href="#amsterdam-bruggen-met-brugnummer-en-hoogte">Bruggen met brugnummer en hoogte</a></li><li><a href="#amsterdam-vaarwijzer-routes">Vaarwijzer-routes</a></li><li><a href="#amsterdam-vertel-onderweg-wat-je-ziet">Vertel onderweg wat je ziet</a></li><li><a href="#amsterdam-een-tocht-simuleren">Een tocht simuleren</a></li></ul></li><li><a href="#getij-stroom-en-weer"><span class="nr">9</span>Getij, stroom en weer</a><ul><li><a href="#getij-stroom-en-weer-hoog-en-laagwater">Hoog- en laagwater</a></li><li><a href="#getij-stroom-en-weer-stroompijlen">Stroompijlen</a></li><li><a href="#getij-stroom-en-weer-tijd-verschuiven">Tijd verschuiven</a></li><li><a href="#getij-stroom-en-weer-wind">Wind</a></li><li><a href="#getij-stroom-en-weer-weerbericht-knmi">Weerbericht (KNMI)</a></li><li><a href="#getij-stroom-en-weer-weerbericht-op-de-kaart">Weerbericht op de kaart</a></li></ul></li><li><a href="#route-plannen"><span class="nr">10</span>Route plannen</a><ul><li><a href="#route-plannen-start-en-bestemming-kiezen">Start en bestemming kiezen</a></li><li><a href="#route-plannen-plaatsnaam-op-het-land">Plaatsnaam op het land</a></li><li><a href="#route-plannen-tussenpunten-en-route-verslepen">Tussenpunten en route verslepen</a></li><li><a href="#route-plannen-opslaan-en-laden">Opslaan en laden</a></li><li><a href="#route-plannen-gpx-en-google-maps">GPX en Google Maps</a></li><li><a href="#route-plannen-route-over-binnenwater">Route over binnenwater</a></li><li><a href="#route-plannen-kleine-vaarten-uit-openstreetmap">Kleine vaarten uit OpenStreetMap</a></li><li><a href="#route-plannen-stuurboord-houden">Stuurboord houden</a></li><li><a href="#route-plannen-controleer-de-route-altijd">Controleer de route altijd</a></li></ul></li><li><a href="#route-over-zee-wadden-en-ijsselmeer"><span class="nr">11</span>Route over zee, Wadden en IJsselmeer</a><ul><li><a href="#route-over-zee-wadden-en-ijsselmeer-diep-genoeg-en-binnen-de-betonning">Diep genoeg en binnen de betonning</a></li><li><a href="#route-over-zee-wadden-en-ijsselmeer-voorzichtig-rekenen-met-diepte">Voorzichtig rekenen met diepte</a></li><li><a href="#route-over-zee-wadden-en-ijsselmeer-binnendoor-of-buitenom">Binnendoor of buitenom</a></li><li><a href="#route-over-zee-wadden-en-ijsselmeer-betonde-wadgeulen">Betonde wadgeulen</a></li><li><a href="#route-over-zee-wadden-en-ijsselmeer-afsluitdijk">Afsluitdijk</a></li><li><a href="#route-over-zee-wadden-en-ijsselmeer-zeeuwse-sluizen">Zeeuwse sluizen</a></li><li><a href="#route-over-zee-wadden-en-ijsselmeer-westerschelde">Westerschelde</a></li></ul></li><li><a href="#getij-advies-en-vertrektijd"><span class="nr">12</span>Getij-advies en vertrektijd</a><ul><li><a href="#getij-advies-en-vertrektijd-hoeveel-getij-heb-je-nodig">Hoeveel getij heb je nodig?</a></li><li><a href="#getij-advies-en-vertrektijd-beste-vertrektijd">Beste vertrektijd</a></li><li><a href="#getij-advies-en-vertrektijd-zo-rekent-de-app">Zo rekent de app</a></li><li><a href="#getij-advies-en-vertrektijd-hoe-zeker-is-het">Hoe zeker is het?</a></li></ul></li><li><a href="#havens-bruggen-en-sluizen"><span class="nr">13</span>Havens, bruggen en sluizen</a><ul><li><a href="#havens-bruggen-en-sluizen-havens">Havens</a></li><li><a href="#havens-bruggen-en-sluizen-bruggen-en-sluizen-zoeken">Bruggen en sluizen zoeken</a></li><li><a href="#havens-bruggen-en-sluizen-kleuren-van-de-stippen">Kleuren van de stippen</a></li><li><a href="#havens-bruggen-en-sluizen-bedieningstijden-en-marifoon">Bedieningstijden en marifoon</a></li><li><a href="#havens-bruggen-en-sluizen-bediening-onderweg">Bediening onderweg</a></li><li><a href="#havens-bruggen-en-sluizen-aanvullingen-van-rijkswaterstaat">Aanvullingen van Rijkswaterstaat</a></li></ul></li><li><a href="#stremmingen"><span class="nr">14</span>Stremmingen</a><ul><li><a href="#stremmingen-stremmingen-op-de-kaart">Stremmingen op de kaart</a></li><li><a href="#stremmingen-stremmingen-op-je-route">Stremmingen op je route</a></li><li><a href="#stremmingen-omvaren-bij-een-stremming">Omvaren bij een stremming</a></li><li><a href="#stremmingen-gestremde-bruggen-en-sluizen">Gestremde bruggen en sluizen</a></li><li><a href="#stremmingen-melding-onderweg">Melding onderweg</a></li><li><a href="#stremmingen-hoe-actueel-zijn-de-berichten">Hoe actueel zijn de berichten?</a></li></ul></li><li><a href="#ais-scheepvaart"><span class="nr">15</span>AIS scheepvaart</a><ul><li><a href="#ais-scheepvaart-schepen-op-de-kaart">Schepen op de kaart</a></li><li><a href="#ais-scheepvaart-symbolen-en-kleuren">Symbolen en kleuren</a></li><li><a href="#ais-scheepvaart-gegevens-van-een-schip">Gegevens van een schip</a></li><li><a href="#ais-scheepvaart-dekking-en-beperkingen">Dekking en beperkingen</a></li></ul></li><li><a href="#tocht-opnemen"><span class="nr">16</span>Tocht opnemen</a></li><li><a href="#eigen-kaarten-en-gpx"><span class="nr">17</span>Eigen kaarten en GPX</a><ul><li><a href="#eigen-kaarten-en-gpx-mijn-zeekaarten">Mijn zeekaarten</a></li><li><a href="#eigen-kaarten-en-gpx-eigen-kaartbestand-laden">Eigen kaartbestand laden</a></li><li><a href="#eigen-kaarten-en-gpx-gpx-bestand-laden">GPX-bestand laden</a></li></ul></li><li><a href="#gps-ais-ontvanger-en-horloge"><span class="nr">18</span>GPS, AIS-ontvanger en horloge</a><ul><li><a href="#gps-ais-ontvanger-en-horloge-externe-gps-of-ais-via-usb">Externe GPS of AIS via USB</a></li><li><a href="#gps-ais-ontvanger-en-horloge-horloge-galaxy-watch-wear-os">Horloge (Galaxy Watch, Wear OS)</a></li><li><a href="#gps-ais-ontvanger-en-horloge-wanneer-trilt-het-horloge">Wanneer trilt het horloge?</a></li><li><a href="#gps-ais-ontvanger-en-horloge-welke-telefoon">Welke telefoon?</a></li></ul></li><li><a href="#links"><span class="nr">19</span>Links</a><ul><li><a href="#links-wadden-en-havens">Wadden en havens</a></li><li><a href="#links-regels">Regels</a></li><li><a href="#links-vaarwegen-en-waterstanden">Vaarwegen en waterstanden</a></li></ul></li></ul></details></nav>
+  <main>
+    <h1 class="page-title">Handle<span>iding</span></h1>
+    <p class="page-sub">Alles wat je nodig hebt om met VaarKaart aan de slag te gaan.</p>
+    <p id="niets" hidden></p>
 
-    <div class="stap">
-      <div class="stap-nr">07</div>
-      <div>
-        <div class="stap-titel">Eigen kaartbestand laden</div>
-        <div class="stap-tekst">Sleep een PNG, JPG, BMP of GeoTIFF op het uploadkader. Een GeoTIFF krijgt automatisch de juiste plek; bij PNG/JPG/BMP vul je de NW- en ZO-hoek in. Met ⊕ Kalibreer en ✂ Bijsnijden kun je de kaart daarna verschuiven of randen wegsnijden. Zo'n kaart wordt alleen op jouw toestel bewaard en is bij sterk inzoomen minder scherp dan een tegelkaart.</div>
-      </div>
-    </div>
+<section class="hoofdstuk functies" id="functies-in-het-kort" data-titel="Functies in het kort"><h2>Functies in het kort</h2><div class="raster"><div class="functie deel"><span class="icoon">⛵</span><h3>GPS-positie</h3><p>Live positie op de kaart, snelheid in knopen of km/h, noord boven of koers boven. Externe GPS via USB kan in Chrome of Edge op een computer.</p></div><div class="functie deel"><span class="icoon">🌊</span><h3>Stroom en getij</h3><p>Hoog- en laagwater van Rijkswaterstaat voor een station in de buurt of een station dat je zelf kiest, met stroompijlen.</p></div><div class="functie deel"><span class="icoon">💨</span><h3>Wind</h3><p>Windpijlen van het weermodel van Open-Meteo, in Beaufort, tot 72 uur vooruit.</p></div><div class="functie deel"><span class="icoon">🧭</span><h3>Routeplanner</h3><p>Kies start en eind; de app zoekt een route over de vaarwegen, met bruggen, sluizen en te lage doorvaarten. Export als GPX.</p></div><div class="functie deel"><span class="icoon">🌊</span><h3>Wadplanner</h3><p>Berekent wanneer je een wantij of drempel kunt passeren met jouw diepgang.</p></div><div class="functie deel"><span class="icoon">⚓</span><h3>Havens</h3><p>Ruim 900 jachthavens, vaak met marifoonkanaal, diepte en contactgegevens.</p></div><div class="functie deel"><span class="icoon">🌉</span><h3>Bruggen en sluizen</h3><p>Doorvaarthoogte, breedte, marifoonkanaal en bedieningstijden; in Amsterdam met brugnummer.</p></div><div class="functie deel"><span class="icoon">⚠️</span><h3>Stremmingen</h3><p>Actuele scheepvaartberichten op de kaart en op je route, met een melding onderweg.</p></div><div class="functie deel"><span class="icoon">🚢</span><h3>AIS scheepvaart</h3><p>Schepen live op de kaart, met vaarrichting en kleur per scheepstype.</p></div><div class="functie deel"><span class="icoon">🔴</span><h3>Boeien en bakens</h3><p>Betonning van Rijkswaterstaat en Fryslân met vorm, kleur, topteken, naam en licht.</p></div><div class="functie deel"><span class="icoon">📏</span><h3>Dieptes</h3><p>Dieptevlakken en dieptecijfers uit de ENC, de dieptestaat van de Wadvaarders en metingen op binnenwater.</p></div><div class="functie deel"><span class="icoon">🗺</span><h3>Eigen zeekaarten</h3><p>Kant-en-klare tegelkaarten, of zelf een PNG, JPG, BMP of GeoTIFF laden.</p></div><div class="functie deel"><span class="icoon">📌</span><h3>Waypoints en GPX</h3><p>Waypoints, routes en tracks laden, met een icoon naar keuze.</p></div><div class="functie deel"><span class="icoon">⚙</span><h3>Instellingen</h3><p>Eenheden, coördinaten, kaartrichting, gegevens van je boot en scherm wakker houden.</p></div></div></section>
 
-    <div class="stap">
-      <div class="stap-nr">08</div>
-      <div>
-        <div class="stap-titel">GPX-bestand laden</div>
-        <div class="stap-tekst">Onder "GPX-bestand laden" sleep je een GPX-bestand op het vak of tik je om er een te kiezen. Waypoints, routes en tracks worden geladen; tracks verschijnen als lijn. Daarna kies je een icoon voor de punten.</div>
-      </div>
-    </div>
+<section class="hoofdstuk" id="aan-de-slag" data-titel="Aan de slag"><h2><span class="nr">1</span>Aan de slag</h2><div class="deel" id="aan-de-slag-app-openen-en-installeren"><h3>App openen en installeren</h3><p>Open de app via de knop <strong>Open App</strong> en geef toestemming voor je locatie.</p>
+<ul>
+<li><strong>Android:</strong> kies in Chrome of Edge "App installeren" via de drie puntjes. VaarKaart staat dan als app op je startscherm.</li>
+<li><strong>iPhone:</strong> kies Delen → Zet op beginscherm. De app opent dan zonder adresbalk.</li>
+</ul></div><div class="deel" id="aan-de-slag-oude-versie-na-een-update"><h3>Oude versie na een update</h3><p>Zie je na een update nog de oude versie, sluit de app dan helemaal af en open hem opnieuw. Op de computer kan het met Ctrl+Shift+R.</p></div><div class="deel" id="aan-de-slag-vul-eerst-je-boot-in"><h3>Vul eerst je boot in</h3><p>Vul bij ☰ Meer → ⚙ Instellingen → "Mijn boot" eenmalig je diepgang, lengte, doorvaarthoogte en kruissnelheid in. De routeplanner, het getij-advies en de kleuren op de kaart rekenen daarmee.</p>
+<p>De kruissnelheid staat in knopen of km/h, net wat je bij Instellingen → Snelheid hebt gekozen. In het routepaneel zie je de gegevens ook staan; tik erop om ze te wijzigen.</p></div><div class="deel" id="aan-de-slag-positie-eenheden-en-kaartrichting"><h3>Positie, eenheden en kaartrichting</h3><p>Je positie verschijnt automatisch op de kaart. Bij ☰ Meer → ⚙ Instellingen kies je:</p>
+<ul>
+<li>de eenheden en het coördinatenformaat</li>
+<li>de kaartrichting: "Noord boven" of "Koers boven". Bij koers boven draait de kaart mee zodra je sneller vaart dan ongeveer 1 knoop</li>
+<li>"Scherm wakker houden", zodat het scherm niet uitgaat. Staat er "Activeren mislukt", zet dan de batterijbesparing van het toestel uit</li>
+</ul></div></section>
 
-    <div class="stap">
-      <div class="stap-nr">09</div>
-      <div>
-        <div class="stap-titel">Stroom en getij</div>
-        <div class="stap-tekst">Onder "Stroom en getij" zie je hoog- en laagwater voor de gekozen plaats en zet je de stroompijlen aan. De getijden komen van Rijkswaterstaat en zijn astronomisch: zonder invloed van wind. Stroompijlen zijn op enkele meetpunten echte metingen; elders is het een schatting. De gegevens worden op de achtergrond ververst en kunnen enkele uren oud zijn.</div>
-      </div>
-    </div>
+<section class="hoofdstuk" id="het-scherm" data-titel="Het scherm"><h2><span class="nr">2</span>Het scherm</h2><div class="deel" id="het-scherm-de-vijf-tabbladen"><h3>De vijf tabbladen</h3><p>Bij de eerste keer openen verschijnt een welkomstvenster met knoppen naar Instellingen, deze handleiding en de kaartlagen. Daarna vind je alles onder vijf tabbladen:</p>
+<div class="tabel"><table>
+<thead>
+<tr>
+<th>Tabblad</th>
+<th>Wat je er vindt</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>🗺 Kaart</td>
+<td>kaartlagen</td>
+</tr>
+<tr>
+<td>🧭 Route</td>
+<td>route plannen</td>
+</tr>
+<tr>
+<td>🌊 Getij</td>
+<td>stroom, getij, wind en weerbericht</td>
+</tr>
+<tr>
+<td>⏺ Opnemen</td>
+<td>mijn positie, tocht opnemen, bewaarde tochten</td>
+</tr>
+<tr>
+<td>☰ Meer</td>
+<td>instellingen, handleiding, doneren, havens, bruggen en sluizen, stremmingen, wadplanner, GPX laden, mijn zeekaarten</td>
+</tr>
+</tbody>
+</table></div>
+<p>Tik op de naam van een onderdeel om het open of dicht te klappen. De app onthoudt wat open stond.</p></div><div class="deel" id="het-scherm-op-een-telefoon"><h3>Op een telefoon</h3><p>De tabbladen staan onderin. Tik op een tabblad en het paneel schuift omhoog. Sleep het streepje bovenaan het paneel om het groter of kleiner te maken.</p>
+<p>Sluiten doe je met ✕ Sluiten rechtsboven in het paneel, of door nog eens op hetzelfde tabblad te tikken.</p></div><div class="deel" id="het-scherm-op-een-tablet-of-computer"><h3>Op een tablet of computer</h3><p>De tabbladen staan bovenin het zijpaneel links.</p></div><div class="deel" id="het-scherm-statusbalk"><h3>Statusbalk</h3><p>De statusbalk bovenin de kaart toont je snelheid, je koers over de grond (COG) en het volgende hoog- of laagwater. Tik op het getij voor het tabblad Getij.</p>
+<p>Een rood <strong>⚠</strong> met een getal betekent dat er op je geplande route een te lage brug of een stremming ligt. Tik erop voor de details.</p></div><div class="deel" id="het-scherm-knoppen-rechts-op-de-kaart"><h3>Knoppen rechts op de kaart</h3><p>Onder + en − staat het zoomniveau, bijvoorbeeld "z 14". Daaronder staan:</p>
+<ul>
+<li><strong>🗂 Kaartlagen:</strong> opent de kaartlagen.</li>
+<li><strong>🔍 Zoeken:</strong> zoek op plaats, adres, meer of haven. Tik op een resultaat om erheen te gaan; met een knop Route hierheen.</li>
+<li><strong>◎ Vrij:</strong> de kaart blijft staan.</li>
+<li><strong>⦿ Volgen:</strong> de kaart schuift mee met je positie, noord boven.</li>
+<li><strong>⮝ Koers boven:</strong> de kaart volgt je en draait mee.</li>
+<li><strong>⛶ Schermvullend:</strong> op een computer kan ook F11. Met 🗗 of Esc ga je terug. Op de iPhone ontbreekt deze knop.</li>
+</ul>
+<p>Vrij, volgen en koers boven zitten op één knop: tik om te wisselen. Verschuif je de kaart met je vinger, dan gaat de knop terug naar vrij.</p></div><div class="deel" id="het-scherm-navigatiebalk"><h3>Navigatiebalk</h3><p>Heb je een route gepland en ben je in de buurt van die route, dan staat onder de statusbalk:</p>
+<ul>
+<li>de volgende brug, met afstand, doorvaarthoogte en of je erdoor past of dat hij open moet</li>
+<li>de resterende afstand</li>
+<li>de verwachte aankomsttijd (ETA) bij je huidige snelheid, of bij 5 kn als je stil ligt</li>
+</ul>
+<p>Ben je meer dan 150 m van de route af, dan staat dat erbij. Met × verberg je de balk tot je een nieuwe route plant.</p></div></section>
 
-    <div class="stap">
-      <div class="stap-nr">10</div>
-      <div>
-        <div class="stap-titel">Wadplanner</div>
-        <div class="stap-tekst">Vul je diepgang en veiligheidsmarge in, kies het wantij of de drempel en de datum, en tik "Bereken getijvenster". Je ziet wanneer er genoeg water staat. Let op: wind kan de waterstand decimeters verhogen of verlagen en drempeldieptes zijn richtwaarden. Controleer altijd de actuele kaart en lodingen.<br><br>Wadplanner kan je ook gebruiken via de dieptestaat Wadvaarders.</div>
-      </div>
-    </div>
+<section class="hoofdstuk" id="kaartlagen" data-titel="Kaartlagen"><h2><span class="nr">3</span>Kaartlagen</h2><div class="deel" id="kaartlagen-lagen-aan-en-uitzetten"><h3>Lagen aan- en uitzetten</h3><p>Onder "Kaartlagen" zet je lagen aan of uit met schakelaars. De app onthoudt je keuze. De lagen staan in groepen: Ondergrond, Navigatie, Wad/getij/weer, Voorzieningen, Amsterdam en Waarschuwingen.</p></div><div class="deel" id="kaartlagen-snel-kiezen"><h3>Snel kiezen</h3><p>Met <strong>Snel kiezen</strong> zet je in één tik een handige set aan. De kaart gaat meteen naar dat gebied en de volgknop staat dan op vrij. Daarna kun je losse lagen nog aan- of uitzetten.</p>
+<div class="tabel"><table>
+<thead>
+<tr>
+<th>Keuze</th>
+<th>Wat er gebeurt</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Wadden</td>
+<td>Als kaart alleen de Inland ENC Wadden &amp; Zeeland, met de RWS-boeien. Zet alle Amsterdam-lagen uit en springt naar Harlingen op zoomniveau 12.</td>
+</tr>
+<tr>
+<td>Zee(land)</td>
+<td>Als kaart alleen de Inland ENC Wadden &amp; Zeeland, met de RWS-boeien.</td>
+</tr>
+<tr>
+<td>Friese meren</td>
+<td>PDOK-kaart met diepte binnenwater, boeien, havens, Marrekrite-ligplaatsen, Vaarwaterkaart Overijssel en tankstations.</td>
+</tr>
+<tr>
+<td>IJsselmeer</td>
+<td>Basiskaart met boeien, wind en tankstations.</td>
+</tr>
+<tr>
+<td>Binnenwateren</td>
+<td>OpenSeaMap, diepte binnenwater, tankstations en Vaarwegen Zuid-Holland. Springt naar de provinciale vaarwegen van Zuid-Holland.</td>
+</tr>
+<tr>
+<td>Amsterdam</td>
+<td>De gewone OpenStreetMap-kaart met brugnummers en de Vaarwijzer-routes.</td>
+</tr>
+</tbody>
+</table></div>
+<p>AIS scheepvaart gaat bij elke snelkeuze aan. Stremmingen gaan bij alle keuzes aan, behalve bij Wadden.</p></div><div class="deel" id="kaartlagen-vaarwegen-brtn"><h3>Vaarwegen (BRTN)</h3><p>De laag <strong>Recreatietoervaartnet (BRTN)</strong>, onder Navigatie, toont de vaarwegen van Rijkswaterstaat per klasse:</p>
+<ul>
+<li><strong>A tot en met D:</strong> van de ruimste naar de krapste maten</li>
+<li><strong>Z:</strong> ook voor zeilboten met staande mast</li>
+<li><strong>M:</strong> voor motorboten</li>
+<li><strong>grijze band:</strong> de staande-mastroute</li>
+</ul>
+<p>De lijnen zijn schematisch, gemaakt voor een overzichtskaart. Daarom zie je ze tot zoom 12. Verder ingezoomd volg je de echte vaarweg op de kaart.</p></div><div class="deel" id="kaartlagen-openseamap-en-rws-boeien"><h3>OpenSeaMap en RWS-boeien</h3><p>Zet je de RWS-boeien aan, dan gaat de laag Zeetekens (OpenSeaMap) uit. Anders staan de boeien er dubbel op. Je kunt OpenSeaMap daarna zelf weer aanzetten.</p></div></section>
 
-    <div class="stap">
-      <div class="stap-nr">11</div>
-      <div>
-        <div class="stap-titel">Wind</div>
-        <div class="stap-tekst">Onder "Wind" zet je windpijlen aan en blader je met ◀ ▶ door de verwachting van de komende 72 uur (Open-Meteo).</div>
-      </div>
-    </div>
+<section class="hoofdstuk" id="zeekaarten-enc" data-titel="Zeekaarten (ENC)"><h2><span class="nr">4</span>Zeekaarten (ENC)</h2><div class="deel" id="zeekaarten-enc-welke-kaart-gebruik-je-waar"><h3>Welke kaart gebruik je waar?</h3><div class="tabel"><table>
+<thead>
+<tr>
+<th>Kaart</th>
+<th>Gebied</th>
+<th>Bijzonderheden</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ENC zeekaart</td>
+<td>kust, Waddenzee, IJsselmeer, zeehavens</td>
+<td>Dienst der Hydrografie: dieptevlakken, dieptecijfers, boeien, bakens en lichten</td>
+</tr>
+<tr>
+<td>Inland ENC Wadden &amp; Zeeland (RWS)</td>
+<td>Waddenzee, Eems en Zeeland</td>
+<td>dieptevlakken per halve meter, elke week nieuwe peilingen</td>
+</tr>
+<tr>
+<td>ENC binnenwater</td>
+<td>rivieren en kanalen</td>
+<td>bruggen, sluizen en doorvaarthoogtes, geen dieptecijfers</td>
+</tr>
+<tr>
+<td>Basiskaart</td>
+<td>hele kust, Waddenzee en IJsselmeer</td>
+<td>overzichtskaart, zoomniveau 8 tot 14</td>
+</tr>
+</tbody>
+</table></div>
+<p>Je zet de kaarten los of samen aan. Hoe verder je inzoomt, hoe gedetailleerder de kaart. Tik op een brug of sluiskolk voor hoogte, breedte en afmetingen, of op een boei, licht of wrak voor de gegevens.</p>
+<p>De weergave is vereenvoudigd en geen officieel ECDIS. Vaar dus nooit alleen op deze kaart.</p></div><div class="deel" id="zeekaarten-enc-enc-zeekaart"><h3>ENC zeekaart</h3><p>Dit is de elektronische zeekaart van de Dienst der Hydrografie. Het is een S57-kaart, een zogenaamde vectorkaart. De kaart wordt niet automatisch bijgewerkt.</p></div><div class="deel" id="zeekaarten-enc-inland-enc-wadden-zeeland"><h3>Inland ENC Wadden &amp; Zeeland</h3><p>Deze kaart van Rijkswaterstaat dekt de Waddenzee, de Eems en Zeeland: Westerschelde, Oosterschelde, Veerse Meer en de kanalen. Je ziet dieptevlakken per halve meter, dieptelijnen en dieptecijfers.</p>
+<p>Rijkswaterstaat werkt de kaart elke week bij met nieuwe peilingen. VaarKaart haalt hem elke zaterdag automatisch op.</p>
+<p>De laag verschijnt vanaf zoom 11 en staat aan bij de snelkeuzes Wadden en Zee(land). Hij wordt getekend met MapLibre GL, dat ook bij veel detail snel is. De routeplanner rekent op het wad en in Zeeland ook met deze diepten, zodat de route de geulen beter volgt.</p></div><div class="deel" id="zeekaarten-enc-kleuren-op-de-inland-enc"><h3>Kleuren op de Inland ENC</h3><p>De kleuren hangen af van de diepgang van je boot (Mijn boot):</p>
+<ul>
+<li><strong>roze:</strong> bij laagwater (ALAT) te ondiep voor je diepgang plus 0,30 m</li>
+<li><strong>groen:</strong> droogvallend</li>
+<li><strong>blauw:</strong> diep genoeg; hoe dieper, hoe lichter</li>
+<li><strong>rode dieptelijn:</strong> jouw grens</li>
+</ul>
+<p>Tik op het water voor de diepte van dat vlak.</p></div><div class="deel" id="zeekaarten-enc-dieptes-met-actuele-waterstand"><h3>Dieptes met actuele waterstand</h3><p>Zet <strong>↳ Dieptes met actuele waterstand</strong> aan om de dieptecijfers en kleuren op te hogen met de waterstand van dit moment. Linksonder staat dan bijvoorbeeld "Dieptes nu: ALAT +1,2 m" met het getijstation. Tik op het water om te zien hoeveel water er nu staat.</p>
+<ul>
+<li><strong>Bron:</strong> de twee dichtstbijzijnde getijstations. De komende twee dagen is dat de verwachting van Rijkswaterstaat met wind, daarna het astronomische getij.</li>
+<li><strong>Bijwerken:</strong> elke 5 minuten, en als je de kaart ver verschuift.</li>
+<li><strong>Vooruitkijken:</strong> met de uurknoppen ◀ ▶ in het tabblad Getij laat je het getij oplopen. De dieptes gaan mee, tot 48 uur vooruit.</li>
+</ul>
+<p>De app rekent met één waterstand voor het hele scherm, die van het midden van de kaart. Het blijft een schatting: houd marge aan.</p></div><div class="deel" id="zeekaarten-enc-basiskaart"><h3>Basiskaart</h3><p>De basiskaart is een overzichtskaart van de hele Nederlandse kust, van Zeeland en de Belgische kust tot de Eems, met de Waddenzee en het IJsselmeer. In de Waddenzee en de Eems zijn de dieptevlakken, de dieptelijnen (0, 2 en 5 m) en de dieptecijfers bijgewerkt uit de ENC-cellen van 2025–2026.</p>
+<p>Geulen in de Waddenzee verplaatsen zich elk jaar. Gebruik de laag Boeien en de dieptestaat voor het actuele vaarwater.</p></div><div class="deel" id="zeekaarten-enc-kleuren-op-de-basiskaart-en-de-enc-zeekaart"><h3>Kleuren op de basiskaart en de ENC zeekaart</h3><div class="tabel"><table>
+<thead>
+<tr>
+<th>Kleur</th>
+<th>Diepte</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>groen</td>
+<td>droogvallend</td>
+</tr>
+<tr>
+<td>donkerblauw</td>
+<td>0–2 m</td>
+</tr>
+<tr>
+<td>middenblauw</td>
+<td>2–5 m</td>
+</tr>
+<tr>
+<td>lichtblauw</td>
+<td>5–10 m</td>
+</tr>
+<tr>
+<td>bijna wit</td>
+<td>dieper dan 10 m</td>
+</tr>
+<tr>
+<td>beige</td>
+<td>land</td>
+</tr>
+</tbody>
+</table></div>
+<p>Hoe ondieper, hoe donkerder. Droogvallende hoogtes staan onderstreept.</p>
+<p>Waar dieptegegevens uit de ENC zijn, bepalen die de kleur van het water, dus ook op het Noordzeekanaal en de Grevelingen. Daarbuiten zie je de kleur van de oorspronkelijke kaart. De paarse vlakken van de verkeersscheidingsstelsels zijn vervangen door de dieptekleur; de magenta grenzen blijven staan.</p></div><div class="deel" id="zeekaarten-enc-enc-binnenwater"><h3>ENC binnenwater</h3><p>Dit is de binnenvaartkaart van Rijkswaterstaat voor rivieren en kanalen, met bruggen en doorvaarthoogtes, sluizen, kribbakens en kilometerraaien.</p>
+<p>De kaart heeft geen dieptecijfers (losse lodingen). Waar Rijkswaterstaat een minimale diepte of een baggerdiepte opgeeft, staat die als <strong>≥ 5,6 m</strong> of <strong>⚒ 5,1 m</strong> in het vlak, vanaf zoom 13–14. Voor de Friese en Hollandse wateren gebruik je de laag Diepte binnenwater.</p></div></section>
 
-    <div class="stap">
-      <div class="stap-nr">12</div>
-      <div>
-        <div class="stap-titel">Route plannen</div>
-        <div class="stap-tekst">
-<p>Stel een startpunt in via GPS of door op de kaart te tikken, en kies een haven of een punt als bestemming.<br>Je kunt start, bestemming en tussenpunten ook <b>op naam</b> invoeren: tik op 🔍 achter Van of Naar, of op <b>🔍 Op naam</b> bij de tussenpunten, en typ een jachthaven, haven of plaats, bijvoorbeeld "Oudeschild" of "jachthaven Den Oever". Havens uit de havenlijst staan bovenaan (⚓), daaronder plaatsen en wateren (📍). Tik op een regel of druk op Enter voor de eerste.<br>Met tussenpunten dwing je de route langs een bepaalde plek.<br>De routeplanner volgt op open water bij voorkeur de vaarwegen van het <b>Basisrecreatietoervaartnet (BRTN)</b> van Rijkswaterstaat; met de laag <b>Recreatietoervaartnet (BRTN)</b> (onder Navigatie) zie je die vaarwegen per klasse (A ruimste maten t/m D krapste; Z = ook zeilboten met staande mast, M = motorboten), met de staande-mastroute als grijze band. De BRTN-lijnen zijn schematisch (gemaakt voor een overzichtskaart) en daarom zichtbaar tot zoom 12; verder ingezoomd volg je de echte vaarweg op de kaart. Op de Westerschelde gaat de route tussen Vlissingen of Breskens en Terneuzen <b>onderlangs</b>, door het Vaarwater langs Hoofdplaat (de VH-boeien), zoals aanbevolen voor jachten, in plaats van door het hoofdvaarwater van de beroepsvaart.<br>Je kunt de route ook <b>verslepen</b>: met de muis pak je de oranje routelijn ergens vast en sleep je hem naar de plek waar je langs wilt.<br>Op een telefoon of tablet tik je op de routelijn: daar komt een oranje tussenpunt, dat je met je vinger naar de plek sleept waar je langs wilt. De route wordt daarna opnieuw berekend. Tussenpunten zelf kun je ook verslepen, en via hun popup verwijderen.</p><p>Exporteer de route als GPX voor bijvoorbeeld OpenCPN.<br>Met <b>💾 Opslaan</b> bewaar je de geplande route (start, tussenpunten en bestemming) op dit apparaat. Je vindt hem terug bij ⏺ Opnemen → Bewaarde tochten, met een 🧭; met <b>Laden</b> zet je hem terug in de routeplanner en wordt hij opnieuw berekend (met de actuele bruggen, getij en stroom).<br>Met ✎ Naam wijzig je de naam: typ de nieuwe naam en tik op ✓ (of Enter). Met de knop Google Maps open je de bestemming in Google Maps, bijvoorbeeld om er met de auto heen te rijden of de plek op de satellietfoto te bekijken.</p>
-<p>Vul eenmalig je diepgang, lengte, doorvaarthoogte en kruissnelheid in bij Instellingen, onder "Mijn boot". De kruissnelheid staat in knopen of km/h, net wat je bij Instellingen → Snelheid hebt gekozen. In het routepaneel zie je ze staan; tik erop om ze te wijzigen.</p>
-<h4>Binnenwater</h4>
-<p>Met "Route over vaarwegen zoeken" aan zoekt de app zelf de kortste route langs de vaarwegen uit de binnenvaart-ENC. Onder de afstand staan de vaarwegen, de bruggen die open moeten en de sluizen.</p>
+<section class="hoofdstuk" id="dieptes-en-wantijen" data-titel="Dieptes en wantijen"><h2><span class="nr">5</span>Dieptes en wantijen</h2><div class="deel" id="dieptes-en-wantijen-diepte-binnenwater"><h3>Diepte binnenwater</h3><p>De laag "Diepte binnenwater (Fryslân, Holland)" toont dieptes op binnenwater:</p>
+<ul>
+<li><strong>Fryslân:</strong> dieptemetingen van de provincie in vrijwel alle bevaarbare vaarwegen en meren, gemeten in raaien om de 250 m, ten opzichte van het waterpeil.</li>
+<li><strong>Noord- en Zuid-Holland:</strong> de bodemhoogte van Rijkswaterstaat in het Noordzeekanaal en IJ, het Amsterdam-Rijnkanaal en de rivieren rond Rotterdam en Dordrecht. Bij kanalen is die omgerekend naar het kanaalpeil. Bij getijdewater geldt hij ten opzichte van NAP, dus bij laagwater staat er minder water.</li>
+<li><strong>IJsselmeer en Markermeer:</strong> gebruik daar de ENC zeekaart.</li>
+</ul></div><div class="deel" id="dieptes-en-wantijen-dieptestippen-lezen"><h3>Dieptestippen lezen</h3><p>Vanaf zoomniveau 13 zie je gekleurde stippen met een kleine <em>d</em> erin: rood is ondiep, blauw is diep. Vanaf 15 zie je ook de cijfers. Tik op een stip voor details.</p>
+<p>Metingen in de buurt die hooguit 0,2 m verschillen, zijn samengevoegd tot één stip met de ondiepste waarde. Niet bedoeld voor navigatie.</p></div><div class="deel" id="dieptes-en-wantijen-dieptestaat-wadvaarders"><h3>Dieptestaat (Wadvaarders)</h3><p>De laag <strong>Dieptestaat (Wadvaarders)</strong> toont de actuele minste diepten in de Waddengeulen, uit de dieptestaat van Nautin. De app haalt die elke dag op.</p>
+<p>Elk label geeft de diepte ten opzichte van ALAT, oranje als de geul droogvalt. Tik erop voor de boeien, de datum van loden en wanneer er genoeg water staat. De plaats is geschat uit de boeinamen.</p>
+<p>Ligt zo'n geul op je route, dan staat hij onder de route en rekent het getij-advies met die gelode diepte. Ook de wantij-popups gebruiken de dieptestaat als er in de buurt een meting is.</p></div><div class="deel" id="dieptes-en-wantijen-wijzigingen-in-de-dieptestaat"><h3>Wijzigingen in de dieptestaat</h3><p>Verandert een minste diepte of wordt een geul opnieuw gelood, dan krijgt het label 60 dagen lang een oranje rand met een teken:</p>
+<ul>
+<li><strong>▼</strong> ondieper</li>
+<li><strong>▲</strong> dieper</li>
+<li><strong>●</strong> opnieuw gelood, zelfde diepte</li>
+<li><strong>✦</strong> nieuwe geul in de staat</li>
+</ul>
+<p>In de popup staat de oude diepte en wanneer het veranderde. Onder de schakelaar staat de lijst "Gewijzigd in 60 dagen".</p></div><div class="deel" id="dieptes-en-wantijen-wantijen"><h3>Wantijen</h3><p>De laag "Wantijen (Wadden)" toont de wantijen als oranje ruiten. Tik erop voor de droogvalhoogte, hoeveel water je nodig hebt en wanneer er genoeg water staat.</p></div><div class="deel" id="dieptes-en-wantijen-wadplanner"><h3>Wadplanner</h3><p>Vul je diepgang en veiligheidsmarge in, kies het wantij of de drempel en de datum, en tik "Bereken getijvenster". Je ziet wanneer er genoeg water staat. Je kunt de wadplanner ook gebruiken via de dieptestaat van de Wadvaarders.</p>
+<p>Let op: wind kan de waterstand decimeters verhogen of verlagen, en drempeldieptes zijn richtwaarden. Controleer altijd de actuele kaart en lodingen.</p></div></section>
+
+<section class="hoofdstuk" id="boeien-bakens-en-lichten" data-titel="Boeien, bakens en lichten"><h2><span class="nr">6</span>Boeien, bakens en lichten</h2><div class="deel" id="boeien-bakens-en-lichten-twee-schakelaars"><h3>Twee schakelaars</h3><ul>
+<li><strong>Boeien:</strong> de drijvende betonning.</li>
+<li><strong>Vaste bakens &amp; lichten:</strong> havenlichten, lichtopstanden, lichtenlijnen, sectorlichten, vuurtorens en kribbakens.</li>
+</ul>
+<p>Boeien worden in de Waddenzee regelmatig verlegd. Vertrouw altijd op wat je buiten ziet.</p></div><div class="deel" id="boeien-bakens-en-lichten-waar-de-gegevens-vandaan-komen"><h3>Waar de gegevens vandaan komen</h3><ul>
+<li><strong>Rijkswateren:</strong> elke dag uit het bestand vaarwegmarkeringen van Rijkswaterstaat, voor Waddenzee, IJsselmeer, Markermeer, Zeeland en de rivieren.</li>
+<li><strong>Fryslân:</strong> het bestand van de provincie, met ruim 1100 boeien, landbakens en lichtopstanden op de Friese meren en vaarwegen.</li>
+<li><strong>Seizoen:</strong> gele boeien van vogelrustgebieden en snelvaargebieden staan er alleen in hun seizoen in.</li>
+<li><strong>Marboeien:</strong> die staan in de Marrekrite-laag.</li>
+</ul>
+<p>In de popup staat de bron. Waar Rijkswaterstaat geen boei heeft, staan de namen uit OpenStreetMap als label.</p></div><div class="deel" id="boeien-bakens-en-lichten-symbolen-en-namen"><h3>Symbolen en namen</h3><p>Elke boei staat er met zijn vorm (spits, stomp, spar, bol, pilaar), kleur en topteken. Vaste bakens staan er als paaltje. Een paars vlammetje betekent dat er een licht op staat.</p>
+<ul>
+<li><strong>Vanaf zoom 12:</strong> de symbolen.</li>
+<li><strong>Vanaf zoom 14:</strong> de namen, als je <strong>↳ Met namen</strong> aanzet, en de kribbakens langs de rivieren. De namen van kribbakens komen een niveau later.</li>
+</ul>
+<p>Bij Instellingen → "Teksten op de kaart" kies je zelf vanaf welk zoomniveau de namen verschijnen.</p></div><div class="deel" id="boeien-bakens-en-lichten-tik-op-een-boei-of-licht"><h3>Tik op een boei of licht</h3><p>Je ziet dan het vaarwater, het topteken en het licht, bijvoorbeeld "Iso G 4s". Bij kardinale boeien staat erbij aan welke kant het veilige water ligt. Bij een sectorlicht staan de sectoren met hun kleur, bijvoorbeeld "R 90–115°, W 115–120,5°".</p></div><div class="deel" id="boeien-bakens-en-lichten-verlegde-boeien"><h3>Verlegde boeien</h3><p>Elke dag vergelijkt de app het nieuwe boeienbestand met dat van de dag ervoor. Dertig dagen lang zie je:</p>
+<ul>
+<li><strong>oranje ring:</strong> meer dan 25 m verlegd, met een stippellijn naar de oude plek</li>
+<li><strong>groene ring:</strong> nieuw gelegd</li>
+<li><strong>grijs ✕:</strong> weggehaald</li>
+</ul>
+<p>In de popup staat bijvoorbeeld "verlegd op 9 december, 140 m naar het noordoosten". Onder de schakelaar Boeien staat "Gewijzigd in 30 dagen": tik erop voor de lijst, en tik op een boei om ernaartoe te gaan. Alleen boeien met een naam worden gevolgd.</p></div><div class="deel" id="boeien-bakens-en-lichten-betonning-langs-de-route"><h3>Betonning langs de route</h3><p>In de routeplanner staat onder de route de lijst <strong>Betonning langs de route</strong>: alle boeien en bakens binnen 150 m van de routelijn, op volgorde. Bij elke boei staan de afstand vanaf de start, bakboord (BB) of stuurboord (SB), en het licht. Tik op een regel om de boei op de kaart te zien. Kribbakens staan niet in de lijst.</p></div></section>
+
+<section class="hoofdstuk" id="voorzieningen-op-de-kaart" data-titel="Voorzieningen op de kaart"><h2><span class="nr">7</span>Voorzieningen op de kaart</h2><div class="deel" id="voorzieningen-op-de-kaart-tankstations-aan-het-water"><h3>Tankstations aan het water</h3><p>De bunkerstations voor de pleziervaart staan in heel Nederland op de kaart als oranje vierkantje met een pomp. Tik erop voor de naam, de brandstof (diesel, benzine) en "Route hierheen". Openingstijden, telefoon en marifoonkanaal staan erbij als die bekend zijn.</p>
+<p>De gegevens komen elke maand uit OpenStreetMap en zijn niet altijd volledig. Bel bij twijfel vooraf.</p></div><div class="deel" id="voorzieningen-op-de-kaart-marrekrite-ligplaatsen"><h3>Marrekrite-ligplaatsen</h3><p>Vanaf zoomniveau 10 zie je de ruim 650 ligplaatsen van de Marrekrite in Friesland. Blauwe vierkantjes met een M zijn steigers en damwanden, blauwe rondjes zijn marboeien.</p>
+<p>Tik op een ligplaats voor het nummer, de plaats en het soort ligplaats, of er kamperen, een container en een walverbinding is, en voor "Route hierheen". Je mag er gratis liggen, maximaal 3 dagen achter elkaar. De gegevens komen elke maand van de provincie Fryslân.</p></div><div class="deel" id="voorzieningen-op-de-kaart-ligplaatsen-waddeneilanden"><h3>Ligplaatsen Waddeneilanden</h3><p>Een P-bolletje staat bij de passantenhavens van Texel, Vlieland, Terschelling, Ameland en Schiermonnikoog. De laag staat aan bij Wadden. De kleur geeft aan of er nu plek is voor jouw boot:</p>
+<ul>
+<li><strong>groen:</strong> ruim voldoende</li>
+<li><strong>lichtgroen:</strong> voldoende</li>
+<li><strong>oranje:</strong> beperkt</li>
+<li><strong>rood:</strong> geen plek</li>
+<li><strong>grijs:</strong> niet van toepassing, buiten het seizoen</li>
+</ul>
+<p>De popup toont de hele tabel voor nu en de komende dagen, per lengte en voor zeil- en motorboten. Jouw lengteklasse is gemarkeerd. Stel lengte en soort boot in bij Meer → Instellingen → Mijn boot.</p>
+<p>Bron: waddenhavens.nl (Stichting Jachthavens Waddeneilanden), elk uur tussen 5 en 21 uur gecontroleerd.</p></div><div class="deel" id="voorzieningen-op-de-kaart-vaarwaterkaart-overijssel"><h3>Vaarwaterkaart Overijssel</h3><p>Dit zijn de gegevens van de gratis vaarwaterkaart van de provincie Overijssel, elke maand bijgewerkt:</p>
+<ul>
+<li><strong>Snelheid in Noordwest-Overijssel:</strong> oranje 6 km/u, groen 9 km/u.</li>
+<li><strong>Maximale diepgang:</strong> paars, op de vaarwegen voor de beroepsvaart, bijvoorbeeld D 3,25 m op het Meppelerdiep en Zwarte Water.</li>
+<li><strong>Provinciale vaarwegen:</strong> de as is blauw gestreept.</li>
+<li><strong>Afmeerplaatsen:</strong> <strong>L</strong> ligplaats, <strong>W</strong> wachtplaats bij een brug of sluis, <strong>S</strong> loswal.</li>
+</ul></div><div class="deel" id="voorzieningen-op-de-kaart-vaarwegen-zuid-holland"><h3>Vaarwegen Zuid-Holland</h3><p>Dit zijn de provinciale vaarwegen, zoals Oude Rijn, Gouwe, Rijn-Schiekanaal, Delftse Schie en Merwedekanaal, elke maand bijgewerkt:</p>
+<ul>
+<li><strong>Maximale snelheid per traject:</strong> oranje 9 km/u, groen 12 km/u.</li>
+<li><strong>Leggerdiepte en maximale diepgang:</strong> paars. Het label kleurt rood als de diepgang van je boot groter is dan toegestaan.</li>
+<li><strong>Afmeerplaatsen vanaf zoom 12:</strong> <strong>W</strong> wachtplaats bij brug of sluis, <strong>L</strong> openbare ligplaats, <strong>S</strong> loswal, <strong>N</strong> overnachtingssteiger, <strong>A</strong> aanlegsteiger.</li>
+</ul></div></section>
+
+<section class="hoofdstuk" id="amsterdam" data-titel="Amsterdam"><h2><span class="nr">8</span>Amsterdam</h2><div class="deel" id="amsterdam-snelkeuze-amsterdam"><h3>Snelkeuze Amsterdam</h3><p>De snelkeuze Amsterdam springt naar de grachten en toont de gewone OpenStreetMap-kaart, zonder PDOK-waterkaart en OpenSeaMap. Onder het kopje <strong>Amsterdam</strong> gaan de bruggen en de Vaarwijzer-routes aan.</p></div><div class="deel" id="amsterdam-bruggen-met-brugnummer-en-hoogte"><h3>Bruggen met brugnummer en hoogte</h3><p>Deze laag toont het Amsterdamse brugnummer en de doorvaarthoogte uit de Vaarwijzer Amsterdam:</p>
+<ul>
+<li><strong>groen:</strong> past onder jouw boothoogte</li>
+<li><strong>oranje:</strong> moet open</li>
+<li><strong>rood:</strong> te laag</li>
+</ul>
+<p>Standaard zie je alleen de bruggen die lager zijn dan je boothoogte (instelbaar bij Boot). Zet <strong>↳ Alleen te lage bruggen</strong> uit om ze allemaal te zien. De stippen verschijnen vanaf zoom 13, de labels met nummer en hoogte vanaf zoom 16.</p>
+<p>De laag staat los van de gewone bruggenknop, zodat de kaart elders niet te vol wordt. In de bruggenlijst kun je ook op brugnummer zoeken.</p></div><div class="deel" id="amsterdam-vaarwijzer-routes"><h3>Vaarwijzer-routes</h3><p>Je ziet zeven rondvaarten uit de Vaarwijzer: De Wallen, De Grachten, De Plantage, Westelijke Eilanden, De IJroute, Oostelijk Havengebied en De Stadionroute.</p>
+<p>Het label ▶ staat bij het startpunt. Pijltjes langs de lijn geven de vaarrichting aan, vanaf zoom 13. Tik op een route voor de afstand, wat je onderweg ziet, de laagste brug vergeleken met jouw boothoogte, alle bruggen in volgorde en een GPX-download.</p>
+<p>Vanaf zoom 14 staan de bezienswaardigheden als een rondje met een <em>i</em> op de kaart, vanaf zoom 16 met naam. Tik erop voor een korte uitleg.</p></div><div class="deel" id="amsterdam-vertel-onderweg-wat-je-ziet"><h3>Vertel onderweg wat je ziet</h3><p>Vaar je met GPS binnen 75 m van een bezienswaardigheid, dan verschijnt onderin een kaartje met de uitleg. Dit staat aan bij de snelkeuze Amsterdam. Elke plek komt hooguit eens per twee uur voorbij.</p>
+<p>Zet ook <strong>Gesproken (voorlezen)</strong> aan om de tekst te laten voorlezen. Doe dat met een tik voordat je vertrekt; dan mag de telefoon daarna vanzelf praten.</p></div><div class="deel" id="amsterdam-een-tocht-simuleren"><h3>Een tocht simuleren</h3><p>Wil je een route eerst uitproberen, tik dan op de route en kies <strong>▶ Simuleer tocht</strong>. De boot vaart de route af met 6 km/u, standaard 10× versneld. In de balk bovenaan kies je 1×, 5×, 10× of 30×.</p>
+<p>De vertellingen verschijnen onderweg. Bij elke bezienswaardigheid wacht de simulatie even, zodat je kunt lezen of luisteren. Met ⏸ pauzeer je; met ⏹ stop je en neemt de echte GPS het weer over.</p></div></section>
+
+<section class="hoofdstuk" id="getij-stroom-en-weer" data-titel="Getij, stroom en weer"><h2><span class="nr">9</span>Getij, stroom en weer</h2><div class="deel" id="getij-stroom-en-weer-hoog-en-laagwater"><h3>Hoog- en laagwater</h3><p>In het tabblad Getij zie je hoog- en laagwater voor het station bij jou in de buurt. De app kijkt naar je GPS-positie, of zonder GPS naar het midden van de kaart. Je kunt ook zelf een station kiezen.</p>
+<p>De getijden komen van Rijkswaterstaat en zijn astronomisch: zonder invloed van wind. De gegevens worden op de achtergrond ververst en kunnen enkele uren oud zijn.</p></div><div class="deel" id="getij-stroom-en-weer-stroompijlen"><h3>Stroompijlen</h3><p>Op enkele meetpunten zijn de stroompijlen echte metingen. Elders is het een schatting op basis van het getij.</p></div><div class="deel" id="getij-stroom-en-weer-tijd-verschuiven"><h3>Tijd verschuiven</h3><p>Met de knoppen ◀ ▶ en Nu, of met de tijdschuif, kijk je tot 12 uur terug of 48 uur vooruit. De stroompijlen, de stroom bij jou, de windpijlen, de getijlijst en de dieptes op de Waddenkaart gaan mee naar dat uur. Dat laatste werkt als "Dieptes met actuele waterstand" aan staat. De stroom vooruit is berekend uit de hoog- en laagwatertijden.</p>
+<p>Boven de getijlijst staat de waterstand op dat moment, bijvoorbeeld "Om 13:39 (di 22 dec): −67 cm NAP, afgaand · LW over 1u05". De lijst toont hoog- en laagwater van die dag. De statusbalk bovenin blijft op het huidige moment.</p></div><div class="deel" id="getij-stroom-en-weer-wind"><h3>Wind</h3><p>Onder "Wind" zet je windpijlen aan en blader je met ◀ ▶ door de verwachting van de komende 72 uur (Open-Meteo).</p></div><div class="deel" id="getij-stroom-en-weer-weerbericht-knmi"><h3>Weerbericht (KNMI)</h3><p>Onder Wind staat het KNMI-marifoonbericht voor jouw vaargebied. VaarKaart kiest het district bij je positie of het kaartmidden; je kunt ook zelf kiezen uit Vlissingen, Zierikzee, Hoek van Holland, IJmuiden, Texel, Harlingen, Rottum, Delfzijl, IJsselmeer en Marken.</p>
+<p>Je ziet:</p>
+<ul>
+<li>de waarschuwingen voor de scheepvaart, in een rood kader</li>
+<li>de verwachting voor de komende twee perioden van 12 uur. Het randje kleurt geel bij windkracht 5, oranje bij 6 en rood bij 7 en meer</li>
+<li>het weeroverzicht</li>
+</ul>
+<p>Het bericht wordt elk uur opgehaald. KNMI geeft het vier keer per dag uit.</p></div><div class="deel" id="getij-stroom-en-weer-weerbericht-op-de-kaart"><h3>Weerbericht op de kaart</h3><p>Zet bij Kaartlagen → Wad, getij en weer <strong>Weerbericht per vaargebied (KNMI)</strong> aan. Bij elk district staat dan een label met de windrichting en de hoogste windkracht van de komende 12 uur: groen tot 4, geel 5, oranje 6, rood 7 en meer. Een geel randje met ⚠ betekent een waarschuwing. Tik op een label voor de volledige verwachting.</p></div></section>
+
+<section class="hoofdstuk" id="route-plannen" data-titel="Route plannen"><h2><span class="nr">10</span>Route plannen</h2><div class="deel" id="route-plannen-start-en-bestemming-kiezen"><h3>Start en bestemming kiezen</h3><p>Stel een startpunt in via GPS of door op de kaart te tikken, en kies een haven of een punt als bestemming.</p>
+<p>Je kunt start, bestemming en tussenpunten ook <strong>op naam</strong> invoeren. Tik op 🔍 achter Van of Naar, of op <strong>🔍 Op naam</strong> bij de tussenpunten, en typ een jachthaven, haven of plaats, bijvoorbeeld "Oudeschild" of "jachthaven Den Oever". Havens uit de havenlijst staan bovenaan (⚓), daaronder plaatsen en wateren (📍). Tik op een regel, of druk op Enter voor de eerste.</p></div><div class="deel" id="route-plannen-plaatsnaam-op-het-land"><h3>Plaatsnaam op het land</h3><p>Ligt een plaats niet aan het water, zoals Vlissingen of Terneuzen, dan neemt de planner de dichtstbijzijnde bereikbare haven binnen 5 km. Onder de route staat welke haven dat is.</p></div><div class="deel" id="route-plannen-tussenpunten-en-route-verslepen"><h3>Tussenpunten en route verslepen</h3><p>Met tussenpunten dwing je de route langs een bepaalde plek. Je kunt de route ook <strong>verslepen</strong>:</p>
+<ul>
+<li><strong>Met de muis:</strong> pak de oranje routelijn ergens vast en sleep hem naar de plek waar je langs wilt.</li>
+<li><strong>Op een telefoon of tablet:</strong> tik op de routelijn. Daar komt een oranje tussenpunt, dat je met je vinger versleept.</li>
+</ul>
+<p>De route wordt daarna opnieuw berekend. Tussenpunten zelf kun je ook verslepen, en via hun popup verwijderen.</p></div><div class="deel" id="route-plannen-opslaan-en-laden"><h3>Opslaan en laden</h3><p>Met <strong>💾 Opslaan</strong> bewaar je de geplande route op dit apparaat, met start, tussenpunten en bestemming. Je vindt hem terug bij ⏺ Opnemen → Bewaarde tochten, met een 🧭.</p>
+<p>Met <strong>Laden</strong> zet je hem terug in de routeplanner. Hij wordt dan opnieuw berekend met de actuele bruggen, getij en stroom. Met ✎ Naam wijzig je de naam: typ de nieuwe naam en tik op ✓ of druk op Enter.</p></div><div class="deel" id="route-plannen-gpx-en-google-maps"><h3>GPX en Google Maps</h3><p>Exporteer de route als GPX voor bijvoorbeeld OpenCPN. Met de knop Google Maps open je de bestemming in Google Maps, bijvoorbeeld om er met de auto heen te rijden of de plek op de satellietfoto te bekijken.</p></div><div class="deel" id="route-plannen-route-over-binnenwater"><h3>Route over binnenwater</h3><p>Met "Route over vaarwegen zoeken" aan zoekt de app zelf de kortste route langs de vaarwegen uit de binnenvaart-ENC. Onder de afstand staan de vaarwegen, de bruggen die open moeten en de sluizen.</p>
 <ul>
 <li>Vaste bruggen en hoogspanningskabels die lager zijn dan je doorvaarthoogte worden vermeden.</li>
 <li>Beweegbare bruggen die voor jou open moeten zie je als oranje stip, vaste bruggen zonder bekende hoogte als grijze stip.</li>
 <li>Ligt een punt niet aan een vaarweg, dan tekent de app daar een rechte lijn en meldt dat.</li>
-</ul>
-<p>Vaarwegen die niet in de binnenvaart-ENC staan, zoals veel Friese vaarten en meren, komen uit OpenStreetMap (maandelijks bijgewerkt). Daar is van bruggen vaak geen hoogte bekend, en kiest de route liever de doorgaande vaarwegen dan kleine vaarten en grachten. De diepte telt op binnenwater alleen mee waar OpenStreetMap een maximale diepgang noemt.</p>
-<h4>Zee, Wadden en IJsselmeer</h4>
-<p>Hier zoekt de app een route door water dat diep genoeg is voor je diepgang plus 30 cm kielspeling, zoveel mogelijk binnen de betonning (tussen de rode en groene boeien en bakens). Onder de route zie je welk deel daarbinnen ligt.<br>Tussen IJsselmeer en Wadden gaat de route via de sluizen van Kornwerderzand, Den Oever of Lauwersoog.</p>
+</ul></div><div class="deel" id="route-plannen-kleine-vaarten-uit-openstreetmap"><h3>Kleine vaarten uit OpenStreetMap</h3><p>Vaarwegen die niet in de binnenvaart-ENC staan, zoals veel Friese vaarten en meren, komen uit OpenStreetMap (elke maand bijgewerkt). Daar is van bruggen vaak geen hoogte bekend. De route kiest dan liever de doorgaande vaarwegen dan kleine vaarten en grachten.</p>
+<p>De diepte telt op binnenwater alleen mee waar OpenStreetMap een maximale diepgang noemt.</p></div><div class="deel" id="route-plannen-stuurboord-houden"><h3>Stuurboord houden</h3><p>Met "SB houden in het vaarwater" aan (standaard) legt de app de route in het midden van de stuurboordhelft. Op binnenwater gaat dat op basis van de breedte tussen de oevers, in geulen en op zee binnen het water dat diep genoeg is. Op open water en grote meren verandert er niets.</p></div><div class="deel" id="route-plannen-controleer-de-route-altijd"><h3>Controleer de route altijd</h3><p><strong>De route is een voorstel: controleer hem altijd zelf.</strong></p></div></section>
 
-<h4>SB houden</h4>
-<p>Met "SB houden in het vaarwater" aan (standaard) legt de app de route in het midden van de stuurboordhelft: op binnenwater op basis van de breedte tussen de oevers, in geulen en op zee binnen het water dat diep genoeg is. Op open water en grote meren verandert er niets.</p>
-<h4>Getij-advies</h4>
-<p>Kan de route niet bij laagwater (ALAT), dan zegt de app hoeveel getij je minstens nodig hebt en toont hij het ondiepste punt als blauwe stip met een kleine <i>d</i>.</p>
-<p>Onder de route staat dan een getij-advies. Met de vertrektijd en je kruissnelheid rekent de app uit wanneer je elk ondiep stuk passeert, of er dan genoeg water staat, en welke vertrektijden in de komende 36 uur kunnen.</p>
-<h4>Beste vertrektijd (stroom en getij)</h4>
-<p><b>Plaatsnaam op het land:</b> kies je een plaats die niet aan het water ligt, zoals Vlissingen of Terneuzen, dan neemt de planner de dichtstbijzijnde bereikbare haven binnen 5 km. Onder de route staat welke haven dat is.</p>
-<p><b>Binnendoor of buitenom:</b> op de Wadden zoekt de planner eerst een route die zonder getij kan. Is er met hoogstens 2,5 m getij een route over het wad die duidelijk korter is (minder dan 85% van de afstand), bijvoorbeeld Terschelling – Ameland over het wantij bij Oosterom, dan kiest hij die. Onder de route staat dan hoeveel getij nodig is en hoe lang de route buitenom over zee zonder getij is. Wil je toch buitenom, zet dan een tussenpunt op zee. Op droogvallende platen rekent de planner met de dieptecijfers uit de Inland ENC (de hoogste plaat binnen ongeveer 130 m).</p>
-<p><b>Betonde wadgeulen:</b> Oosterom, Blauwe Balg, Molengat, het Vaarwater van de Zwarte Haan, het Vaarwater langs de Afsluitdijk (AD) en de Reegeul naar de jachthaven van Ameland volgt de planner ton voor ton: ongeveer 55 m (in de Reegeul 35 m) aan de vaarwaterkant van de rode tonnen, met de groene aan de andere kant. De tonnen komen uit het dagelijkse boeienbestand van Rijkswaterstaat, dus de lijn schuift mee als een geul verlegd wordt. Is de tonnenroute meer dan 15% langer dan een andere betonde weg, dan kiest de planner die andere.</p>
-<p><b>Zeeuwse sluizen:</b> de planner vaart door de Roompotsluis, Zandkreeksluis, Grevelingensluis, Krammerjachtensluis, Bergsediepsluis, de sluizen van Hansweert, Veere en Vlissingen en het Kanaal door Walcheren. Onder de route staat welke sluizen je passeert. Bruggen en kabels boven groot water en in deze kanalen controleert hij niet: kijk zelf naar de doorvaarthoogte en de bedieningstijden.</p>
-<p><b>Gestremde bruggen en sluizen:</b> is een brug of sluis volgens de Berichten aan de Scheepvaart helemaal gestremd, dan staat er ⛔ met de einddatum, in plaats van de gewone bedieningstijden. Is alleen een kolk of doorvaartopening dicht, of meldt Rijkswaterstaat "geen bediening", dan zie je een waarschuwing: kijk het bericht dan na.</p>
-<p><b>Omvaren bij een stremming:</b> is een brug of sluis op je route helemaal gestremd op het moment dat je er langskomt, dan zoekt de planner een route eromheen. Boven de route staat dan waarom, en hoeveel langer het is. Is wachten sneller of is er geen omweg, dan blijft de kortste route staan met een waarschuwing. Bij stremmingen zonder einddatum, of van één kolk of doorvaartopening, vaart de planner niet om. Verander je de vertrektijd, dan kijkt de planner opnieuw.</p>
-<p><b>Afsluitdijk:</b> de planner gaat alleen door de Stevinsluis (Den Oever) en de Lorentzsluizen (Kornwerderzand), nooit door de spuisluizen of bij Breezanddijk. Bij het vergelijken van routes telt een schutting als 8 km omvaren. Waar getij nodig is, kiest hij zo veel mogelijk de diepere geul.</p>
-<p>Gaat de route over de Wadden of langs de kust, dan staat onder het getij-advies ook de <b>beste vertrektijd</b> voor de komende 24 uur.<br>De app rekent per kwartier vertrektijd uit hoe lang je onderweg bent: per kilometer route kijkt hij welke kant de stroom op loopt (eb of vloed, met de stroompijlen van de app, de hoog- en laagwatertijden van Rijkswaterstaat en springtij/doodtij) en telt die op bij je kruissnelheid.<br>Vertrektijden waarbij er op een ondiep stuk te weinig water staat vallen af. Je ziet de beste vertrektijd met aankomsttijd en vaartijd, en hoeveel uur dat voor of na hoog- of laagwater is bij het vertrekpunt (bijvoorbeeld &lsquo;2u30 na HW Harlingen&rsquo;), de vaartijd zonder stroom en bij het ongunstigste vertrek, eventueel nog een paar andere goede momenten, en een gekleurde balk (groen = kort, rood = lang, grijs = te weinig water).<br>Tik op de balk of op de knop om die tijd als vertrektijd te gebruiken; het getij-advies rekent dan ook met de stroom mee. Het is een schatting: wantijen, wind en golven zitten er niet in.</p>
-<p>Voor de komende twee dagen gebruikt het advies de waterstandsverwachting van Rijkswaterstaat, inclusief het effect van de wind (elke 3 uur bijgewerkt). Daarna is het astronomisch getij zonder wind. Kijk vlak voor vertrek nog eens: verwachtingen veranderen.</p>
-<p>Buiten de dieptestaat rekent de app voorzichtig: met de ondiepste waarde van de dieptezones en, op droogvallende platen, met het hoogste dieptecijfer van de zeekaart in de buurt.</p>
-<h4>Wantijen en dieptestaat</h4>
-<p>Met de laag "Wantijen (Wadden)" zie je de wantijen als oranje ruiten. Tik erop voor de droogvalhoogte, hoeveel water je nodig hebt en wanneer er genoeg water staat.</p>
-<p>Met de laag "Diepte binnenwater (Fryslân, Holland)" zie je dieptes op binnenwater. In Fryslân zijn dat de dieptemetingen van de provincie: vrijwel alle bevaarbare vaarwegen en meren, gemeten in raaien om de 250 m, t.o.v. het waterpeil.</p><p>In Noord- en Zuid-Holland is het de bodemhoogte van Rijkswaterstaat in de rijkswateren (Noordzeekanaal en IJ, Amsterdam-Rijnkanaal, de rivieren rond Rotterdam en Dordrecht; voor IJsselmeer en Markermeer gebruik je de ENC zeekaart);<br>bij kanalen omgerekend naar het kanaalpeil, bij getijdewater t.o.v. NAP (bij laagwater staat er minder water). Vanaf zoomniveau 13 zie je gekleurde stippen met een kleine <i>d</i> erin (rood ondiep, blauw diep), vanaf 15 ook de cijfers. Metingen die hooguit 0,2 m verschillen worden in de buurt samengevoegd tot één stip met de ondiepste waarde. Tik op een stip voor details. Niet bedoeld voor navigatie.</p>
-<p>Met de laag "<b>Dieptestaat (Wadvaarders)</b>" zie je de actuele minste diepten in de Waddengeulen uit de dieptestaat van Nautin (dagelijks opgehaald): een label met de diepte t.o.v. ALAT, oranje als de geul droogvalt. Tik erop voor de boeien, de datum van loden en wanneer er genoeg water staat. De plaats is geschat uit de boeinamen. Verandert een minste diepte of wordt een geul opnieuw gelood, dan krijgt het label 60 dagen lang een oranje rand met ▼ (ondieper), ▲ (dieper) of ● (opnieuw gelood, zelfde diepte); ✦ is een nieuwe geul in de staat. In de popup staat de oude diepte en wanneer het veranderde, en onder de schakelaar staat de lijst &lsquo;Gewijzigd in 60 dagen&rsquo;.</p>
-<p>Ligt zo'n geul op je route, dan staat hij onder de route en rekent het getij-advies met die gelode diepte. Ook de wantij-popups gebruiken de dieptestaat als er in de buurt een meting is.</p>
-<p><b>De route is een voorstel: controleer hem altijd zelf.</b></p>
-</div>
-      </div>
-    </div>
-
-    <div class="stap">
-      <div class="stap-nr">13</div>
-      <div>
-        <div class="stap-titel">Tocht opnemen</div>
-        <div class="stap-tekst">Tik "Start opname" om je gevaren spoor vast te leggen en "Stop & sla op" om het te bewaren. Onder "Bewaarde tochten" kun je een eerder spoor bekijken of verwijderen.</div>
-      </div>
-    </div>
-
-    <div class="stap">
-      <div class="stap-nr">14</div>
-      <div>
-        <div class="stap-titel">Havens, bruggen en sluizen</div>
-        <div class="stap-tekst">
-<h4>Havens</h4>
-<p>Onder "Havens" staan ruim 900 jachthavens: de eigen lijst met marifoonkanaal, telefoon en ligplaatsen, aangevuld met jachthavens uit de ENC (vaak met de diepte volgens de kaart) en uit OpenStreetMap (soms met telefoon, website en aantal ligplaatsen).</p>
-<p>De lijst staat op afstand tot het midden van de kaart (met 📍 tot je GPS-positie); zoek op naam of vaarweg. In het venster van een haven zet je met "Route hierheen" de bestemming in de routeplanner.</p>
-<h4>Bruggen en sluizen</h4>
-<p>Onder "Bruggen en sluizen" staan ruim 4.600 bruggen en 450 sluizen uit de ENC van Rijkswaterstaat en de Dienst der Hydrografie, aangevuld met bruggen en sluizen uit OpenStreetMap. Zoek op naam of vaarweg, of filter op brug of sluis. Bij elke brug staan het soort brug, de doorvaarthoogte (dicht en open) en de breedte. Tik een item aan om ernaartoe te gaan.</p>
-<p>Met de knop toon je ze als stippen op de kaart (vanaf zoomniveau 11):</p>
+<section class="hoofdstuk" id="route-over-zee-wadden-en-ijsselmeer" data-titel="Route over zee, Wadden en IJsselmeer"><h2><span class="nr">11</span>Route over zee, Wadden en IJsselmeer</h2><div class="deel" id="route-over-zee-wadden-en-ijsselmeer-diep-genoeg-en-binnen-de-betonning"><h3>Diep genoeg en binnen de betonning</h3><p>De app zoekt een route door water dat diep genoeg is voor je diepgang plus 30 cm kielspeling, zoveel mogelijk tussen de rode en groene boeien en bakens. Onder de route zie je welk deel daarbinnen ligt.</p>
+<p>Op open water volgt de planner bij voorkeur de vaarwegen van het <strong>Basisrecreatietoervaartnet (BRTN)</strong> van Rijkswaterstaat.</p></div><div class="deel" id="route-over-zee-wadden-en-ijsselmeer-voorzichtig-rekenen-met-diepte"><h3>Voorzichtig rekenen met diepte</h3><p>Buiten de dieptestaat rekent de app met de ondiepste waarde van de dieptezones. Op droogvallende platen neemt hij het hoogste dieptecijfer uit de Inland ENC, de hoogste plaat binnen ongeveer 130 m.</p></div><div class="deel" id="route-over-zee-wadden-en-ijsselmeer-binnendoor-of-buitenom"><h3>Binnendoor of buitenom</h3><p>Op de Wadden zoekt de planner eerst een route die zonder getij kan. Is er met hoogstens 2,5 m getij een route over het wad die korter is dan 85% van die afstand, dan kiest hij die. Een voorbeeld is Terschelling – Ameland over het wantij bij Oosterom.</p>
+<p>Onder de route staat dan hoeveel getij nodig is, en hoe lang de route buitenom over zee zonder getij is. Wil je toch buitenom, zet dan een tussenpunt op zee.</p></div><div class="deel" id="route-over-zee-wadden-en-ijsselmeer-betonde-wadgeulen"><h3>Betonde wadgeulen</h3><p>Deze geulen volgt de planner ton voor ton:</p>
 <ul>
-<li>groen: past voor jouw hoogte</li>
-<li>oranje: moet open</li>
-<li>rood: te laag</li>
-<li>grijs: hoogte onbekend</li>
-<li>blauw: sluis</li>
+<li>Oosterom, Blauwe Balg en Molengat</li>
+<li>het Vaarwater van de Zwarte Haan</li>
+<li>het Vaarwater langs de Afsluitdijk (AD)</li>
+<li>de Reegeul naar de jachthaven van Ameland</li>
 </ul>
-<p>Veel kleine bruggen hebben in de ENC geen naam; die heten dan "Vaste brug" of "Beweegbare brug" met de vaarweg erbij.</p><p><b>Bedieningstijden en marifoon:</b> tik op een brug of sluis (in de lijst, op de kaart of in de ENC binnenwater) voor het marifoonkanaal, het telefoonnummer en de bedieningstijden: of hij nu bediend wordt, de tijden van vandaag en, onder "Alle bedieningstijden", de regeling per seizoen. In de routeplanner staat onder <b>Bediening onderweg</b> per beweegbare brug en sluis op de route het marifoonkanaal, de verwachte passeertijd (vanaf de vertrektijd bij je kruissnelheid, zonder wachttijd) en of hij dan bediend wordt. De gegevens komen wekelijks van Rijkswaterstaat Vaarweginformatie; feestdagen worden meegenomen. Daarmee is ook de lijst Bruggen en sluizen aangevuld: bruggen zonder naam krijgen de naam van Rijkswaterstaat, beweegbare bruggen die als vast stonden worden beweegbaar, ontbrekende hoogtes en breedtes zijn ingevuld, en bruggen en sluizen die ontbraken (o.a. veel kleine sluizen) zijn toegevoegd. Controleer bij twijfel vaarweginformatie.nl.</p>
-</div>
-      </div>
-    </div>
+<p>De route ligt ongeveer 55 m (in de Reegeul 35 m) aan de vaarwaterkant van de rode tonnen, met de groene aan de andere kant. De tonnen komen uit het dagelijkse boeienbestand van Rijkswaterstaat, dus de lijn schuift mee als een geul verlegd wordt.</p>
+<p>Is de tonnenroute meer dan 15% langer dan een andere betonde weg, dan kiest de planner die andere.</p></div><div class="deel" id="route-over-zee-wadden-en-ijsselmeer-afsluitdijk"><h3>Afsluitdijk</h3><p>Tussen IJsselmeer en Waddenzee gaat de route alleen door de Stevinsluis (Den Oever) of de Lorentzsluizen (Kornwerderzand), nooit door de spuisluizen of bij Breezanddijk. Verder naar het oosten kan het via Lauwersoog.</p>
+<p>Bij het vergelijken van routes telt een schutting als 8 km omvaren. Waar getij nodig is, kiest de planner zo veel mogelijk de diepere geul.</p></div><div class="deel" id="route-over-zee-wadden-en-ijsselmeer-zeeuwse-sluizen"><h3>Zeeuwse sluizen</h3><p>De planner vaart door de Roompotsluis, Zandkreeksluis, Grevelingensluis, Krammerjachtensluis, Bergsediepsluis, de sluizen van Hansweert, Veere en Vlissingen en het Kanaal door Walcheren. Onder de route staat welke sluizen je passeert.</p>
+<p>Bruggen en kabels boven groot water en in deze kanalen controleert hij niet. Kijk zelf naar de doorvaarthoogte en de bedieningstijden.</p></div><div class="deel" id="route-over-zee-wadden-en-ijsselmeer-westerschelde"><h3>Westerschelde</h3><p>Tussen Vlissingen of Breskens en Terneuzen gaat de route <strong>onderlangs</strong>, door het Vaarwater langs Hoofdplaat (de VH-boeien), zoals aanbevolen voor jachten. Zo blijf je uit het hoofdvaarwater van de beroepsvaart.</p></div></section>
 
-    <div class="stap">
-      <div class="stap-nr">15</div>
-      <div>
-        <div class="stap-titel">Stremmingen</div>
-        <div class="stap-tekst">
-<p>Zet onder "Stremmingen" de schakelaar "Stremmingen op kaart" aan. Elke stremming, of brug en sluis zonder bediening, in de komende 7 dagen krijgt een rood verbodsteken. Met "Ook hinder en beperkingen" komen er oranje tekens bij, bijvoorbeeld voor beperkte doorvaarthoogte of voorzichtig varen.</p>
-<p>Tik op een teken voor plaats, vaarweg en periode; een vaag teken gaat pas later in.</p>
-<p>In de <b>routeplanner</b> staat onder de route het blok "Scheepvaartberichten op je route": alle berichten binnen 60 m van je route, met de tijd dat je er langs komt (bij je vertrektijd en snelheid). Rood bovenaan staat een stremming die op dat moment geldt; kies dan een andere route of vertrektijd. Tik op een regel om het bericht te openen.</p>
-<p><b>Onderweg</b> krijg je een melding (en een trilling) als je binnen 1 km een geldende stremming nadert die voor je ligt. Staat voorlezen aan, dan hoor je het ook.</p>
-<p>De berichten worden om de paar uur opgehaald bij Rijkswaterstaat. Kijk voor het laatste nieuws en de volledige tekst op vaarweginformatie.nl via de knoppen eronder.</p>
-</div>
-      </div>
-    </div>
-
-    <div class="stap">
-      <div class="stap-nr">16</div>
-      <div>
-        <div class="stap-titel">AIS scheepvaart</div>
-        <div class="stap-tekst">
-<p>Zet onder "Lagen" de schakelaar "AIS scheepvaart" aan. Na enkele seconden verschijnen de schepen rond het kaartmidden (tot ongeveer 30 zeemijl); verschuif je de kaart, dan schuift het gebied mee. Met "Alleen varende schepen" verberg je schepen die stilliggen of voor anker liggen (minder dan 0,5 knoop).</p>
-<p>Een varend schip is een pijl in de vaarrichting, een stilliggend schip een rondje. Kleur: groen vracht, rood tanker, blauw passagiers, paars plezier, bruin visserij, grijs onbekend.</p>
-<p>Tik op een schip voor naam, type, afmetingen en diepgang, MMSI-nummer met land, roepnaam, IMO-nummer, AIS-klasse, status, snelheid, koers, bestemming, en afstand en peiling vanaf jouw positie.<br>Als jij of het schip vaart, zie je ook de dichtste nadering en over hoeveel minuten. Via "Meer over dit schip" open je de gegevens bij VesselFinder; het knopje "VesselFinder" opent hun kaart rond je positie.</p>
-<p>Het type verschijnt pas als het schip zijn gegevens heeft uitgezonden; dat duurt soms enkele minuten. De gegevens komen van ontvangers aan wal (aisstream.io): langs de kust en op grote vaarwegen is de dekking goed, op kleine binnenwateren minder. Je hebt internet nodig.</p>
-<p><b>AIS is een hulpmiddel en vervangt geen goede uitkijk.</b></p>
-</div>
-      </div>
-    </div>
-
-    <div class="stap" id="links">
-      <div class="stap-nr">17</div>
-      <div>
-        <div class="stap-titel">Links</div>
-        <div class="stap-tekst">
-<p>Handige sites voor onderweg en bij de voorbereiding. Ze openen in een nieuw venster.</p>
-<h4>Wadden en havens</h4>
+<section class="hoofdstuk" id="getij-advies-en-vertrektijd" data-titel="Getij-advies en vertrektijd"><h2><span class="nr">12</span>Getij-advies en vertrektijd</h2><div class="deel" id="getij-advies-en-vertrektijd-hoeveel-getij-heb-je-nodig"><h3>Hoeveel getij heb je nodig?</h3><p>Kan de route niet bij laagwater (ALAT), dan zegt de app hoeveel getij je minstens nodig hebt. Het ondiepste punt staat op de kaart als blauwe stip met een kleine <em>d</em>.</p>
+<p>Onder de route staat dan een getij-advies. Met de vertrektijd en je kruissnelheid rekent de app uit:</p>
 <ul>
-<li><a href="https://www.waddenhavens.nl/nl/" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Waddenhavens</a>: jachthavens van Texel, Vlieland, Terschelling, Ameland en Schiermonnikoog, met de beschikbare ligplaatsen</li>
-<li><a href="https://www.watersportalmanak.nl/artikel/vertrektijden-jachthavens" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Vertrektijden jachthavens</a>: artikel van de Watersportalmanak</li>
-</ul>
-<h4>Regels</h4>
+<li>wanneer je elk ondiep stuk passeert</li>
+<li>of er dan genoeg water staat</li>
+<li>welke vertrektijden in de komende 36 uur kunnen</li>
+</ul></div><div class="deel" id="getij-advies-en-vertrektijd-beste-vertrektijd"><h3>Beste vertrektijd</h3><p>Gaat de route over de Wadden of langs de kust, dan staat onder het getij-advies ook de <strong>beste vertrektijd</strong> voor de komende 24 uur. Je ziet:</p>
 <ul>
-<li><a href="https://wetten.overheid.nl/BWBR0003628/" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Binnenvaartpolitiereglement (BPR)</a>: de volledige, geldende tekst op wetten.overheid.nl</li>
+<li>de beste vertrektijd, met aankomsttijd en vaartijd</li>
+<li>hoeveel uur dat voor of na hoog- of laagwater is bij het vertrekpunt, bijvoorbeeld "2u30 na HW Harlingen"</li>
+<li>de vaartijd zonder stroom en bij het ongunstigste vertrek</li>
+<li>soms nog een paar andere goede momenten</li>
+<li>een gekleurde balk: groen is kort, rood is lang, grijs is te weinig water</li>
 </ul>
-<h4>Vaarwegen en waterstanden</h4>
+<p>Tik op de balk of op de knop om die tijd als vertrektijd te gebruiken. Het getij-advies rekent dan ook met de stroom mee.</p></div><div class="deel" id="getij-advies-en-vertrektijd-zo-rekent-de-app"><h3>Zo rekent de app</h3><p>Voor elke vertrektijd, per kwartier, rekent de app uit hoe lang je onderweg bent. Per kilometer kijkt hij welke kant de stroom op loopt en telt die op bij je kruissnelheid. Hij gebruikt daarvoor de stroompijlen van de app, de hoog- en laagwatertijden van Rijkswaterstaat en springtij of doodtij.</p>
+<p>Vertrektijden waarbij er op een ondiep stuk te weinig water staat, vallen af.</p></div><div class="deel" id="getij-advies-en-vertrektijd-hoe-zeker-is-het"><h3>Hoe zeker is het?</h3><p>Voor de komende twee dagen gebruikt het advies de waterstandsverwachting van Rijkswaterstaat, inclusief het effect van de wind (elke 3 uur bijgewerkt). Daarna is het astronomisch getij zonder wind.</p>
+<p>Het is een schatting: wantijen, wind op je boot en golven zitten er niet in. Kijk vlak voor vertrek nog eens, want verwachtingen veranderen.</p></div></section>
+
+<section class="hoofdstuk" id="havens-bruggen-en-sluizen" data-titel="Havens, bruggen en sluizen"><h2><span class="nr">13</span>Havens, bruggen en sluizen</h2><div class="deel" id="havens-bruggen-en-sluizen-havens"><h3>Havens</h3><p>Onder "Havens" staan ruim 900 jachthavens. De eigen lijst heeft marifoonkanaal, telefoon en ligplaatsen. Die is aangevuld met jachthavens uit de ENC (vaak met de diepte volgens de kaart) en uit OpenStreetMap (soms met telefoon, website en aantal ligplaatsen).</p>
+<p>De lijst staat op afstand tot het midden van de kaart, met 📍 tot je GPS-positie. Zoek op naam of vaarweg. In het venster van een haven zet je met "Route hierheen" de bestemming in de routeplanner.</p></div><div class="deel" id="havens-bruggen-en-sluizen-bruggen-en-sluizen-zoeken"><h3>Bruggen en sluizen zoeken</h3><p>Onder "Bruggen en sluizen" staan ruim 4.600 bruggen en 450 sluizen uit de ENC van Rijkswaterstaat en de Dienst der Hydrografie, aangevuld uit OpenStreetMap. Zoek op naam of vaarweg, of filter op brug of sluis. Tik een item aan om ernaartoe te gaan.</p>
+<p>Bij elke brug staan het soort brug, de doorvaarthoogte (dicht en open) en de breedte. Veel kleine bruggen hebben in de ENC geen naam; die heten dan "Vaste brug" of "Beweegbare brug" met de vaarweg erbij.</p></div><div class="deel" id="havens-bruggen-en-sluizen-kleuren-van-de-stippen"><h3>Kleuren van de stippen</h3><p>Met de knop toon je ze als stippen op de kaart, vanaf zoomniveau 11:</p>
 <ul>
-<li><a href="https://vaarweginformatie.nl/" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Vaarweginformatie</a>: stremmingen, bruggen, sluizen en berichten van Rijkswaterstaat</li>
-<li><a href="https://waterinfo.rws.nl/" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Waterinfo</a>: actuele en verwachte waterstanden van Rijkswaterstaat</li>
-</ul>
+<li><strong>groen:</strong> past voor jouw hoogte</li>
+<li><strong>oranje:</strong> moet open</li>
+<li><strong>rood:</strong> te laag</li>
+<li><strong>grijs:</strong> hoogte onbekend</li>
+<li><strong>blauw:</strong> sluis</li>
+</ul></div><div class="deel" id="havens-bruggen-en-sluizen-bedieningstijden-en-marifoon"><h3>Bedieningstijden en marifoon</h3><p>Tik op een brug of sluis, in de lijst, op de kaart of in de ENC binnenwater. Je ziet het marifoonkanaal, het telefoonnummer, of hij nu bediend wordt en de tijden van vandaag. Onder "Alle bedieningstijden" staat de regeling per seizoen.</p>
+<p>De gegevens komen elke week van Rijkswaterstaat Vaarweginformatie; feestdagen worden meegenomen. Controleer bij twijfel vaarweginformatie.nl.</p></div><div class="deel" id="havens-bruggen-en-sluizen-bediening-onderweg"><h3>Bediening onderweg</h3><p>In de routeplanner staat onder <strong>Bediening onderweg</strong> elke beweegbare brug en sluis op de route, met het marifoonkanaal, de verwachte passeertijd en of hij dan bediend wordt. De passeertijd rekent vanaf je vertrektijd bij je kruissnelheid, zonder wachttijd.</p></div><div class="deel" id="havens-bruggen-en-sluizen-aanvullingen-van-rijkswaterstaat"><h3>Aanvullingen van Rijkswaterstaat</h3><p>Met de gegevens van Vaarweginformatie is de lijst Bruggen en sluizen aangevuld:</p>
+<ul>
+<li>bruggen zonder naam krijgen de naam van Rijkswaterstaat</li>
+<li>beweegbare bruggen die als vast stonden, zijn nu beweegbaar</li>
+<li>ontbrekende hoogtes en breedtes zijn ingevuld</li>
+<li>bruggen en sluizen die ontbraken, vooral veel kleine sluizen, zijn toegevoegd</li>
+</ul></div></section>
+
+<section class="hoofdstuk" id="stremmingen" data-titel="Stremmingen"><h2><span class="nr">14</span>Stremmingen</h2><div class="deel" id="stremmingen-stremmingen-op-de-kaart"><h3>Stremmingen op de kaart</h3><p>Zet onder "Stremmingen" de schakelaar "Stremmingen op kaart" aan. Elke stremming in de komende 7 dagen krijgt een rood verbodsteken, net als elke brug en sluis zonder bediening. Met "Ook hinder en beperkingen" komen er oranje tekens bij, bijvoorbeeld voor beperkte doorvaarthoogte of voorzichtig varen.</p>
+<p>Tik op een teken voor plaats, vaarweg en periode. Een vaag teken gaat pas later in.</p></div><div class="deel" id="stremmingen-stremmingen-op-je-route"><h3>Stremmingen op je route</h3><p>Onder de route staat het blok "Scheepvaartberichten op je route": alle berichten binnen 60 m van je route, met de tijd dat je er langs komt. Rood bovenaan staat een stremming die op dat moment geldt. Tik op een regel om het bericht te openen.</p></div><div class="deel" id="stremmingen-omvaren-bij-een-stremming"><h3>Omvaren bij een stremming</h3><p>Is een brug of sluis op je route helemaal gestremd op het moment dat je er langskomt, dan zoekt de planner een route eromheen. Boven de route staat waarom, en hoeveel langer het is. Verander je de vertrektijd, dan kijkt de planner opnieuw.</p>
+<ul>
+<li><strong>Wachten is sneller, of er is geen omweg:</strong> de kortste route blijft staan, met een waarschuwing.</li>
+<li><strong>Geen einddatum, of maar één kolk of doorvaartopening dicht:</strong> de planner vaart niet om. Je ziet het bericht wel onder de route.</li>
+</ul></div><div class="deel" id="stremmingen-gestremde-bruggen-en-sluizen"><h3>Gestremde bruggen en sluizen</h3><p>Is een brug of sluis volgens de Berichten aan de Scheepvaart helemaal gestremd, dan staat er ⛔ met de einddatum, in plaats van de gewone bedieningstijden.</p>
+<p>Is alleen een kolk of doorvaartopening dicht, of meldt Rijkswaterstaat "geen bediening", dan zie je een waarschuwing. Kijk het bericht dan na.</p></div><div class="deel" id="stremmingen-melding-onderweg"><h3>Melding onderweg</h3><p>Je krijgt een melding en een trilling als je binnen 1 km een geldende stremming nadert die voor je ligt. Staat voorlezen aan, dan hoor je het ook.</p></div><div class="deel" id="stremmingen-hoe-actueel-zijn-de-berichten"><h3>Hoe actueel zijn de berichten?</h3><p>De berichten worden om de paar uur opgehaald bij Rijkswaterstaat. Kijk voor het laatste nieuws en de volledige tekst op vaarweginformatie.nl, via de knoppen eronder.</p></div></section>
+
+<section class="hoofdstuk" id="ais-scheepvaart" data-titel="AIS scheepvaart"><h2><span class="nr">15</span>AIS scheepvaart</h2><div class="deel" id="ais-scheepvaart-schepen-op-de-kaart"><h3>Schepen op de kaart</h3><p>Zet onder "Kaartlagen" de schakelaar "AIS scheepvaart" aan. Na enkele seconden verschijnen de schepen rond het kaartmidden, tot ongeveer 30 zeemijl. Verschuif je de kaart, dan schuift het gebied mee.</p>
+<p>Met "Alleen varende schepen" verberg je schepen die stilliggen of voor anker liggen (minder dan 0,5 knoop).</p></div><div class="deel" id="ais-scheepvaart-symbolen-en-kleuren"><h3>Symbolen en kleuren</h3><p>Een varend schip is een pijl in de vaarrichting, een stilliggend schip een rondje.</p>
+<div class="tabel"><table>
+<thead>
+<tr>
+<th>Kleur</th>
+<th>Type</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>groen</td>
+<td>vracht</td>
+</tr>
+<tr>
+<td>rood</td>
+<td>tanker</td>
+</tr>
+<tr>
+<td>blauw</td>
+<td>passagiers</td>
+</tr>
+<tr>
+<td>paars</td>
+<td>plezier</td>
+</tr>
+<tr>
+<td>bruin</td>
+<td>visserij</td>
+</tr>
+<tr>
+<td>grijs</td>
+<td>onbekend</td>
+</tr>
+</tbody>
+</table></div></div><div class="deel" id="ais-scheepvaart-gegevens-van-een-schip"><h3>Gegevens van een schip</h3><p>Tik op een schip voor naam, type, afmetingen en diepgang, MMSI-nummer met land, roepnaam, IMO-nummer, AIS-klasse, status, snelheid, koers, bestemming, en afstand en peiling vanaf jouw positie. Als jij of het schip vaart, zie je ook de dichtste nadering en over hoeveel minuten.</p>
+<p>Via "Meer over dit schip" open je de gegevens bij VesselFinder. Het knopje "VesselFinder" opent hun kaart rond je positie.</p></div><div class="deel" id="ais-scheepvaart-dekking-en-beperkingen"><h3>Dekking en beperkingen</h3><p>De gegevens komen van ontvangers aan wal (aisstream.io). Langs de kust en op grote vaarwegen is de dekking goed, op kleine binnenwateren minder. Je hebt internet nodig. Het type verschijnt pas als het schip zijn gegevens heeft uitgezonden; dat duurt soms enkele minuten.</p>
+<p><strong>AIS is een hulpmiddel en vervangt geen goede uitkijk.</strong></p></div></section>
+
+<section class="hoofdstuk" id="tocht-opnemen" data-titel="Tocht opnemen"><h2><span class="nr">16</span>Tocht opnemen</h2><div class="deel"><p>Tik "Start opname" om je gevaren spoor vast te leggen en "Stop &amp; sla op" om het te bewaren. Onder "Bewaarde tochten" kun je een eerder spoor bekijken of verwijderen.</p></div></section>
+
+<section class="hoofdstuk" id="eigen-kaarten-en-gpx" data-titel="Eigen kaarten en GPX"><h2><span class="nr">17</span>Eigen kaarten en GPX</h2><div class="deel" id="eigen-kaarten-en-gpx-mijn-zeekaarten"><h3>Mijn zeekaarten</h3><p>Onder "Mijn zeekaarten" staat de lijst met kant-en-klare kaarten van de site. Tik op een kaart om hem te tonen. De kaarten zijn in tegels opgedeeld en blijven scherp bij inzoomen. Elke gebruiker van de site ziet dezelfde lijst. Met de ✕-knop haal je een kaart weer van het scherm.</p></div><div class="deel" id="eigen-kaarten-en-gpx-eigen-kaartbestand-laden"><h3>Eigen kaartbestand laden</h3><p>Sleep een PNG, JPG, BMP of GeoTIFF op het uploadkader. Een GeoTIFF krijgt automatisch de juiste plek. Bij PNG, JPG en BMP vul je de NW- en ZO-hoek in.</p>
+<p>Met ⊕ Kalibreer en ✂ Bijsnijden kun je de kaart daarna verschuiven of randen wegsnijden. De doorzichtigheid stel je per kaart in.</p>
+<p>Zo'n kaart wordt alleen op jouw toestel bewaard en is bij sterk inzoomen minder scherp dan een tegelkaart.</p></div><div class="deel" id="eigen-kaarten-en-gpx-gpx-bestand-laden"><h3>GPX-bestand laden</h3><p>Onder "GPX-bestand laden" sleep je een GPX-bestand op het vak, of tik je om er een te kiezen. Waypoints, routes en tracks worden geladen; tracks verschijnen als lijn. Daarna kies je een icoon voor de punten. Je kunt ook zelf waypoints op de kaart tikken.</p></div></section>
+
+<section class="hoofdstuk" id="gps-ais-ontvanger-en-horloge" data-titel="GPS, AIS-ontvanger en horloge"><h2><span class="nr">18</span>GPS, AIS-ontvanger en horloge</h2><div class="deel" id="gps-ais-ontvanger-en-horloge-externe-gps-of-ais-via-usb"><h3>Externe GPS of AIS via USB</h3><p>Onder "Mijn positie" staat "Externe GPS / AIS koppelen". Dit werkt met een GPS-ontvanger of een AIS-transponder (bijvoorbeeld de Digital Yacht Nomad) die via USB NMEA 0183 levert, in Chrome of Edge op een computer.</p>
+<p>Kies in het venster de USB-poort van het apparaat. De app zoekt zelf de snelheid: 38400 baud voor AIS, 4800 voor een gewone GPS.</p>
+<p>Je positie komt dan van het apparaat. De schepen die je transponder ontvangt verschijnen op de kaart in de AIS-laag, ook zonder internet. Bij zo'n schip staat dan "eigen AIS-ontvanger".</p>
+<p>Op een telefoon of tablet gebruikt de app de ingebouwde GPS. Op iPhone en iPad is de knop verborgen, omdat Safari dit niet kan.</p></div><div class="deel" id="gps-ais-ontvanger-en-horloge-horloge-galaxy-watch-wear-os"><h3>Horloge (Galaxy Watch, Wear OS)</h3><p>VaarKaart draait niet op het horloge zelf, maar kan een melding op je telefoon zetten die vanzelf op een gekoppeld horloge verschijnt. Zet bij ☰ Meer → ⚙ Instellingen → Horloge de <strong>Melding voor je horloge</strong> aan en geef toestemming voor meldingen.</p>
+<p>In de melding staan je snelheid, COG en het volgende hoog- of laagwater. Met een geplande route zie je ook de volgende brug (afstand, doorvaarthoogte, past, moet open of te laag) en de resterende afstand met ETA. Tik op de melding om VaarKaart te openen.</p></div><div class="deel" id="gps-ais-ontvanger-en-horloge-wanneer-trilt-het-horloge"><h3>Wanneer trilt het horloge?</h3><p>De melding wordt ongeveer elke 15 seconden bijgewerkt zonder geluid. Het horloge trilt één keer als:</p>
+<ul>
+<li>je binnen 1,5 km een brug nadert die open moet of te laag is</li>
+<li>je meer dan 150 m van de route raakt</li>
+</ul></div><div class="deel" id="gps-ais-ontvanger-en-horloge-welke-telefoon"><h3>Welke telefoon?</h3><p>Het werkt met een Android-telefoon, zolang VaarKaart open staat. Zet eventueel ook <em>Scherm wakker houden</em> aan. Met een iPhone kan het niet, omdat een Galaxy Watch niet met een iPhone koppelt.</p></div></section>
+
+<section class="hoofdstuk" id="links" data-titel="Links"><h2><span class="nr">19</span>Links</h2><div class="deel"><p>Handige sites voor onderweg en bij de voorbereiding.</p></div><div class="deel" id="links-wadden-en-havens"><h3>Wadden en havens</h3><ul>
+<li><a target="_blank" rel="noopener" href="https://www.waddenhavens.nl/nl/">Waddenhavens</a>: jachthavens van Texel, Vlieland, Terschelling, Ameland en Schiermonnikoog, met de beschikbare ligplaatsen</li>
+<li><a target="_blank" rel="noopener" href="https://www.watersportalmanak.nl/artikel/vertrektijden-jachthavens">Vertrektijden jachthavens</a>: artikel van de Watersportalmanak</li>
+</ul></div><div class="deel" id="links-regels"><h3>Regels</h3><ul>
+<li><a target="_blank" rel="noopener" href="https://wetten.overheid.nl/BWBR0003628/">Binnenvaartpolitiereglement (BPR)</a>: de volledige, geldende tekst op wetten.overheid.nl</li>
+</ul></div><div class="deel" id="links-vaarwegen-en-waterstanden"><h3>Vaarwegen en waterstanden</h3><ul>
+<li><a target="_blank" rel="noopener" href="https://vaarweginformatie.nl/">Vaarweginformatie</a>: stremmingen, bruggen, sluizen en berichten van Rijkswaterstaat</li>
+<li><a target="_blank" rel="noopener" href="https://waterinfo.rws.nl/">Waterinfo</a>: actuele en verwachte waterstanden van Rijkswaterstaat</li>
+</ul></div></section>
+
+  </main>
 </div>
-      </div>
-    </div>
-
-  </div>
-
-</main>
+<a id="omhoog" href="#top" hidden>↑ Inhoud</a>
 
 <footer>
   <div class="footer-brand">VAARKAART</div>
@@ -656,5 +554,80 @@
   <a class="btn-doneer" href="https://bunq.me/HendrikEeuwe">☕ Doneer via Bunq</a>
 </footer>
 
+<script>
+(function () {
+  var $ = function (i) { return document.getElementById(i); };
+  var veld = $('zoek'), hoofdstukken = [].slice.call(document.querySelectorAll('.hoofdstuk')), treffers = [], nu = -1;
+  var breed = window.matchMedia('(min-width: 901px)');
+  function inhoudOpen() { $('inhoud').open = breed.matches; }
+  inhoudOpen(); if (breed.addEventListener) breed.addEventListener('change', inhoudOpen);
+  // op de telefoon klapt de inhoudsopgave dicht zodra je iets kiest
+  $('inhoud').addEventListener('click', function (e) { if (e.target.closest('a')) { if (veld.value) { veld.value = ''; zoek(); } if (!breed.matches) $('inhoud').open = false; } });
+
+  // zonder accenten en hoofdletters, met per teken dezelfde lengte zodat de plek in de tekst klopt
+  function plat(s) { return Array.prototype.map.call(s, function (c) { var p = c.normalize('NFD')[0].toLowerCase(); return p.length === 1 ? p : c; }).join(''); }
+  function teksten(el) { var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), l = [], n; while ((n = w.nextNode())) l.push(n); return l; }
+  function schoon() { [].slice.call(document.querySelectorAll('mark')).forEach(function (m) { var p = m.parentNode; p.replaceChild(document.createTextNode(m.textContent), m); p.normalize(); }); }
+  function markeer(el, woorden) {
+    teksten(el).forEach(function (n) {
+      var t = plat(n.data), stuk = [], i = 0;
+      while (i < t.length) {
+        var best = null;
+        woorden.forEach(function (w) { var p = t.indexOf(w, i); if (p >= 0 && (!best || p < best[0] || (p === best[0] && w.length > best[1]))) best = [p, w.length]; });
+        if (!best) break;
+        stuk.push(best); i = best[0] + best[1];
+      }
+      if (!stuk.length) return;
+      var f = document.createDocumentFragment(), op = 0;
+      stuk.forEach(function (s) { f.appendChild(document.createTextNode(n.data.slice(op, s[0]))); var m = document.createElement('mark'); m.textContent = n.data.slice(s[0], s[0] + s[1]); f.appendChild(m); op = s[0] + s[1]; });
+      f.appendChild(document.createTextNode(n.data.slice(op))); n.parentNode.replaceChild(f, n);
+    });
+  }
+  function zoek() {
+    schoon(); treffers = []; nu = -1;
+    var q = veld.value.trim(), woorden = plat(q).split(/\s+/).filter(function (w, i, a) { return w && a.indexOf(w) === i; }), aan = q.length > 1, n = 0;
+    hoofdstukken.forEach(function (h) {
+      var titel = plat(h.dataset.titel), raak = 0;
+      [].slice.call(h.querySelectorAll('.deel')).forEach(function (d) {
+        var t = plat(d.textContent), ja = !aan || (woorden.every(function (w) { return t.indexOf(w) >= 0 || titel.indexOf(w) >= 0; }) && (woorden.some(function (w) { return t.indexOf(w) >= 0; }) || woorden.every(function (w) { return titel.indexOf(w) >= 0; })));
+        d.hidden = !ja; if (ja) { raak++; if (aan) markeer(d, woorden); }
+      });
+      h.hidden = !raak; if (aan && raak) { n += raak; markeer(h.querySelector('h2'), woorden); }
+    });
+    if (aan) treffers = [].slice.call(document.querySelectorAll('.hoofdstuk mark'));
+    $('wis').hidden = !veld.value;
+    $('vorige').hidden = $('volgende').hidden = $('stand').hidden = !treffers.length;
+    $('niets').hidden = !aan || n > 0;
+    if (aan && !n) $('niets').textContent = 'Niets gevonden voor "' + q + '". Probeer één woord of een korter woord, bijvoorbeeld "getij" in plaats van "getijden berekenen".';
+    stand();
+  }
+  function stand() { $('stand').textContent = (nu < 0 ? '' : nu + 1 + ' / ') + treffers.length + (nu < 0 ? ' gevonden' : ''); }
+  function ga(d) {
+    if (!treffers.length) return;
+    if (nu >= 0) treffers[nu].classList.remove('nu');
+    nu = nu < 0 ? (d > 0 ? 0 : treffers.length - 1) : (nu + d + treffers.length) % treffers.length;
+    treffers[nu].classList.add('nu'); treffers[nu].scrollIntoView({ block: 'center' }); stand();
+  }
+  var wacht;
+  veld.addEventListener('input', function () { clearTimeout(wacht); wacht = setTimeout(function () { zoek(); if (veld.value.trim().length > 1) window.scrollTo({ top: breed.matches ? 0 : Math.max(0, document.querySelector('main').offsetTop - 130), behavior: 'auto' }); }, 150); });
+  veld.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); clearTimeout(wacht); if (!treffers.length) zoek(); ga(e.shiftKey ? -1 : 1); }
+    if (e.key === 'Escape') { veld.value = ''; zoek(); }
+  });
+  $('wis').onclick = function () { veld.value = ''; zoek(); veld.focus(); };
+  $('volgende').onclick = function () { ga(1); }; $('vorige').onclick = function () { ga(-1); };
+  document.addEventListener('keydown', function (e) { if (e.key === '/' && document.activeElement !== veld) { e.preventDefault(); veld.focus(); } });
+
+  // in de inhoudsopgave het hoofdstuk tonen waar je nu leest
+  var links = {}; [].slice.call(document.querySelectorAll('#inhoud > ul > li')).forEach(function (li) { links[li.firstChild.getAttribute('href').slice(1)] = li; });
+  function volg() {
+    var hier = null; hoofdstukken.forEach(function (h) { if (!h.hidden && h.getBoundingClientRect().top < 170) hier = h.id; });
+    Object.keys(links).forEach(function (k) { links[k].classList.toggle('nu', k === hier); });
+    $('omhoog').hidden = window.scrollY < 900;
+  }
+  addEventListener('scroll', volg, { passive: true }); volg();
+  $('omhoog').addEventListener('click', function (e) { e.preventDefault(); if (!breed.matches) $('inhoud').open = true; window.scrollTo(0, 0); });
+})();
+</script>
 </body>
 </html>
