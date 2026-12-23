@@ -196,7 +196,7 @@
   };
 
   // ── dieptecijfers en kleuren met de actuele waterstand (getij, met wind als de RWS-verwachting er is) ──
-  let getijAan = false, getijKlok = null, getijPlek = null;
+  let getijAan = false, getijKlok = null, getijPlek = null, getijNr = 0;
   try { getijAan = localStorage.getItem('vk-ienc-getij') === '1'; } catch (e) {}
   const zetVinkje = () => { const cb = document.getElementById('toggle-iencgetij'); if (cb) cb.checked = getijAan; };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', zetVinkje); else zetVinkje();
@@ -216,8 +216,11 @@
     if (!dwing && getijPlek && map.distance(c, getijPlek.c) < 8000 && Date.now() - getijPlek.t < 4 * 60000) return;
     // tijd volgt de uurknoppen van het tabblad Getij (◀ ▶): daar kun je het getij laten oplopen
     let uren = 0; try { if (typeof stroomUurOffset === 'number') uren = stroomUurOffset; } catch (e) {}
+    const nr = ++getijNr;
     const w = await vrWaterstand(c.lat, c.lng, new Date(Date.now() + uren * 3600000)).catch(() => null);
-    if (!w) { H = 0; getijChip('Waterstand niet beschikbaar: cijfers t.o.v. ALAT'); window.iencKleurBij(); return; }
+    if (nr !== getijNr || !aan || !getijAan) return;                 // de kaart is intussen alweer verschoven
+    if (w && w.stil) { H = 0; getijPlek = null; getijChip('Geen getij op dit water: dieptes volgens de kaart'); window.iencKleurBij(); return; }
+    if (!w) { H = 0; getijPlek = null; getijChip('Geen getijstation dichtbij: dieptes bij laagwater (ALAT)'); window.iencKleurBij(); return; }
     getijPlek = { c, t: Date.now() };
     H = Math.round(w.h * 10) / 10;
     const k = v => v.toFixed(1).replace('.', ',');

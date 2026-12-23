@@ -183,6 +183,8 @@ Zet **↳ Dieptes met actuele waterstand** aan om de dieptecijfers en kleuren op
 
 De app rekent met één waterstand voor het hele scherm, die van het midden van de kaart. Het blijft een schatting: houd marge aan.
 
+In Zeeland gebruikt de app alleen station Vlissingen, zonder wind, tot ongeveer 22 km afstand. Op de Oosterschelde en de oostelijke Westerschelde toont hij de dieptes bij laagwater en geeft hij geen getij-advies. Het Veerse Meer, de Grevelingen en het Volkerak hebben geen getij.
+
 ### Basiskaart
 
 De basiskaart is een overzichtskaart van de hele Nederlandse kust, van Zeeland en de Belgische kust tot de Eems, met de Waddenzee en het IJsselmeer. In de Waddenzee en de Eems zijn de dieptevlakken, de dieptelijnen (0, 2 en 5 m) en de dieptecijfers bijgewerkt uit de ENC-cellen van 2025–2026.
@@ -388,6 +390,8 @@ De vertellingen verschijnen onderweg. Bij elke bezienswaardigheid wacht de simul
 ### Hoog- en laagwater
 
 In het tabblad Getij zie je hoog- en laagwater voor het station bij jou in de buurt. De app kijkt naar je GPS-positie, of zonder GPS naar het midden van de kaart. Je kunt ook zelf een station kiezen.
+
+Het station gaat mee met het gebied. Kies je bij Snel kiezen een ander gebied, of schuif je de kaart meer dan 60 km weg, dan laat de app een zelf gekozen station los. Bekijk je een gebied meer dan 50 km van je GPS-positie, dan telt het midden van de kaart.
 
 De getijden komen van Rijkswaterstaat en zijn astronomisch: zonder invloed van wind. De gegevens worden op de achtergrond ververst en kunnen enkele uren oud zijn.
 

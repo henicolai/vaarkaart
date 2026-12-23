@@ -3618,12 +3618,14 @@ async function rpToonGetijAdvies() {
   if (!a) { el.innerHTML = '<div style="color:var(--muted)">Geen getijgegevens beschikbaar voor het advies.</div>'; return; }
   let h = '<div style="margin-top:6px;padding:6px 8px;border:1px solid rgba(245,166,35,0.35);border-radius:6px;">';
   h += `<div><b>⏱ Getij-advies</b> <span style="color:var(--muted)">(${bootSnelTxt(r.boot.kn)}, ${r.boot.diepgang.toFixed(2)} m + 0,30 m)</span></div>`;
-  if (a.vensters.length) {
+  if (a.geenStation && a.geenStation.length) {
+    h += '<div style="color:var(--danger);margin-top:3px;">Voor deze route kan de app geen vertrektijd berekenen: niet overal is een getijstation dichtbij.</div>';
+  } else if (a.vensters.length) {
     h += `<div style="margin-top:3px;">Vertrek mogelijk: ${a.vensters.slice(0, 4).map(v => `<b>${rpTijd(v[0])}–${rpUur(v[1])}</b>`).join(', ')}</div>`;
   } else {
     h += `<div style="color:var(--danger);margin-top:3px;">In de komende 36 uur staat er bij deze snelheid nergens genoeg water op alle ondiepe stukken. Probeer een andere route, of hogere snelheid of tussenpunten.</div>`;
   }
-  h += `<div style="margin-top:3px;">Bij vertrek <b>${rpTijd(vertrek)}</b>: ${a.okNu ? '<span style="color:var(--teal)">✓ overal genoeg water</span>' : '<span style="color:var(--danger)">✗ te weinig water op een of meer plekken</span>'}</div>`;
+  if (!(a.geenStation && a.geenStation.length)) h += `<div style="margin-top:3px;">Bij vertrek <b>${rpTijd(vertrek)}</b>: ${a.okNu ? '<span style="color:var(--teal)">✓ overal genoeg water</span>' : '<span style="color:var(--danger)">✗ te weinig water op een of meer plekken</span>'}</div>`;
   const toon = a.detail.slice(0, 4);
   if (toon.length) {
     h += '<div style="margin-top:3px;color:var(--muted);font-size:10px;">Ondiepste stukken bij dit vertrek:</div>';
@@ -3631,7 +3633,8 @@ async function rpToonGetijAdvies() {
       h += `<div style="font-size:10px;">${d.ok ? '✓' : '✗'} ${rpUur(d.tijd)} · kaartdiepte ${d.diepte < 0 ? 'droog ' + (-d.diepte).toFixed(1) : d.diepte.toFixed(1)} m · nodig ${d.nodig.toFixed(1)} m getij · verwacht ${d.water == null ? '?' : d.water.toFixed(1)} m (${d.station})</div>`;
     });
   }
-  if (a.nietGetij.length) h += `<div style="color:var(--danger);font-size:10px;margin-top:3px;">Let op: ${a.nietGetij.length} ondiep stuk op het IJsselmeer/Markermeer, daar helpt getij niet.</div>`;
+  if (a.nietGetij.length) h += `<div style="color:var(--danger);font-size:10px;margin-top:3px;">Let op: ${a.nietGetij.length} ondiep stuk op water zonder getij, daar helpt getij niet.</div>`;
+  if (a.geenStation && a.geenStation.length) h += `<div style="color:var(--danger);font-size:10px;margin-top:3px;">Let op: voor ${a.geenStation.length} ondiep stuk is er geen getijstation dichtbij (Oosterschelde, oostelijke Westerschelde). Kijk zelf in de getijtafel of er genoeg water staat.</div>`;
   h += '<div style="color:var(--muted);font-size:10px;margin-top:3px;">' + (a.metWind
     ? `Waterstandsverwachting van Rijkswaterstaat inclusief wind${a.verwTot ? ' (tot ' + rpTijd(a.verwTot) + '), daarna astronomisch getij zonder wind' : ''}. Verwachtingen kunnen nog veranderen: kijk vlak voor vertrek opnieuw.`
     : 'Astronomisch getij van Rijkswaterstaat, zonder windeffect. Harde wind kan het water veel lager of hoger zetten.') +
@@ -5341,8 +5344,11 @@ function sgPositie() {
   const k = sgKeuze();
   if (k !== 'auto') { const st = GETIJ_STATIONS.find(s => s.code === k); if (st) return { lat: st.lat, lon: st.lon, bron: 'station', naam: st.naam }; }
   const g = window._laatsteGpsPositie;
-  if (g && window._gpsTijd && Date.now() - window._gpsTijd < 5 * 60000) return { lat: g.lat, lon: g.lon, bron: 'gps' };
-  if (typeof map !== 'undefined' && map) { const c = map.getCenter(); return { lat: c.lat, lon: c.lng, bron: 'kaart' }; }
+  const c = typeof map !== 'undefined' && map ? map.getCenter() : null;
+  const gps = g && window._gpsTijd && Date.now() - window._gpsTijd < 5 * 60000;
+  // GPS telt, tenzij je op de kaart een heel ander gebied bekijkt (bijv. Zeeland terwijl je thuis zit)
+  if (gps && (!c || map.distance(c, [g.lat, g.lon]) < 50000)) return { lat: g.lat, lon: g.lon, bron: 'gps' };
+  if (c) return { lat: c.lat, lon: c.lng, bron: 'kaart', gpsVer: !!gps };
   return null;
 }
 let _sgLaatst = null;
@@ -5354,12 +5360,25 @@ function sgVerversen(forceer, bron) {
   _sgLaatst = sleutel;
   if (forceer) getijGeladen = false;
   const el = document.getElementById('sg-bron');
-  if (el) el.textContent = p.bron === 'gps' ? 'Op basis van je GPS-positie' : p.bron === 'station' ? 'Vast gekozen station' : 'Op basis van het midden van de kaart (geen GPS)';
+  if (el) el.textContent = p.bron === 'gps' ? 'Op basis van je GPS-positie' : p.bron === 'station' ? 'Vast gekozen station' : p.gpsVer ? 'Op basis van het midden van de kaart (je GPS-positie is ver weg)' : 'Op basis van het midden van de kaart (geen GPS)';
   laadGetijden(p.lat, p.lon);
   laadStroomsnelheid(p.lat, p.lon);
 }
+// Ligt het gekozen station ver (> 60 km) van het gebied op de kaart?
+function sgStationVer() {
+  const st = GETIJ_STATIONS.find(s => s.code === sgKeuze());
+  return !!st && map.distance(map.getCenter(), [st.lat, st.lon]) > 60000;
+}
+// Een zelf gekozen station loslaten als je daarna naar een ander gebied gaat (niet als je bewust een station ver weg koos)
+function sgLosAlsVer() {
+  if (sgKeuze() === 'auto' || map.getZoom() < 9) return;
+  let bij = '1'; try { bij = localStorage.getItem('vaarkaart_sg_bij') || '1'; } catch (e) {}
+  if (!sgStationVer()) { if (bij !== '1') try { localStorage.setItem('vaarkaart_sg_bij', '1'); } catch (e) {} return; }
+  if (bij === '1') sgKies('auto');
+}
 function sgKies(v) {
-  try { localStorage.setItem('vaarkaart_sg_station', v); } catch (e) {}
+  try { localStorage.setItem('vaarkaart_sg_station', v); localStorage.setItem('vaarkaart_sg_bij', sgStationVer() ? '0' : '1'); } catch (e) {}
+  const sel = document.getElementById('sg-locatie'); if (sel) sel.value = v;
   sgVerversen(true);
 }
 function sgInit() {
@@ -5371,11 +5390,11 @@ function sgInit() {
   }
   let t = null;
   map.on('moveend', () => {
+    sgLosAlsVer();
     if (sgKeuze() !== 'auto') return;
-    const p = sgPositie(); if (!p || p.bron !== 'kaart') return;
     clearTimeout(t); t = setTimeout(() => sgVerversen(false), 900);
   });
-  setTimeout(() => sgVerversen(true), 1500);
+  setTimeout(() => { sgLosAlsVer(); sgVerversen(true); }, 1500);
 }
 setTimeout(sgInit, 0);
 
@@ -5407,6 +5426,7 @@ async function fetchJson(url, opties = {}) {
   return null;
 }
 
+let _getijNr = 0;
 let _getijUur = 0;   // uurverschuiving waarvoor het getijblok is opgebouwd
 async function laadGetijden(lat, lon) {
   const uurNu = typeof stroomUurOffset === 'number' ? stroomUurOffset : 0;
@@ -5418,6 +5438,7 @@ async function laadGetijden(lat, lon) {
   getijLat = lat; getijLon = lon;
   getijGeladen = true;
 
+  const nr = ++_getijNr;   // is er intussen een ander station gevraagd, dan dit resultaat niet meer tonen
   const station = dichtstbijzijndStation(lat, lon);
   const loadEl  = document.getElementById('getij-loading');
   const listEl  = document.getElementById('getij-lijst');
@@ -5449,7 +5470,9 @@ async function laadGetijden(lat, lon) {
     statEl.textContent = `📍 ${station.naam} · RWS astronomisch`;
   }
 
+  if (nr !== _getijNr) return;
   const data = extremen ? null : await fetchJson(rwsInfoUrl);
+  if (nr !== _getijNr) return;
 
   if (data && Array.isArray(data) && data.length > 0) {
     extremen = data.map(e => ({
@@ -5483,6 +5506,7 @@ async function laadGetijden(lat, lon) {
     }
   }
 
+  if (nr !== _getijNr) return;
   // Laatste fallback: astronomische berekening
   if (!extremen || extremen.length === 0) {
     extremen = berekenAstronomischGetij(station, now);
@@ -7868,9 +7892,9 @@ function aisSchakel(fn, zet) {
 </script>
 <script src="ais.js?v=7"></script>
 <script src="zee.js?v=36"></script>
-<script src="enc-ml.js?v=12"></script>
+<script src="enc-ml.js?v=13"></script>
 <script src="brtn.js?v=2"></script>
-<script src="route.js?v=30"></script>
+<script src="route.js?v=31"></script>
 <script src="bediening.js?v=3"></script>
 <script>
 // ---- Wantijen: ondiepste doorgang tussen twee getijdegeulen (bepaald uit de zeekaart-ENC, data/wantijen.json)
@@ -8086,6 +8110,6 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(e => console.warn('SW', e)));
 }
 </script>
-<script src="layout.js?v=52"></script>
+<script src="layout.js?v=53"></script>
 </body>
 </html>

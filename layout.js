@@ -266,6 +266,7 @@
       b.addEventListener('click', () => {
         Object.entries(VOORKEUZES[naam]).forEach(([id, aan]) => zetLaag(id, aan));
         opslaan('vaarkaart_voorkeuze', naam);
+        if (typeof sgKeuze === 'function' && sgKeuze() !== 'auto') sgKies('auto');   // getijstation gaat mee naar het nieuwe gebied
         if (GEBIED[naam]) {
           if (volgModus !== 'vrij') zetVolg('vrij', false);
           if (naam === 'Amsterdam') map.setView(L.latLngBounds(GEBIED[naam]).getCenter(), 15);

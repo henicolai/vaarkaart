@@ -529,7 +529,26 @@
   }
   // geul (dieptestaat-naam) -> [station, minuten]: getij zoals bij Nautin afgeleid ("HW 15 min eerder" = -15)
   var AFGELEID = { 'Frieschewad': ['LAUWOG', -15], 'Kromme Balg': ['NES', 0] };
-  var GETIJ_GEBRUIK = ['IJMDBTHVN', 'DENHDR', 'OUDSD', 'WESTTSLG', 'HARVT', 'KORNWDZBTN', 'LAUWOG', 'HUIBGT', 'DELFZL', 'VLIELHVN', 'NES', 'SCHIERMNOG', 'DENOVBTN', 'EEMSHVN'];
+  var GETIJ_GEBRUIK = ['VLISSGN', 'HOEKVHLD', 'SCHEVNGN', 'IJMDBTHVN', 'DENHDR', 'OUDSD', 'WESTTSLG', 'HARVT', 'KORNWDZBTN', 'LAUWOG', 'HUIBGT', 'DELFZL', 'VLIELHVN', 'NES', 'SCHIERMNOG', 'DENOVBTN', 'EEMSHVN'];
+  // Zeeland en Zuid-Holland: water zonder getij, en de Oosterschelde (eigen getij, daar is nog geen station van)
+  var STIL = [
+    [[51.583, 3.625], [51.575, 3.70], [51.56, 3.78], [51.555, 3.865], [51.53, 3.872], [51.51, 3.75], [51.53, 3.63], [51.56, 3.60]],                 // Veerse Meer
+    [[51.785, 3.87], [51.75, 3.835], [51.72, 3.88], [51.69, 4.0], [51.664, 4.11], [51.68, 4.165], [51.72, 4.13], [51.76, 4.02]],                  // Grevelingen
+    [[51.665, 4.172], [51.70, 4.17], [51.71, 4.42], [51.50, 4.32], [51.48, 4.255], [51.60, 4.245]]];                                             // Volkerak, Zoommeer
+  var OOSTERSCHELDE = [[51.585, 3.69], [51.685, 3.70], [51.685, 3.80], [51.655, 3.90], [51.66, 4.08], [51.685, 4.17], [51.60, 4.24], [51.44, 4.25], [51.425, 4.20], [51.47, 4.02], [51.53, 3.885], [51.585, 3.76]];
+  // welke getijstations gelden op plek p? [{x, w}], 'stil' = geen getij, null = geen station dat hier iets zegt
+  function getijBij(st, p) {
+    if (inPoly(p[0], p[1], IJSSELMEER)) return 'stil';
+    var af = st.map(function (x) { return { x: x, d: dist([x.s.lat, x.s.lon], p) }; }).sort(function (a, b) { return a.d - b.d; });
+    if (p[0] < 52.2) {
+      if (STIL.some(function (v) { return inPoly(p[0], p[1], v); })) return 'stil';
+      if (inPoly(p[0], p[1], OOSTERSCHELDE)) return null;
+      af = af.filter(function (a) { return a.d < 22000; });   // verder weg is het getij hier te anders (tijd en hoogte)
+    }
+    af = af.slice(0, 2); if (!af.length) return null;
+    var w = af.map(function (a) { return 1 / Math.pow(Math.max(500, a.d), 2); }), ws = w.reduce(function (a, b) { return a + b; }, 0);
+    return af.map(function (a, i) { return { x: a.x, w: w[i] / ws }; });
+  }
   // waterstandsverwachting van RWS (incl. wind), ~2 dagen vooruit, elke 3 uur bijgewerkt
   var VERW = null, verwLaden = null;
   function laadVerw() {
@@ -566,20 +585,21 @@
       stations.forEach(function (s, i) {
         var rk = alles[i + 1]; if (!rk || !rk.length) return;
         var laag = Infinity; rk.forEach(function (e) { if (e.hoogte < laag) laag = e.hoogte; });
-        st.push({ s: s, rk: rk, laag: laag, d: dist([s.lat, s.lon], [lat, lon]) });
+        st.push({ s: s, rk: rk, laag: laag });
       });
       if (!st.length) return null;
-      st.sort(function (a, b) { return a.d - b.d; }); st = st.slice(0, 2);
-      var w = st.map(function (x) { return 1 / Math.pow(Math.max(500, x.d), 2); }), ws = w.reduce(function (a, b) { return a + b; }, 0);
+      var bij = getijBij(st, [lat, lon]);
+      if (bij === 'stil') return { stil: true, h: 0, t: t };
+      if (!bij) return null;
       var h = 0, wind = false;
-      for (var i = 0; i < st.length; i++) {
-        var x = st[i], v = null, vr = verw && verw[x.s.code];
+      for (var i = 0; i < bij.length; i++) {
+        var x = bij[i].x, v = null, vr = verw && verw[x.s.code];
         if (vr) { v = verwOp(vr, t); if (v != null) wind = true; }
         if (v == null) v = getijHoogteOp(x.rk, t);
         if (v == null) return null;
-        h += w[i] / ws * (v - x.laag) / 100;
+        h += bij[i].w * (v - x.laag) / 100;
       }
-      return { h: Math.max(0, h), wind: wind, station: st[0].s.naam, t: t };
+      return { h: Math.max(0, h), wind: wind, station: bij[0].x.s.naam, t: t };
     });
   };
   window.vrGetijAdvies = function (r, vertrek) {
@@ -595,16 +615,16 @@
       });
       if (!st.length) return null;
       var vMs = (r.boot.kn || 5) * 1852 / 3600;   // m/s
-      var getij = [], nietGetij = [];
+      var getij = [], nietGetij = [], geenStation = [];
       r.kritiek.forEach(function (k) {
-        if (inPoly(k.p[0], k.p[1], IJSSELMEER)) { nietGetij.push(k); return; }
         // zoals Nautin: sommige geulen zijn afgeleid van één station, eventueel met tijdverschuiving
         var af = k.naam && Object.keys(AFGELEID).find(function (n) { return k.naam.trim().indexOf(n) === 0; });
         var afSt = af && st.find(function (x) { return x.s.code === AFGELEID[af][0]; });
         if (afSt) { getij.push({ k: k, st: [{ x: afSt, w: 1, dt: AFGELEID[af][1] }], stNamen: afSt.s.naam + (AFGELEID[af][1] ? ' (' + (AFGELEID[af][1] > 0 ? '+' : '') + AFGELEID[af][1] + ' min)' : '') }); return; }
-        var afst = st.map(function (x) { return { x: x, d: dist([x.s.lat, x.s.lon], k.p) }; }).sort(function (a, b) { return a.d - b.d; }).slice(0, 2);
-        var w = afst.map(function (a) { return 1 / Math.max(500, a.d) / Math.max(500, a.d); }), ws = w[0] + (w[1] || 0);
-        getij.push({ k: k, st: afst.map(function (a, i) { return { x: a.x, w: w[i] / ws }; }), stNamen: afst[0].x.s.naam });
+        var bij = getijBij(st, k.p);
+        if (bij === 'stil') { nietGetij.push(k); return; }
+        if (!bij) { geenStation.push(k); return; }
+        getij.push({ k: k, st: bij, stNamen: bij[0].x.s.naam });
       });
       var metWind = false, metModel = false;
       function stand(x, t) {   // cm NAP: verwachting met wind als die er is, anders astronomisch getij
@@ -619,6 +639,7 @@
         return g.k.alat != null ? nap + g.k.alat : h;
       }
       function kan(v0) {
+        if (geenStation.length) return false;
         for (var i = 0; i < getij.length; i++) {
           var g = getij[i], t = r.tijdOp ? r.tijdOp(v0, g.k.s) : new Date(v0.getTime() + g.k.s / vMs * 1000), n = niveau(g, t);
           if (n == null || n < g.k.tekort) return false;
@@ -628,7 +649,7 @@
       // vensters in de 36 uur vanaf het gekozen vertrek (stap 10 min)
       var vensters = [], open = null, start = new Date(Math.floor(vertrek.getTime() / 600000) * 600000);
       for (var m = 0; m <= 36 * 60; m += 10) {
-        var t0 = new Date(start.getTime() + m * 60000), ok = getij.length ? kan(t0) : true;
+        var t0 = new Date(start.getTime() + m * 60000), ok = getij.length || geenStation.length ? kan(t0) : true;
         if (ok && !open) open = t0;
         if (!ok && open) { vensters.push([open, new Date(t0.getTime() - 600000)]); open = null; }
       }
@@ -638,7 +659,7 @@
         var t = r.tijdOp ? r.tijdOp(vertrek, g.k.s) : new Date(vertrek.getTime() + g.k.s / vMs * 1000), n = niveau(g, t);
         return { p: g.k.p, diepte: g.k.diepte, nodig: g.k.tekort, tijd: t, water: n, ok: n != null && n >= g.k.tekort, station: g.stNamen };
       }).sort(function (a, b) { return (a.water - a.nodig) - (b.water - b.nodig); });
-      return { kan: function (v0) { return getij.length ? kan(v0) : true; }, vensters: vensters, detail: detail, nietGetij: nietGetij, okNu: getij.length ? kan(vertrek) : true, metWind: metWind, metModel: metModel, verwTot: verw && verw._tot };
+      return { kan: function (v0) { return getij.length || geenStation.length ? kan(v0) : true; }, vensters: vensters, detail: detail, nietGetij: nietGetij, geenStation: geenStation, okNu: getij.length || geenStation.length ? kan(vertrek) : true, metWind: metWind, metModel: metModel, verwTot: verw && verw._tot };
     });
   };
 
