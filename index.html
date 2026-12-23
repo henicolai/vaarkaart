@@ -3304,12 +3304,15 @@ function rpToonBediening() {
     const kort = rij.slice(0, 25).map(o => {
       const x = o.x, ok = Bediening.bediend(x, o.t), tijd = Bediening.hm(o.t.getHours() * 60 + o.t.getMinutes());
       let st = ok == null ? '<span style="color:var(--muted)">tijden onbekend</span>' : ok ? '<span style="color:#34d399">✓ bediend</span>' : '<span style="color:#f5a623">✗ niet bediend</span>';
-      if (ok === false) { const v = Bediening.volgende(x, o.t); if (v) st += ' <span style="color:var(--muted)">(weer ' + Bediening.dagLabel(v, o.t) + ' ' + Bediening.hm(v.getHours() * 60 + v.getMinutes()) + ')</span>'; }
+      const ber = Bediening.bericht(x, o.t);
+      if (ber && ber.dicht) st = `<span style="color:#ff6b6b;font-weight:600">⛔ gestremd ${Bediening.berichtTot(ber.b)}</span>`;
+      else if (ber) st += ` <span style="color:#f5a623">⚠ bericht: ${ber.b.code === 'OBSTRU' ? 'deels gestremd' : 'geen bediening'} ${Bediening.berichtTot(ber.b)}</span>`;
+      if (ok === false && !(ber && ber.dicht)) { const v = Bediening.volgende(x, o.t); if (v) st += ' <span style="color:var(--muted)">(weer ' + Bediening.dagLabel(v, o.t) + ' ' + Bediening.hm(v.getHours() * 60 + v.getMinutes()) + ')</span>'; }
       return `<div style="padding:2px 0;cursor:pointer" onclick="rpOpenBediening(${rij.indexOf(o)})">${x[3] === 's' ? '🔒' : '🌉'} ${bedNaam(x)}${x[5] ? ' · <b>kan. ' + x[5].split(',').join('/') + '</b>' : ''} · ±${tijd} ${st}</div>`;
     }).join('');
     window._rpBedRij = rij;
     const nee = rij.filter(o => Bediening.bediend(o.x, o.t) === false).length;
-    el.innerHTML = `<div style="margin:6px 0 4px"><b>📻 Bediening onderweg</b> <span style="color:var(--muted)">(passeertijd bij ${bootSnelTxt(kn)} vanaf ${Bediening.dagLabel(v0, new Date())} ${Bediening.hm(v0.getHours() * 60 + v0.getMinutes())}, zonder wachttijd)</span>${nee ? `<div style="color:#f5a623">⚠ ${nee} brug/sluis niet bediend op het verwachte moment</div>` : ''}${kort}${rij.length > 25 ? '<div style="color:var(--muted)">…</div>' : ''}<div style="color:var(--muted);font-size:10px">Bedieningstijden: Rijkswaterstaat Vaarweginformatie. Tik op een regel om ernaartoe te gaan.</div></div>`;
+    el.innerHTML = `<div style="margin:6px 0 4px"><b>📻 Bediening onderweg</b> <span style="color:var(--muted)">(passeertijd bij ${bootSnelTxt(kn)} vanaf ${Bediening.dagLabel(v0, new Date())} ${Bediening.hm(v0.getHours() * 60 + v0.getMinutes())}, zonder wachttijd)</span>${nee ? `<div style="color:#f5a623">⚠ ${nee} brug/sluis gestremd of niet bediend op het verwachte moment</div>` : ''}${kort}${rij.length > 25 ? '<div style="color:var(--muted)">…</div>' : ''}<div style="color:var(--muted);font-size:10px">Bedieningstijden: Rijkswaterstaat Vaarweginformatie. Tik op een regel om ernaartoe te gaan.</div></div>`;
   });
 }
 // Stremmingen en beperkingen op de route (Berichten aan de Scheepvaart), op het moment dat je er langs komt
@@ -3419,7 +3422,7 @@ async function rpOpenBediening(i) {
   let b = null, bd = 80;
   (BRUGGEN || []).forEach(q => { if (q.t !== soort) return; const d = haversine(x[0], x[1], q.lat, q.lon); if (d < bd) { bd = d; b = q; } });
   const pas = `<div style="margin-top:6px"><b>Op je route:</b> ±${Bediening.hm(o.t.getHours() * 60 + o.t.getMinutes())} (${Bediening.dagLabel(o.t, new Date())})` +
-    (Bediening.bediend(x, o.t) === false ? ' <span style="color:#e8590c">niet bediend</span>' : Bediening.bediend(x, o.t) ? ' <span style="color:#2f9e44">bediend</span>' : '') + '</div>';
+    ((Bediening.bericht(x, o.t) || {}).dicht ? ' <b style="color:#d32f2f">gestremd</b>' : Bediening.bediend(x, o.t) === false ? ' <span style="color:#e8590c">niet bediend</span>' : Bediening.bediend(x, o.t) ? ' <span style="color:#2f9e44">bediend</span>' : '') + '</div>';
   window._bedTijd = o.t;   // bedieningsstatus voor het moment van passeren, niet voor nu
   const inhoud = b ? brugPopup(b) + pas : `<b>${soort === 'sluis' ? '🔒' : '🌉'} ${x[2]}</b>${x[8] ? '<br>' + x[8] : ''}${Bediening.html(x, o.t)}${pas}`;
   window._bedTijd = null;
@@ -4221,7 +4224,8 @@ function brugPopup(b) {
 }
 function brugBediening(b) {
   if (!window.Bediening) return '';
-  if (!Bediening.klaar()) { Bediening.laad(); return ''; }
+  const klaar = Bediening.klaar(); Bediening.laad();   // ook de stremmingen verversen (hooguit elk kwartier)
+  if (!klaar) return '';
   const x = Bediening.zoek(b.lat, b.lon, b.t === 'sluis' ? 's' : 'b', 120);
   return x ? Bediening.html(x, window._bedTijd || undefined) : '';
 }
@@ -7860,7 +7864,7 @@ function aisSchakel(fn, zet) {
 <script src="enc-ml.js?v=12"></script>
 <script src="brtn.js?v=2"></script>
 <script src="route.js?v=29"></script>
-<script src="bediening.js?v=2"></script>
+<script src="bediening.js?v=3"></script>
 <script>
 // ---- Wantijen: ondiepste doorgang tussen twee getijdegeulen (bepaald uit de zeekaart-ENC, data/wantijen.json)
 let _wantijLaag = null, _wantijData = null;

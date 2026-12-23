@@ -6,7 +6,28 @@
   const DAG = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
   const BIT = [64, 1, 2, 4, 8, 16, 32];   // getDay() -> bit (zo=64, ma=1 ... za=32)
 
+  // Berichten aan de Scheepvaart erbij: een gestremde sluis gaat niet volgens het rooster open
   function laad() {
+    const st = typeof laadStremmingen === 'function' ? laadStremmingen().then(d => { STREM = d && d.berichten || STREM; }).catch(() => {}).then(() => { stremKlaar = true; }) : Promise.resolve().then(() => { stremKlaar = true; });
+    return Promise.all([laadRooster(), st]).then(r => r[0]);
+  }
+  let STREM = [], stremKlaar = false;
+  const kernNaam = t => String(t || '').normalize('NFD').replace(/\(.*?\)/g, '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+  // bericht dat op moment d voor dit object geldt: { b, dicht } — dicht = helemaal gestremd; anders alleen een waarschuwing
+  function bericht(x, d) {
+    const m = d.getTime() / 60000, nx = kernNaam(x[2]); let uit = null;
+    for (const b of STREM) {
+      if (!b.blok || b.van > m || (b.tot && b.tot < m)) continue;
+      if (!b.p.some(p => Math.abs(p[0] - x[0]) < 0.0012 && Math.abs(p[1] - x[1]) < 0.0018 && haversine(p[0], p[1], x[0], x[1]) < 100)) continue;
+      const nb = kernNaam(b.loc); if (Math.min(nx.length, nb.length) < 6 || (nb.indexOf(nx) < 0 && nx.indexOf(nb) < 0)) continue;
+      // één kolk of doorvaartopening dicht, of 'geen bediening' (vaak alleen op bepaalde uren): niet als volledig gestremd tellen
+      const dicht = b.code === 'OBSTRU' && !/kolk|doorvaartopening|zijde/i.test(b.loc);
+      if (!uit || (dicht && !uit.dicht) || (dicht === uit.dicht && uit.b.tot && (!b.tot || b.tot > uit.b.tot))) uit = { b, dicht };
+    }
+    return uit;
+  }
+  const berichtTot = b => b.tot ? 't/m ' + new Date(b.tot * 60000).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }) : 'tot nader bericht';
+  function laadRooster() {
     if (DATA) return Promise.resolve(DATA);
     if (!laden) laden = fetch('./data/bediening.json?d=' + new Date().toISOString().slice(0, 10)).then(r => r.ok ? r.json() : null).then(d => {
       if (!d) { laden = null; return null; }
@@ -67,12 +88,22 @@
 
   // wordt er bediend op dit moment? true / false / null (onbekend)
   function bediend(x, d) {
+    const q = bericht(x, d); if (q && q.dicht) return false;
     const v = vensters(x, d); if (v == null) return null;
     const m = d.getHours() * 60 + d.getMinutes();
     return v.some(w => m >= w[0] && m < w[1]);
   }
   // eerstvolgende bediening vanaf d (binnen 8 dagen)
   function volgende(x, d) {
+    for (let k = 0; k < 5; k++) {
+      const t = volgendeRooster(x, d); if (!t) return null;
+      const q = bericht(x, t); if (!q || !q.dicht) return t;
+      if (!q.b.tot) return null;                       // gestremd tot nader bericht
+      d = new Date(q.b.tot * 60000 + 60000);
+    }
+    return null;
+  }
+  function volgendeRooster(x, d) {
     for (let i = 0; i < 8; i++) {
       const dag = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i), v = vensters(x, dag); if (v == null) return null;
       const m = i ? -1 : d.getHours() * 60 + d.getMinutes();
@@ -82,7 +113,7 @@
   }
   function dagLabel(t, nu) {
     const a = new Date(nu.getFullYear(), nu.getMonth(), nu.getDate()), b = new Date(t.getFullYear(), t.getMonth(), t.getDate()), n = Math.round((b - a) / 864e5);
-    return n === 0 ? 'vandaag' : n === 1 ? 'morgen' : DAG[t.getDay()] + ' ' + t.getDate() + '/' + (t.getMonth() + 1);
+    return n === 0 ? 'vandaag' : n === 1 ? 'morgen' : DAG[t.getDay()] + ' ' + t.getDate() + '/' + (t.getMonth() + 1) + (t.getFullYear() !== nu.getFullYear() ? '/' + t.getFullYear() : '');
   }
   function dagenTekst(m) {
     const n = { 127: 'dagelijks', 255: 'dagelijks', 31: 'ma–vr', 63: 'ma–za', 96: 'za–zo', 128: 'feestdagen', 192: 'zo en feestdagen', 224: 'za, zo en feestdagen', 159: 'ma–vr en feestdagen' }[m];
@@ -98,16 +129,19 @@
     const r = [];
     if (x[5]) r.push('📻 Marifoon <b>kanaal ' + esc(x[5].split(',').join(' / ')) + '</b>');
     if (x[4]) r.push('☎ <a href="tel:' + esc(x[4].replace(/[^\d+]/g, '')) + '">' + esc(x[4]) + '</a>');
-    const v = vensters(x, d);
+    const v = vensters(x, d), q = bericht(x, d);
+    if (q) r.push(q.dicht
+      ? '<b style="color:#d32f2f">⛔ Gestremd ' + berichtTot(q.b) + '</b><br>De bedieningstijden hieronder gelden dan niet.'
+      : '<b style="color:#e8590c">⚠️ ' + (q.b.code === 'OBSTRU' ? 'Deels gestremd' : 'Geen bediening') + ' ' + berichtTot(q.b) + '</b>: ' + esc(q.b.loc) + '. Dit bericht kan voor bepaalde uren of schepen gelden; kijk het na.');
     if (v != null) {
       const nu = bediend(x, d);
       // met een tijdstip (bijv. passeertijd op de route) niet 'Nu' maar 'Om 09:01 (ma 21/12)'
       const ander = Math.abs(d - new Date()) > 5 * 60000;
       const wanneer = ander ? 'Om ' + hm(d.getHours() * 60 + d.getMinutes()) + ' (' + dagLabel(d, new Date()) + ')' : 'Nu';
-      let s = nu ? '<span style="color:#2f9e44">● ' + wanneer + ' bediend</span>' : '<span style="color:#e8590c">○ ' + wanneer + ' niet bediend</span>';
+      let s = nu ? '<span style="color:#2f9e44">● ' + wanneer + ' bediend</span>' : '<span style="color:#e8590c">○ ' + wanneer + (q && q.dicht ? ' gestremd</span>' : ' niet bediend</span>');
       if (!nu) { const t = volgende(x, d); if (t) s += ', weer vanaf ' + dagLabel(t, d) + ' ' + hm(t.getHours() * 60 + t.getMinutes()); }
       r.push(s);
-      r.push((ander && d.toDateString() !== new Date().toDateString() ? 'Die dag: ' : 'Vandaag: ') + (v.length ? vTekst(v) : 'geen bediening'));
+      if (!(q && q.dicht)) r.push((ander && d.toDateString() !== new Date().toDateString() ? 'Die dag: ' : 'Vandaag: ') + (v.length ? vTekst(v) : 'geen bediening'));
       const t = DATA.t[x[6]], p = t[1].find(p => inPeriode(p, d));
       let det = '';
       t[1].forEach(q => {
@@ -126,7 +160,7 @@
     return '<div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(128,128,128,.3)">' + r.join('<br>') + '</div>';
   }
 
-  window.Bediening = { laad, zoek, html, bediend, volgende, vensters, hm, dagLabel, klaar: () => !!DATA };
+  window.Bediening = { laad, zoek, bericht, berichtTot, html, bediend, volgende, vensters, hm, dagLabel, klaar: () => !!DATA && stremKlaar };
   // vooraf laden zodra de app rustig is
   setTimeout(() => { if ('requestIdleCallback' in window) requestIdleCallback(() => laad()); else laad(); }, 4000);
 })();
