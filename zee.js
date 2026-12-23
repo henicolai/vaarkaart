@@ -241,7 +241,8 @@
   // schutsluizen in de Afsluitdijk: een schutting telt bij het vergelijken van routes als 8 km omvaren (wachten, schutten, brug)
   var SCHUT = [[52.9314, 5.0461, 'Stevinsluis (Den Oever)'], [53.0692, 5.3370, 'Lorentzsluizen (Kornwerderzand)'], [51.6185, 3.6850, 'Roompotsluis'],
     [51.5440, 3.8640, 'Zandkreeksluis'], [51.6670, 4.0948, 'Grevelingensluis (Bruinisse)'], [51.6650, 4.1602, 'Krammerjachtensluis'], [51.4558, 4.0106, 'Sluis Hansweert'],
-    [51.5102, 4.1738, 'Bergsediepsluis'], [51.4429, 3.5950, 'Sluis Vlissingen'], [51.5420, 3.6673, 'Sluis Veere'], [51.8239, 4.0390, 'Goereesesluis (Stellendam)'], [51.6940, 4.4010, 'Volkeraksluizen']];
+    [51.5102, 4.1738, 'Bergsediepsluis'], [51.4429, 3.5950, 'Sluis Vlissingen'], [51.5420, 3.6673, 'Sluis Veere'], [51.8239, 4.0390, 'Goereesesluis (Stellendam)'], [51.6940, 4.4010, 'Volkeraksluizen'], [52.8786, 5.3628, 'Johan Frisosluis (Stavoren)']];
+  window.vrSchut = SCHUT;
   function schuttingen(lijn, namen) {
     var n = 0, vorig = {};
     for (var i = 1; i < lijn.length; i++) SCHUT.forEach(function (s, si) {
@@ -304,6 +305,13 @@
       }
     });
   }
+  // gestremde sluizen en bruggen waar de planner omheen moet (gezet door route.js): ruim 100 m rondom geen water
+  function stremDicht(x0, y0, w, h, D, F, Bd) {
+    (window.vrZeeDicht || []).forEach(function (p) {
+      var cx = gx(p[1]) - x0, cy = gy(p[0]) - y0;
+      for (var j = Math.max(0, cy - 2); j <= Math.min(h - 1, cy + 2); j++) for (var i = Math.max(0, cx - 2); i <= Math.min(w - 1, cx + 2); i++) { var c = j * w + i; D[c] = 0; F[c] = 0; Bd[c] = 0; }
+    });
+  }
   function raster(x0, y0, x1, y1) {
     var w = x1 - x0 + 1, h = y1 - y0 + 1;
     if (w * h > MAXCEL) return Promise.reject(new Error('te groot gebied'));
@@ -323,6 +331,7 @@
       });
       dijkDicht(x0, y0, w, h, D, F, Bd);
       sluisOpen(x0, y0, w, h, D, F, Bd);
+      stremDicht(x0, y0, w, h, D, F, Bd);
       return { x0: x0, y0: y0, w: w, h: h, D: D, F: F, B: Bd };
     });
   }
@@ -679,7 +688,10 @@
   window.zeeRoute = function (A, B, boot) {
     return zeeRouteM(A, B, boot, 0.12).then(function (r) {
       if (!r.fout) return r;
-      return zeeRouteM(A, B, boot, 0.4).catch(function () { return r; });
+      return zeeRouteM(A, B, boot, 0.4).catch(function () { return r; }).then(function (r2) {
+        // omvaren voor een gestremde sluis kan ver zijn (Kornwerderzand -> Den Oever): dan een ruimer gebied
+        return r2.fout && window.vrZeeDicht ? zeeRouteM(A, B, boot, 0.8).catch(function () { return r2; }) : r2;
+      });
     });
   };
   // cellen binnen ~200 m van een aanbevolen route

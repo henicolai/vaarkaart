@@ -848,7 +848,7 @@
           </label>
           <div id="rp-boot-samenvatting" style="margin-top:6px;color:var(--muted);cursor:pointer;" onclick="toggleInstellingen()" title="Wijzigen bij Instellingen"></div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;align-items:center;color:var(--muted);">
-            <span>Vertrek</span><input id="rp-vertrek" type="datetime-local" style="flex:1 1 190px;min-width:190px;width:auto;box-sizing:border-box;" onchange="rpToonGetijAdvies(); rpToonBediening(); rpToonStremmingen()" oninput="rpToonGetijAdvies(); rpToonBediening(); rpToonStremmingen()">
+            <span>Vertrek</span><input id="rp-vertrek" type="datetime-local" style="flex:1 1 190px;min-width:190px;width:auto;box-sizing:border-box;" onchange="rpStremOpnieuw(); rpToonGetijAdvies(); rpToonBediening(); rpToonStremmingen()" oninput="rpToonGetijAdvies(); rpToonBediening(); rpToonStremmingen()">
             <button class="btn btn-ghost" style="padding:2px 6px;font-size:10px;" onclick="rpVertrekNu()">nu</button>
           </div>
         </div>
@@ -3173,7 +3173,7 @@ function rpBerekenRoute() {
     document.getElementById('rp-tijd').textContent = '';
     document.getElementById('rp-peillijn').style.display = 'none';
     det.innerHTML = '';
-    vaarRoute(punten).then(r => (window.Bediening ? Bediening.laad().catch(() => null) : Promise.resolve()).then(() => r)).then(r => {
+    vaarRoute(punten, rpVertrekWaarde()).then(r => (window.Bediening ? Bediening.laad().catch(() => null) : Promise.resolve()).then(() => r)).then(r => {
       if (nr !== rpRouteTeller) return;
       if (r.fout) { rpTekenRecht(punten, '⚠ ' + r.fout + ' Daarom een rechte lijn.'); return; }
       rpRouteGeom = r.lijn;
@@ -3193,7 +3193,7 @@ function rpBerekenRoute() {
       document.getElementById('rp-tijd').textContent = rpTijdTekst(r.afstand, r.boot.kn) + (r.sluizen.length ? ' + sluizen' : '');
       const open = r.bruggen.filter(b=>b.status==='open'), onb = r.bruggen.filter(b=>b.status==='onbekend'), laag = r.bruggen.filter(b=>b.status==='te laag');
       let h = '';
-      r.waarsch.forEach(w => h += `<div style="color:var(--danger);margin-bottom:4px;">⚠ ${w}</div>`);
+      r.waarsch.forEach(w => h += `<div style="color:var(--danger);margin-bottom:4px;">${w.startsWith('⛔') ? '' : '⚠ '}${w}</div>`);
       if (r.zee) {
         const ond = r.ondiepst == null ? '' : ` Ondiepste punt op de route: ${r.ondiepst < 0 ? 'droogvallend ' + (-r.ondiepst).toFixed(1) + ' m' : r.ondiepst.toFixed(1) + ' m'} t.o.v. ALAT.`;
         const nodigG = (r.kritiek || []).reduce((m, k) => Math.max(m, k.tekort), 0);
@@ -3428,6 +3428,13 @@ async function rpOpenBediening(i) {
   window._bedTijd = null;
   L.popup({ maxWidth: 300 }).setLatLng([x[0], x[1]]).setContent(inhoud).openOn(map);
 }
+// andere vertrektijd: opnieuw plannen als een stremming op de route dan wel of juist niet geldt
+let _rpStremKijk = 0;
+function rpStremOpnieuw() {
+  const r = rpLaatsteRoute, nr = ++_rpStremKijk;
+  if (!r || typeof vrStremAnders !== 'function') return;
+  vrStremAnders(r, rpVertrekWaarde()).then(ja => { if (ja && nr === _rpStremKijk && r === rpLaatsteRoute && rpStart && rpEind) rpBerekenRoute(); }).catch(() => {});
+}
 function rpVertrekWaarde() {
   const el = document.getElementById('rp-vertrek');
   if (el && el.value) { const d = new Date(el.value); if (!isNaN(d)) return d; }
@@ -3436,7 +3443,7 @@ function rpVertrekWaarde() {
 function rpVertrekNu() {
   const el = document.getElementById('rp-vertrek'); if (!el) return;
   const d = new Date(Date.now() - new Date().getTimezoneOffset() * 60000);
-  el.value = d.toISOString().slice(0, 16); rpToonGetijAdvies(); rpToonBediening(); rpToonStremmingen();
+  el.value = d.toISOString().slice(0, 16); rpStremOpnieuw(); rpToonGetijAdvies(); rpToonBediening(); rpToonStremmingen();
 }
 function rpTijd(d) {
   const nu = new Date(), morgen = new Date(nu.getTime() + 86400000), overmorgen = new Date(nu.getTime() + 2 * 86400000);
@@ -7860,10 +7867,10 @@ function aisSchakel(fn, zet) {
 }
 </script>
 <script src="ais.js?v=7"></script>
-<script src="zee.js?v=35"></script>
+<script src="zee.js?v=36"></script>
 <script src="enc-ml.js?v=12"></script>
 <script src="brtn.js?v=2"></script>
-<script src="route.js?v=29"></script>
+<script src="route.js?v=30"></script>
 <script src="bediening.js?v=3"></script>
 <script>
 // ---- Wantijen: ondiepste doorgang tussen twee getijdegeulen (bepaald uit de zeekaart-ENC, data/wantijen.json)

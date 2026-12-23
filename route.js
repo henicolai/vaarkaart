@@ -39,6 +39,8 @@
         var b0 = 1e9, b1 = 1e9, b2 = -1e9, b3 = -1e9;
         pts.forEach(function (p) { if (p[0] < b0) b0 = p[0]; if (p[1] < b1) b1 = p[1]; if (p[0] > b2) b2 = p[0]; if (p[1] > b3) b3 = p[1]; });
         var k = { i: i, a: x[0], b: x[1], len: x[2], naam: d.namen[x[3]], pts: pts, br: x[5] || [], sl: x[6] || [], rechts: x[7] || 0, md: x[8] || 0, osm: x[9] || 0, fac: x[10] || 1, bb: [b0, b1, b2, b3] };
+        // Dyksfeart Makkum - Workum: klein sloepenwater, volgens Waterland van Friesland diepgang tot 0,80 m
+        if (k.naam === 'Dyksfeart' && !k.md && b0 > 52.97 && b2 < 53.052) k.md = 0.8;
         adj[x[0]].push(k); adj[x[1]].push(k);
         return k;
       });
@@ -79,13 +81,14 @@
   // kosten van een kant, of Infinity als hij niet kan
   function kosten(k, b, vanF, totF, negeerHoogte) {
     var van = Math.min(vanF, totF), tot = Math.max(vanF, totF), c = (tot - van) * k.len * (k.fac || 1);
+    if (AFGESLOTEN && AFGESLOTEN[k.i] && AFGESLOTEN[k.i].some(function (f) { return f >= van - 1e-6 && f <= tot + 1e-6; })) return Infinity;   // gestremd
     for (var i = 0; i < k.br.length; i++) {
       var br = k.br[i], pos = br[0] / k.len;
       if (pos < van - 1e-6 || pos > tot + 1e-6) continue;
       var h = br[2];
       if (br[1] === 1) { if (h == null || h < b.hoogte) c += STRAF_BRUG; }          // beweegbaar
       else if (h != null && h < b.hoogte && !negeerHoogte) return Infinity;          // vaste brug/kabel te laag
-      else if (h == null && k.osm) c += 300;                                          // vaste brug met onbekende hoogte (OSM): liever niet
+      else if (h == null && k.osm) c += AFGESLOTEN ? 20000 : 300;                                          // vaste brug met onbekende hoogte (OSM): liever niet
     }
     if (k.md && k.md < b.diepgang && !negeerHoogte) return Infinity;            // te ondiep volgens OSM (maxdiepgang)
     if (k.sl.length && van <= 0.01 && tot >= 0.99) c += STRAF_SLUIS;
@@ -202,6 +205,7 @@
       var sp = stukPunten(st.k, st.van, st.tot);
       if (vrRechtsHouden() && st.k.rechts) sp = naarRechts(sp, st.k.rechts);
       lijn = lijn.concat(sp);
+      uit.kanten.push([st.k.i, st.van, st.tot, uit.afstand]);
       uit.afstand += Math.abs(st.tot - st.van) * st.k.len;
       if (st.k.naam && uit.namen[uit.namen.length - 1] !== st.k.naam) uit.namen.push(st.k.naam);
       var a = Math.min(st.van, st.tot), z = Math.max(st.van, st.tot);
@@ -219,6 +223,7 @@
   }
   function zeeDeel(r, uit) {
     (r.kritiek || []).forEach(function (k) { uit.kritiek.push({ s: uit.afstand + k.s, tekort: k.tekort, diepte: k.diepte, p: k.p }); });
+    uit.zeeStuk.push({ s: uit.afstand, l: r.lijn, sl: r.sluizen || [] });
     uit.afstand += r.afstand;
     if (uit.namen[uit.namen.length - 1] !== 'open water') uit.namen.push('open water');
     uit.zee = true;
@@ -233,6 +238,12 @@
     return r.lijn;
   }
   function naam(P, i, n) { return P.naam || (i === 0 ? 'start' : i === n - 1 ? 'eindpunt' : 'tussenpunt ' + i); }
+
+  // bij het omvaren: niet overstappen op open water vlak bij de gestremde sluis, en er niet in een rechte lijn overheen
+  function bijDicht(p, m) { return (window.vrZeeDicht || []).some(function (q) { return dist(p, q) < m; }); }
+  function langsDicht(l) {
+    return (window.vrZeeDicht || []).some(function (q) { return l.some(function (p, i) { return i && opKant({ pts: [l[i - 1], p] }, q)[0] < 60; }); });
+  }
 
   // één stuk van A naar B
   function deel(A, B, b, uit, ia, n) {
@@ -255,13 +266,13 @@
       function gemengd(P, s, Z, omgekeerd) {
         return poorten().then(function (pp) {
           var all = zoekAlle(s, b);
-          var kand = pp.filter(function (k) { return all.g[k] < Infinity; }).map(function (k) {
+          var kand = pp.filter(function (k) { return all.g[k] < Infinity && !bijDicht([NET.kn[k][1], NET.kn[k][0]], 600); }).map(function (k) {
             var q = NET.kn[k]; return { k: k, sc: all.g[k] + 1.3 * dist([q[1], q[0]], [Z.lat, Z.lon]) };
           }).sort(function (x, y) { return x.sc - y.sc; }).slice(0, 4);
           if (!kand.length) return null;
           return Promise.all(kand.map(function (c) {
             var q = NET.kn[c.k], G = { lat: q[1], lon: q[0] };
-            return zeeRoute(omgekeerd ? Z : G, omgekeerd ? G : Z, b).then(function (r) { return r.fout ? null : { c: c, r: r }; }).catch(function () { return null; });
+            return zeeRoute(omgekeerd ? Z : G, omgekeerd ? G : Z, b).then(function (r) { return r.fout || langsDicht(r.lijn) ? null : { c: c, r: r }; }).catch(function () { return null; });
           })).then(function (res) {
             var best = null;
             res.forEach(function (x) { if (x && (!best || all.g[x.c.k] + x.r.afstand < all.g[best.c.k] + best.r.afstand)) best = x; });
@@ -279,6 +290,7 @@
       }
       if (zA && zB) {
         return zeeRoute(A, B, b).then(function (r) {
+          if (!r.fout && langsDicht(r.lijn)) r = { fout: 'Geen route om de stremming heen' };
           if (!r.fout) return zeeDeel(r, uit);
           if (bA && bB) { var l = binnen(); if (l) return l; }
           throw new Error(r.fout + ' (' + naam(A, ia, n) + ' → ' + naam(B, ia + 1, n) + ')');
@@ -357,7 +369,124 @@
       .map(function (h) { return { h: h, d: dist([P.lat, P.lon], [h.lat, h.lon]) }; })
       .filter(function (x) { return x.d < 5000; }).sort(function (a, b) { return a.d - b.d; });
   }
-  window.vaarRoute = function (punten) {
+  // ---- gestremde bruggen en sluizen: eromheen varen
+  // Alleen berichten die de hele doorvaart afsluiten én een einddatum hebben. Zonder einddatum, of als het om één kolk of
+  // doorvaartopening gaat, is er vaak nog een doorgang; daarvoor blijft het bij de waarschuwing onder de route.
+  var AFGESLOTEN = null, NIET_HEEL = /kolk|doorvaartopening|zijde|jachtensluis/i;
+  function opKant(k, p) {   // afstand van p tot de kant en de plek erop (fractie)
+    var f = mpl(p[0]), best = [Infinity, 0], cum = 0;
+    for (var i = 1; i < k.pts.length; i++) {
+      var a = k.pts[i - 1], c = k.pts[i], ax = (a[1] - p[1]) * f, ay = (a[0] - p[0]) * 111320, dx = (c[1] - a[1]) * f, dy = (c[0] - a[0]) * 111320;
+      var l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0, d = Math.hypot(ax + t * dx, ay + t * dy), l = Math.sqrt(l2);
+      if (d < best[0]) best = [d, cum + t * l];
+      cum += l;
+    }
+    return [best[0], cum ? best[1] / cum : 0];
+  }
+  function afsluitingen() {
+    if (typeof laadStremmingen !== 'function') return Promise.resolve([]);
+    return Promise.all([laad(), laadStremmingen()]).then(function (x) {
+      var nu = Date.now() / 60000;
+      return ((x[1] && x[1].berichten) || []).filter(function (b) { return b.blok && b.code === 'OBSTRU' && b.tot && b.tot > nu && !NIET_HEEL.test(b.loc || ''); }).map(function (b) {
+        var kant = {}, traject = b.p.length > 1, sluis = null;
+        if (traject) NET.k.forEach(function (k) {   // een traject: alleen kanten die er echt langs lopen, niet een kruisende vaarweg
+          var op = [];
+          b.p.forEach(function (p) { if (p[0] > k.bb[0] - 0.0004 && p[0] < k.bb[2] + 0.0004 && p[1] > k.bb[1] - 0.0006 && p[1] < k.bb[3] + 0.0006) { var q = opKant(k, p); if (q[0] <= 25) op.push(q[1]); } });
+          if (op.length > 1 && (Math.max.apply(null, op) - Math.min.apply(null, op)) * k.len > Math.min(50, k.len * 0.6)) kant[k.i] = [(Math.max.apply(null, op) + Math.min.apply(null, op)) / 2];
+        });
+        else {
+          var p = b.p[0], bij = [];
+          NET.k.forEach(function (k) { if (p[0] > k.bb[0] - 0.0004 && p[0] < k.bb[2] + 0.0004 && p[1] > k.bb[1] - 0.0006 && p[1] < k.bb[3] + 0.0006) { var q = opKant(k, p); if (q[0] <= 25) bij.push([q[0], k.i, q[1]]); } });
+          bij.sort(function (a, c) { return a[0] - c[0]; });
+          bij.forEach(function (q) { if (q[0] <= bij[0][0] + 5) kant[q[1]] = [q[2]]; });
+          // een hele sluis dicht: alle kolken van die sluis
+          var kaal = function (t) { return String(t || '').replace(/\(.*?\)/g, '').replace(/[^a-z0-9]/gi, '').toLowerCase(); }, nb = kaal(b.loc);
+          if (/sluis|sluizen|verlaat/.test(nb)) NET.k.forEach(function (k) {
+            if (!kant[k.i] && k.sl.some(function (n) { return kaal(n).indexOf(nb) >= 0; }) && opKant(k, p)[0] < 250) kant[k.i] = [0.5];
+          });
+          (window.vrSchut || []).forEach(function (q) { if (dist(p, q) < 400) sluis = q; });
+        }
+        return { b: b, kant: kant, sluis: sluis };
+      });
+    }).catch(function () { return []; });
+  }
+  // welke afsluitingen gelden op het moment dat deze route er langs komt?
+  function geraakt(r, dicht, t0) {
+    var mpm = (r.boot && r.boot.kn || 5) * 1852 / 60;
+    return dicht.map(function (a) {
+      var s = null;
+      r.kanten.forEach(function (q) {
+        var f = a.kant[q[0]]; if (!f || s != null) return;
+        if (f[0] >= Math.min(q[1], q[2]) - 1e-6 && f[0] <= Math.max(q[1], q[2]) + 1e-6) s = q[3] + Math.abs(f[0] - q[1]) * NET.k[q[0]].len;
+      });
+      if (s == null && a.b.p.length === 1) r.zeeStuk.forEach(function (z) {
+        var cum = 0, P = a.sluis && z.sl.indexOf(a.sluis[2]) >= 0 ? [a.sluis, 130] : [a.b.p[0], 35];
+        for (var i = 1; i < z.l.length && s == null; i++) {
+          var l = dist(z.l[i - 1], z.l[i]), q = opKant({ pts: [z.l[i - 1], z.l[i]] }, P[0]);
+          if (q[0] <= P[1]) s = z.s + cum + q[1] * l;
+          cum += l;
+        }
+      });
+      if (s == null) return null;
+      var t = t0 + s / mpm;
+      return a.b.van <= t && a.b.tot >= t ? { a: a, t: t } : null;
+    }).filter(Boolean);
+  }
+  function sluitAf(lijst) {
+    if (!lijst.length) { AFGESLOTEN = null; window.vrZeeDicht = null; return; }
+    AFGESLOTEN = {}; window.vrZeeDicht = [];
+    lijst.forEach(function (a) {
+      Object.keys(a.kant).forEach(function (i) { AFGESLOTEN[i] = (AFGESLOTEN[i] || []).concat(a.kant[i]); });
+      if (a.b.p.length === 1) { window.vrZeeDicht.push(a.b.p[0]); if (a.sluis) window.vrZeeDicht.push(a.sluis); }
+    });
+  }
+  // andere vertrektijd: moet de route opnieuw omdat een stremming dan wel of juist niet geldt?
+  window.vrStremAnders = function (r, vertrek) {
+    if (!r || !r.kanten) return Promise.resolve(false);
+    if (r.strem) return Promise.resolve(true);
+    return afsluitingen().then(function (a) { return geraakt(r, a, vertrek.getTime() / 60000).length > 0; });
+  };
+  window.vaarRoute = function (punten, vertrek) {
+    var t0 = (vertrek instanceof Date ? vertrek.getTime() : Date.now()) / 60000;
+    var datum = function (m) { return new Date(m * 60000).toLocaleString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }); };
+    var km = function (m) { return (m / 1000).toFixed(1).replace('.', ',') + ' km'; };
+    return Promise.all([vaarRouteHaven(punten), afsluitingen()]).then(function (x) {
+      var eerste = x[0], alle = x[1]; if (eerste.fout || !alle.length) return eerste;
+      var hit = geraakt(eerste, alle, t0); if (!hit.length) return eerste;
+      eerste.strem = true;
+      var weg = [], beurt = 0;
+      var lijst = function (hh) { return hh.map(function (h) { return String(h.a.b.loc).replace(/[<>&]/g, '') + ' (gestremd t/m ' + datum(h.a.b.tot) + ')'; }).join(' en '); };
+      function verder(hh) {
+        hh.forEach(function (h) { if (weg.indexOf(h.a) < 0) weg.push(h.a); });
+        sluitAf(weg);
+        return vaarRouteHaven(punten).then(function (r) {
+          if (r.fout || (r.geblokkeerd && !eerste.geblokkeerd)) return null;
+          var h2 = geraakt(r, alle, t0); if (!h2.length) return r;
+          if (h2.some(function (h) { return weg.indexOf(h.a) >= 0; }) || ++beurt > 6) return null;
+          return verder(h2);
+        });
+      }
+      return verder(hit).catch(function () { return null; }).then(function (om) {
+        sluitAf([]);
+        if (!om) {
+          eerste.waarsch.unshift('⛔ Deze route kan nu niet: hij gaat door ' + lijst(hit) + '. Een route eromheen is niet gevonden.');
+          return eerste;
+        }
+        var wacht = Math.max.apply(null, hit.map(function (h) { return h.a.b.tot - h.t; }));
+        var extra = (om.afstand - eerste.afstand) / ((eerste.boot.kn || 5) * 1852 / 60);
+        if (wacht < extra) {
+          eerste.waarsch.unshift('⛔ Je komt langs ' + lijst(hit) + '. Omvaren is ' + km(om.afstand) + ' in plaats van ' + km(eerste.afstand) + '; wachten of later vertrekken is hier sneller.');
+          return eerste;
+        }
+        var onb = function (r) { return r.bruggen.filter(function (q) { return q.status === 'onbekend'; }).length; };
+        if (onb(om) > onb(eerste)) om.waarsch.unshift('Deze omweg gaat onder vaste bruggen door waarvan de hoogte niet bekend is. Controleer die eerst.');
+        om.waarsch.unshift('⛔ Omgevaren: de kortste route (' + km(eerste.afstand) + ') gaat door ' + lijst(hit) + '. Deze route is ' + km(om.afstand) + '.');
+        om.strem = true; om.omgevaren = hit.map(function (h) { return h.a.b.loc; });
+        return om;
+      });
+    });
+  };
+  function vaarRouteHaven(punten) {
     var pt = punten.slice(), orig = punten.slice(), niet = punten.map(function () { return []; }), beurt = 0;
     function probeer() {
       return vaarRouteVast(pt).then(function (r) {
@@ -378,7 +507,7 @@
   };
   function vaarRouteVast(punten) {
     return laad().then(function () {
-      var b = boot(), uit = { lijn: [], afstand: 0, bruggen: [], sluizen: [], namen: [], waarsch: [], boot: b, getij: 0, ondiepst: null, kritiek: [] };
+      var b = boot(), uit = { lijn: [], afstand: 0, bruggen: [], sluizen: [], namen: [], waarsch: [], boot: b, getij: 0, ondiepst: null, kritiek: [], kanten: [], zeeStuk: [] };
       var n = punten.length, p = Promise.resolve();
       for (var i = 0; i < n - 1; i++) (function (i) {
         p = p.then(function () { return deel(punten[i], punten[i + 1], b, uit, i, n); }).then(function (l) { uit.lijn = uit.lijn.concat(i ? l.slice(1) : l); });
