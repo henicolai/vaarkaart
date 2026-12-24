@@ -1,7 +1,7 @@
 // VaarKaart Service Worker
 // Altijd eerst het netwerk (zodat updates meteen zichtbaar zijn); alleen zonder verbinding uit de cache.
-const CACHE = 'vaarkaart-v95';
-const SCHIL = ['./', './index.html', './enc.js', './enc-ml.js', './brtn.js', './ais.js', './layout.js', './layout.css', './bediening.js', './handleiding.html', './icon-192.png', './icon-512.png', './app.webmanifest'];
+const CACHE = 'vaarkaart-v96';
+const SCHIL = ['./', './index.html', './enc.js', './enc-ml.js', './brtn.js', './ais.js', './layout.js', './android.js', './layout.css', './bediening.js', './handleiding.html', './icon-192.png', './icon-512.png', './app.webmanifest'];
 const CDN = ['cdnjs.cloudflare.com', 'cdn.jsdelivr.net'];
 
 self.addEventListener('install', e => {

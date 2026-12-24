@@ -2364,8 +2364,8 @@ function onPosition(pos) {
   // Getijden en stroom laden op basis van positie (tenzij een vast station gekozen is)
   if (sgKeuze() === 'auto') sgVerversen(false, 'gps');
 
-  // Recording
-  if (recording) {
+  // Recording (in de Android-app legt de app zelf de punten vast: android.js)
+  if (recording && !window._appOpname) {
     const point = [lat, lon];
     currentTrack.push(point);
 
@@ -8132,5 +8132,6 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 <script src="layout.js?v=53"></script>
+<script src="android.js?v=1"></script>
 </body>
 </html>

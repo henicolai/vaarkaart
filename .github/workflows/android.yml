@@ -1,0 +1,38 @@
+name: Android-app bouwen
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['android/**', 'android.js', '.github/workflows/android.yml']
+permissions:
+  contents: read
+jobs:
+  bouw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.13' }
+      - run: cd android && gradle -q assembleDebug assembleRelease && find . -name '*.apk' | xargs ls -l
+      - uses: actions/upload-artifact@v4
+        with: { name: app, path: 'android/app/build/outputs/apk/release/*.apk', retention-days: 14 }
+      - name: Virtuele telefoon toestaan
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          pip install -q websocket-client
+          for i in $(seq 40); do curl -s "https://henicolai.github.io/vaarkaart/android.js?$RANDOM" | cmp -s - android.js && break; sleep 10; done
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: adb install android/app/build/outputs/apk/debug/app-debug.apk && python3 android/test/proef.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: beelden, path: shots, retention-days: 7 }
