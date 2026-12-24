@@ -51,7 +51,7 @@ public class MainActivity extends Activity {
             @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
                 if (!r.isForMainFrame()) return;
                 v.loadDataWithBaseURL(null, "<meta name=viewport content='width=device-width'><body style='background:#0a1628;color:#fff;font:18px sans-serif;text-align:center;padding:30vh 24px 0'>"
-                    + "<p><b>Geen verbinding</b></p><p>VaarKaart heeft de eerste keer internet nodig.</p><p><a style='color:#00c8c8' href='" + Web.BEGIN + "'>Opnieuw proberen</a></p>", "text/html", "utf-8", null);
+                    + "<p><b>Geen verbinding</b></p><p>VaarKaart heeft de eerste keer internet nodig.</p><p><a style='color:#00c8c8' href='" + Web.BEGIN + "'>Opnieuw proberen</a></p><script>setTimeout(function(){location.href='" + Web.BEGIN + "'},8000)</script>", "text/html", "utf-8", null);
             }
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
                 doos.removeView(v); v.destroy(); maakWeb();    // te weinig geheugen: opnieuw openen; de opname loopt door
