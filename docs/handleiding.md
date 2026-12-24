@@ -183,7 +183,7 @@ Zet **↳ Dieptes met actuele waterstand** aan om de dieptecijfers en kleuren op
 
 De app rekent met één waterstand voor het hele scherm, die van het midden van de kaart. Het blijft een schatting: houd marge aan.
 
-In Zeeland gebruikt de app alleen station Vlissingen, zonder wind, tot ongeveer 22 km afstand. Op de Oosterschelde en de oostelijke Westerschelde toont hij de dieptes bij laagwater en geeft hij geen getij-advies. Het Veerse Meer, de Grevelingen en het Volkerak hebben geen getij.
+In Zeeland rekent de app met dertien stations op de Westerschelde, de Oosterschelde en langs de kust, zonder wind. Buiten de periode van het jaarbestand van Rijkswaterstaat zijn de tijden en hoogtes afgeleid uit Vlissingen; de app zegt het erbij. Reken dan op een afwijking van meestal minder dan 10 minuten en 5 cm, met uitschieters tot ongeveer 15 cm. Het Veerse Meer, de Grevelingen en het Volkerak hebben geen getij.
 
 ### Basiskaart
 

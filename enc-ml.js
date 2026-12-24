@@ -226,7 +226,7 @@
     const k = v => v.toFixed(1).replace('.', ',');
     const uur = w.t.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
     const wanneer = uren ? `${uren > 0 ? 'over ' + uren : Math.abs(uren) + ' uur geleden'}${uren > 0 ? ' uur' : ''}, ${w.t.toLocaleDateString('nl-NL', { weekday: 'short' })} ${uur}` : uur;
-    getijChip(`🌊 Dieptes${uren ? '' : ' nu'}: ALAT <b>+${k(H)} m</b> · ${wanneer}<br><span style="opacity:.8">${w.station}, ${w.wind ? 'verwachting RWS met wind' : 'astronomisch getij'}</span>`);
+    getijChip(`🌊 Dieptes${uren ? '' : ' nu'}: ALAT <b>+${k(H)} m</b> · ${wanneer}<br><span style="opacity:.8">${w.station}, ${w.wind ? 'verwachting RWS met wind' : w.afgeleid ? 'getij afgeleid uit Vlissingen, zonder wind' : 'astronomisch getij, zonder wind'}</span>`);
     window.iencKleurBij();
   }
   window.iencGetijTijd = function () { if (getijAan && aan) getijBij(true); };

@@ -3634,11 +3634,11 @@ async function rpToonGetijAdvies() {
     });
   }
   if (a.nietGetij.length) h += `<div style="color:var(--danger);font-size:10px;margin-top:3px;">Let op: ${a.nietGetij.length} ondiep stuk op water zonder getij, daar helpt getij niet.</div>`;
-  if (a.geenStation && a.geenStation.length) h += `<div style="color:var(--danger);font-size:10px;margin-top:3px;">Let op: voor ${a.geenStation.length} ondiep stuk is er geen getijstation dichtbij (Oosterschelde, oostelijke Westerschelde). Kijk zelf in de getijtafel of er genoeg water staat.</div>`;
+  if (a.geenStation && a.geenStation.length) h += `<div style="color:var(--danger);font-size:10px;margin-top:3px;">Let op: voor ${a.geenStation.length} ondiep stuk is er geen getijstation dichtbij. Kijk zelf in de getijtafel of er genoeg water staat.</div>`;
   h += '<div style="color:var(--muted);font-size:10px;margin-top:3px;">' + (a.metWind
     ? `Waterstandsverwachting van Rijkswaterstaat inclusief wind${a.verwTot ? ' (tot ' + rpTijd(a.verwTot) + '), daarna astronomisch getij zonder wind' : ''}. Verwachtingen kunnen nog veranderen: kijk vlak voor vertrek opnieuw.`
     : 'Astronomisch getij van Rijkswaterstaat, zonder windeffect. Harde wind kan het water veel lager of hoger zetten.') +
-    ' Bij geulen uit de dieptestaat rekent de app met de ALAT van Nautin; elders geldt de laagste voorspelde stand van het jaar als nulpunt (voorzichtig).</div>';
+    ' Bij geulen uit de dieptestaat rekent de app met de ALAT van Nautin; elders met de officiële LAT van het getijstation.</div>';
   h += '</div>';
   el.innerHTML = h;
 }
@@ -5278,6 +5278,19 @@ function getBbox() {
 // ── GETIJDEN ──────────────────────────────────────────────
 
 const GETIJ_STATIONS = [
+  // Zeeland: uit het RWS-jaarbestand, daarna afgeleid uit Vlissingen (scripts/getij_xlsx.py)
+  { code: 'TERNZN', naam: 'Terneuzen', lat: 51.336, lon: 3.822 },
+  { code: 'HANSWT', naam: 'Hansweert', lat: 51.444, lon: 3.998 },
+  { code: 'BAALHK', naam: 'Baalhoek', lat: 51.372, lon: 4.087 },
+  { code: 'CADZD', naam: 'Cadzand', lat: 51.381, lon: 3.379 },
+  { code: 'WESTKPLE', naam: 'Westkapelle', lat: 51.522, lon: 3.441 },
+  { code: 'BROUWHVSGT08', naam: 'Brouwershavense Gat', lat: 51.750, lon: 3.817 },
+  { code: 'ROOMPBTN', naam: 'Roompot buiten', lat: 51.619, lon: 3.680 },
+  { code: 'ROOMPBNN', naam: 'Roompot binnen', lat: 51.619, lon: 3.700 },
+  { code: 'STAVNSE', naam: 'Stavenisse', lat: 51.597, lon: 4.005 },
+  { code: 'YERSKE', naam: 'Yerseke', lat: 51.501, lon: 4.050 },
+  { code: 'KRAMMSZWT', naam: 'Krammersluizen west', lat: 51.661, lon: 4.150 },
+  { code: 'BERGSDSWT', naam: 'Bergsediepsluis west', lat: 51.508, lon: 4.170 },
   { code: 'VLISSGN',   naam: 'Vlissingen',        lat: 51.442, lon: 3.596, tideId: 'VLISSGN'   },
   { code: 'HOEKVHLD',  naam: 'Hoek van Holland',  lat: 51.978, lon: 4.120, tideId: 'HOEKVHLD'  },
   { code: 'SCHEVNGN',  naam: 'Scheveningen',       lat: 52.105, lon: 4.272, tideId: 'SCHEVNGN'  },
@@ -5315,7 +5328,10 @@ async function getijReeks(code) {
   const d = await laadGetijData();
   const st = d && d.stations && d.stations[code];
   if (!st) return null;
-  return st.extremen.map(e => ({ type: e[2] ? 'hoog' : 'laag', tijd: new Date(e[0] * 60000), hoogte: e[1] }));
+  const rk = st.extremen.map(e => ({ type: e[2] ? 'hoog' : 'laag', tijd: new Date(e[0] * 60000), hoogte: e[1] }));
+  rk.alat = st.lat == null ? null : st.lat;                                   // officiële LAT: cm onder NAP
+  rk.afgeleid = st.afgeleid_vanaf ? new Date(st.afgeleid_vanaf * 60000) : null; // vanaf hier afgeleid uit Vlissingen
+  return rk;
 }
 
 // Extremen op één (lokale) dag
@@ -5400,7 +5416,9 @@ setTimeout(sgInit, 0);
 
 function dichtstbijzijndStation(lat, lon) {
   let best = null, bestDist = Infinity;
+  const os = typeof vrOosterschelde === 'function' ? vrOosterschelde(lat, lon) : false;
   for (const s of GETIJ_STATIONS) {
+    if (typeof vrOosterschelde === 'function' && os !== vrOosterschelde(null, null, s.code)) continue;   // Ooster- en Westerschelde hebben een ander getij
     const d = Math.sqrt((s.lat - lat) ** 2 + (s.lon - lon) ** 2);
     if (d < bestDist) { bestDist = d; best = s; }
   }
@@ -5432,7 +5450,7 @@ async function laadGetijden(lat, lon) {
   const uurNu = typeof stroomUurOffset === 'number' ? stroomUurOffset : 0;
   if (getijGeladen && getijLat !== null && uurNu === _getijUur) {
     const d = Math.sqrt((lat - getijLat) ** 2 + (lon - getijLon) ** 2);
-    if (d < 0.05) return;
+    if (d < 0.05 && dichtstbijzijndStation(lat, lon) === dichtstbijzijndStation(getijLat, getijLon)) return;
   }
   _getijUur = uurNu;
   getijLat = lat; getijLon = lon;
@@ -5468,6 +5486,7 @@ async function laadGetijden(lat, lon) {
   if (eigen && eigen.length) {
     extremen = eigen;
     statEl.textContent = `📍 ${station.naam} · RWS astronomisch`;
+    getijReeks(station.code).then(rk => { if (nr === _getijNr && rk && rk.afgeleid && now >= rk.afgeleid) statEl.textContent = `📍 ${station.naam} · afgeleid uit Vlissingen`; });
   }
 
   if (nr !== _getijNr) return;
@@ -5564,6 +5583,7 @@ function berekenAstronomischGetij(station, now) {
     'VLISSGN': -65, 'HOEKVHLD': 0, 'SCHEVNGN': 30, 'IJMDBTHVN': 95,
     'DENHDR': 155, 'WESTTSLG': 185, 'HUIBGT': 210, 'DELFZL': 225,
     'HARVT': 175, 'KORNWDZBTN': 165, 'OUDSD': 150, 'LAUWOG': 200,
+    'TERNZN': -45, 'HANSWT': -15, 'BAALHK': 6, 'CADZD': -92, 'WESTKPLE': -84, 'BROUWHVSGT08': -56, 'ROOMPBTN': -64, 'ROOMPBNN': 10, 'STAVNSE': 27, 'YERSKE': 31, 'KRAMMSZWT': 24, 'BERGSDSWT': 34,
   };
   const cyclusMs  = 6 * 3600000 + 12.5 * 60000; // 6u 12.5m
   const corrMs    = (corr[station.code] || 0) * 60000;
@@ -6005,6 +6025,7 @@ function bepaalEbVloed(station, now) {
     'VLISSGN': -65, 'HOEKVHLD': 0, 'SCHEVNGN': 30, 'IJMDBTHVN': 95,
     'DENHDR': 155, 'WESTTSLG': 185, 'HUIBGT': 210, 'DELFZL': 225,
     'HARVT': 175, 'KORNWDZBTN': 165, 'OUDSD': 150, 'LAUWOG': 200,
+    'TERNZN': -45, 'HANSWT': -15, 'BAALHK': 6, 'CADZD': -92, 'WESTKPLE': -84, 'BROUWHVSGT08': -56, 'ROOMPBTN': -64, 'ROOMPBNN': 10, 'STAVNSE': 27, 'YERSKE': 31, 'KRAMMSZWT': 24, 'BERGSDSWT': 34,
     'BORNDP': 180, 'ALBL': 10, 'DORDTSHVN': 5, 'KRMMRKRMR': 8,
     'HOELKNZND': 0,
   };
@@ -7892,9 +7913,9 @@ function aisSchakel(fn, zet) {
 </script>
 <script src="ais.js?v=7"></script>
 <script src="zee.js?v=36"></script>
-<script src="enc-ml.js?v=13"></script>
+<script src="enc-ml.js?v=14"></script>
 <script src="brtn.js?v=2"></script>
-<script src="route.js?v=31"></script>
+<script src="route.js?v=32"></script>
 <script src="bediening.js?v=3"></script>
 <script>
 // ---- Wantijen: ondiepste doorgang tussen twee getijdegeulen (bepaald uit de zeekaart-ENC, data/wantijen.json)

@@ -529,21 +529,24 @@
   }
   // geul (dieptestaat-naam) -> [station, minuten]: getij zoals bij Nautin afgeleid ("HW 15 min eerder" = -15)
   var AFGELEID = { 'Frieschewad': ['LAUWOG', -15], 'Kromme Balg': ['NES', 0] };
-  var GETIJ_GEBRUIK = ['VLISSGN', 'HOEKVHLD', 'SCHEVNGN', 'IJMDBTHVN', 'DENHDR', 'OUDSD', 'WESTTSLG', 'HARVT', 'KORNWDZBTN', 'LAUWOG', 'HUIBGT', 'DELFZL', 'VLIELHVN', 'NES', 'SCHIERMNOG', 'DENOVBTN', 'EEMSHVN'];
-  // Zeeland en Zuid-Holland: water zonder getij, en de Oosterschelde (eigen getij, daar is nog geen station van)
+  var OS_STATIONS = ['ROOMPBNN', 'STAVNSE', 'YERSKE', 'KRAMMSZWT', 'BERGSDSWT'];
+  var GETIJ_GEBRUIK = OS_STATIONS.concat(['TERNZN', 'HANSWT', 'BAALHK', 'CADZD', 'WESTKPLE', 'BROUWHVSGT08', 'ROOMPBTN', 'VLISSGN', 'HOEKVHLD', 'SCHEVNGN', 'IJMDBTHVN', 'DENHDR', 'OUDSD', 'WESTTSLG', 'HARVT', 'KORNWDZBTN', 'LAUWOG', 'HUIBGT', 'DELFZL', 'VLIELHVN', 'NES', 'SCHIERMNOG', 'DENOVBTN', 'EEMSHVN']);
+  // Zeeland en Zuid-Holland: water zonder getij, en de Oosterschelde (achter de kering, met een eigen getij)
   var STIL = [
     [[51.583, 3.625], [51.575, 3.70], [51.56, 3.78], [51.555, 3.865], [51.53, 3.872], [51.51, 3.75], [51.53, 3.63], [51.56, 3.60]],                 // Veerse Meer
     [[51.785, 3.87], [51.75, 3.835], [51.72, 3.88], [51.69, 4.0], [51.664, 4.11], [51.68, 4.165], [51.72, 4.13], [51.76, 4.02]],                  // Grevelingen
     [[51.665, 4.172], [51.70, 4.17], [51.71, 4.42], [51.50, 4.32], [51.48, 4.255], [51.60, 4.245]]];                                             // Volkerak, Zoommeer
   var OOSTERSCHELDE = [[51.585, 3.69], [51.685, 3.70], [51.685, 3.80], [51.655, 3.90], [51.66, 4.08], [51.685, 4.17], [51.60, 4.24], [51.44, 4.25], [51.425, 4.20], [51.47, 4.02], [51.53, 3.885], [51.585, 3.76]];
+  // ligt een plek (of station) op de Oosterschelde?
+  window.vrOosterschelde = function (lat, lon, code) { return code ? OS_STATIONS.indexOf(code) >= 0 : inPoly(lat, lon, OOSTERSCHELDE); };
   // welke getijstations gelden op plek p? [{x, w}], 'stil' = geen getij, null = geen station dat hier iets zegt
   function getijBij(st, p) {
     if (inPoly(p[0], p[1], IJSSELMEER)) return 'stil';
     var af = st.map(function (x) { return { x: x, d: dist([x.s.lat, x.s.lon], p) }; }).sort(function (a, b) { return a.d - b.d; });
     if (p[0] < 52.2) {
       if (STIL.some(function (v) { return inPoly(p[0], p[1], v); })) return 'stil';
-      if (inPoly(p[0], p[1], OOSTERSCHELDE)) return null;
-      af = af.filter(function (a) { return a.d < 22000; });   // verder weg is het getij hier te anders (tijd en hoogte)
+      var os = inPoly(p[0], p[1], OOSTERSCHELDE);
+      af = af.filter(function (a) { return a.d < 22000 && (OS_STATIONS.indexOf(a.x.s.code) >= 0) === os; });   // verder weg is het getij hier te anders (tijd en hoogte)
     }
     af = af.slice(0, 2); if (!af.length) return null;
     var w = af.map(function (a) { return 1 / Math.pow(Math.max(500, a.d), 2); }), ws = w.reduce(function (a, b) { return a + b; }, 0);
@@ -575,7 +578,11 @@
   }
   window.vrVerwachting = laadVerw;
   // waterstand (m boven ALAT) op een plek en tijd: de twee dichtstbijzijnde getijstations, gewogen naar afstand;
-  // verwachting met wind als die er is, anders astronomisch. ALAT per station ≈ laagste voorspelde stand van het jaar (voorzichtig)
+  // verwachting met wind als die er is, anders astronomisch. ALAT per station: de officiële LAT, anders de laagste voorspelde stand (voorzichtig)
+  function nulpunt(rk) {
+    if (rk.alat != null) return -rk.alat;
+    var l = Infinity; rk.forEach(function (e) { if (e.hoogte < l) l = e.hoogte; }); return l;
+  }
   window.vrWaterstand = function (lat, lon, t) {
     t = t || new Date();
     if (typeof getijReeks !== 'function' || typeof GETIJ_STATIONS === 'undefined') return Promise.resolve(null);
@@ -584,8 +591,7 @@
       var verw = alles[0], st = [];
       stations.forEach(function (s, i) {
         var rk = alles[i + 1]; if (!rk || !rk.length) return;
-        var laag = Infinity; rk.forEach(function (e) { if (e.hoogte < laag) laag = e.hoogte; });
-        st.push({ s: s, rk: rk, laag: laag });
+        st.push({ s: s, rk: rk, laag: nulpunt(rk) });
       });
       if (!st.length) return null;
       var bij = getijBij(st, [lat, lon]);
@@ -599,7 +605,7 @@
         if (v == null) return null;
         h += bij[i].w * (v - x.laag) / 100;
       }
-      return { h: Math.max(0, h), wind: wind, station: bij[0].x.s.naam, t: t };
+      return { h: Math.max(0, h), wind: wind, station: bij[0].x.s.naam, afgeleid: !!(bij[0].x.rk.afgeleid && t >= bij[0].x.rk.afgeleid), t: t };
     });
   };
   window.vrGetijAdvies = function (r, vertrek) {
@@ -610,8 +616,7 @@
       var st = [];
       stations.forEach(function (s, i) {
         var rk = reeksen[i]; if (!rk || !rk.length) return;
-        var lat = Infinity; rk.forEach(function (e) { if (e.hoogte < lat) lat = e.hoogte; });   // laagste voorspelde stand ≈ ALAT (iets hoger dan echt ALAT: voorzichtig)
-        st.push({ s: s, rk: rk, lat: lat });
+        st.push({ s: s, rk: rk, lat: nulpunt(rk) });
       });
       if (!st.length) return null;
       var vMs = (r.boot.kn || 5) * 1852 / 3600;   // m/s
@@ -635,7 +640,7 @@
       function niveau(g, t) {   // m boven ALAT
         var h = 0, nap = 0;
         for (var i = 0; i < g.st.length; i++) { var v = stand(g.st[i].x, g.st[i].dt ? new Date(t.getTime() - g.st[i].dt * 60000) : t); if (v == null) return null; h += g.st[i].w * (v - g.st[i].x.lat) / 100; nap += g.st[i].w * v / 100; }
-        // met de ALAT-NAP van de dieptestaat zelf (zelfde referentie als de gelode diepte); anders de laagste voorspelde stand van het jaar
+        // met de ALAT-NAP van de dieptestaat zelf (zelfde referentie als de gelode diepte); anders de LAT van het getijstation
         return g.k.alat != null ? nap + g.k.alat : h;
       }
       function kan(v0) {

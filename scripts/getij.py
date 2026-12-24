@@ -52,6 +52,32 @@ def haal(locatie, van, tot):
             time.sleep(5)
     raise fout
 
+def kenmerken(v, i):
+    """Invoer voor de afleiding uit Vlissingen: de hoogtes rond extreem i en de duur van het rijzen en vallen."""
+    h = [v[j][1] / 100 for j in range(i - 2, i + 3)]
+    return [1] + h + [(v[i][0] - v[i - 1][0] - 372) / 60, (v[i + 1][0] - v[i][0] - 372) / 60, h[2] ** 2]
+
+def vul_aan(uit, van_min):
+    """Officiële LAT erbij, en Zeeuwse stations: uit het RWS-jaarbestand, daarna afgeleid uit Vlissingen (120 dagen vooruit)."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'getij_extra.json')) as f: extra = json.load(f)
+    v = uit['stations'].get('VLISSGN', {}).get('extremen', [])
+    for code, x in extra['stations'].items():
+        ext = [e for e in x['extremen'] if van_min <= e[0] <= van_min + 122 * 1440]
+        eind = x['extremen'][-1][0]; vanaf = None
+        for i in range(2, len(v) - 2):
+            if v[i][0] > van_min + 122 * 1440: break
+            if v[i - 1][2] == v[i][2] or v[i + 1][2] == v[i][2]: continue   # rij niet om en om: overslaan
+            k = kenmerken(v, i); dt, h = [sum(a * b for a, b in zip(k, c)) for c in x['formule'][str(v[i][2])]]
+            t = round(v[i][0] + dt)
+            if t < van_min or t < eind + 180 or (ext and (t <= ext[-1][0] + 60 or ext[-1][2] == v[i][2])): continue
+            if vanaf is None: vanaf = t
+            ext.append([t, round(h), v[i][2]])
+        if len(ext) > 10:
+            uit['stations'][code] = {'naam': x['naam'], 'rws': None, 'extremen': ext}
+            if vanaf: uit['stations'][code]['afgeleid_vanaf'] = vanaf
+    for code, l in extra['lat'].items():
+        if code in uit['stations']: uit['stations'][code]['lat'] = l
+
 def main():
     nu = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
     van, tot = nu - timedelta(days=2), nu + timedelta(days=DAGEN_VOORUIT)
@@ -107,8 +133,14 @@ def main():
     if not genoeg:
         sys.exit('Te weinig stations opgehaald; bestaand bestand blijft staan.')
     os.makedirs('data', exist_ok=True)
+    vul_aan(uit, int(van.timestamp() / 60))
     with open('data/getij.json', 'w') as f:
         json.dump(uit, f, separators=(',', ':'))
 
 if __name__ == '__main__':
-    main()
+    if '--aanvullen' in sys.argv:      # alleen LAT en Zeeland bijwerken, zonder ophalen
+        with open('data/getij.json') as f: d = json.load(f)
+        vul_aan(d, min(d['stations'][c]['extremen'][0][0] for c in ('VLISSGN', 'HARVT')))
+        with open('data/getij.json', 'w') as f: json.dump(d, f, separators=(',', ':'))
+    else:
+        main()
