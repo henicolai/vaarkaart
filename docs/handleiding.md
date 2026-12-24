@@ -183,7 +183,7 @@ Zet **↳ Dieptes met actuele waterstand** aan om de dieptecijfers en kleuren op
 
 De app rekent met één waterstand voor het hele scherm, die van het midden van de kaart. Het blijft een schatting: houd marge aan.
 
-In Zeeland rekent de app met dertien stations op de Westerschelde, de Oosterschelde en langs de kust, zonder wind. Buiten de periode van het jaarbestand van Rijkswaterstaat zijn de tijden en hoogtes afgeleid uit Vlissingen; de app zegt het erbij. Reken dan op een afwijking van meestal minder dan 10 minuten en 5 cm, met uitschieters tot ongeveer 15 cm. Het Veerse Meer, de Grevelingen en het Volkerak hebben geen getij.
+In Zeeland rekent de app met dertien stations op de Westerschelde, de Oosterschelde en langs de kust, zonder wind. De tijden en hoogtes komen elke nacht van Rijkswaterstaat. Lukt dat voor een station niet, dan leidt de app ze af uit Vlissingen en zegt dat erbij. Reken dan op een afwijking van meestal minder dan 10 minuten en 5 cm, met uitschieters tot ongeveer 15 cm. Het Veerse Meer, de Grevelingen en het Volkerak hebben geen getij.
 
 ### Basiskaart
 
