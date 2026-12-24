@@ -13,8 +13,8 @@
 .vkspec .lead{font-size:16px;color:#3d4b5c;margin:0 0 14px}
 .vkspec .rij{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
 .vkspec .rij>div{flex:1 1 300px}
-.vkspec ul{list-style:none;padding:0;margin:0}
-.vkspec li{position:relative;padding:8px 0 8px 30px;border-bottom:1px solid #e6edf3;font-size:15px}
+.vkspec ul{list-style:none !important;padding:0 !important;margin:0 !important}
+.vkspec li{position:relative;list-style:none !important;margin:0 !important;padding:8px 0 8px 30px !important;border-bottom:1px solid #e6edf3;font-size:15px}
 .vkspec li:before{content:'';position:absolute;left:4px;top:14px;width:14px;height:14px;border-radius:50%;background:#00c8c8;box-shadow:0 0 0 4px rgba(0,200,200,.18)}
 .vkspec li b{color:#0a1628}
 .vkspec figure{margin:16px 0 6px}
@@ -28,14 +28,12 @@
 .vkspec .klein{font-size:12px;color:#6b7785;margin-top:14px}
 @media(max-width:600px){.vkspec .held{padding:24px 18px}.vkspec .held h1{font-size:26px}.vkspec .tel{flex:1 1 100% !important}}
 </style>
-
 <div class="held">
   <h1>VaarKaart — <span>wat maakt de kaart uniek</span></h1>
   <p><b>De gratis vaarapp die elke dag weet hoe het water erbij ligt.</b> Boeien, dieptes, getij en stroom komen dagelijks rechtstreeks van Rijkswaterstaat, de provincies en De Wadvaarders. Zonder abonnement, zonder registratie, op telefoon, tablet en computer.</p>
   <span class="knop">Binnenkort beschikbaar</span>
   <div class="chips"><span>Wadden</span><span>IJsselmeer</span><span>Friese meren</span><span>Overijssel</span><span>Zeeland</span><span>Kust</span></div>
 </div>
-
 <h2>Het wad op zak</h2>
 <p class="lead">Zet je route over het wad uit en VaarKaart vertelt wanneer je moet gaan. Niet in algemene termen, maar voor jouw boot, jouw diepgang en vandaag.</p>
 <div class="rij">
@@ -50,9 +48,7 @@
 <div style="flex:0 1 330px"><figure><img src="https://henicolai.github.io/vaarkaart/promo/beste-vertrektijd.jpg" alt="Beste vertrektijd met kleurenbalk"><figcaption>De beste vertrektijd: vaartijd, stroom mee en de tijd ten opzichte van hoogwater.</figcaption></figure></div>
 </div>
 <figure><img src="https://henicolai.github.io/vaarkaart/promo/wad-route.jpg" alt="Route Harlingen – West-Terschelling op de Basiskaart"><figcaption>Harlingen – West-Terschelling op de Basiskaart: de route door de geulen, de dieptestaat als labels en de stroompijlen van dat moment.</figcaption></figure>
-
 <figure><img src="https://henicolai.github.io/vaarkaart/promo/actuele-diepte.jpg" alt="Dieptes met actuele waterstand bij West-Terschelling"><figcaption>Dieptes met actuele waterstand bij West-Terschelling: alle cijfers zijn opgehoogd met 1,1 m water van dat moment. Rode cijfers zijn te ondiep voor de ingestelde boot.</figcaption></figure>
-
 <h2>Boeien die kloppen — vandaag</h2>
 <p class="lead">Papieren kaarten en de meeste apps lopen achter op het water. VaarKaart haalt de betonning elke dag opnieuw op.</p>
 <ul>
@@ -62,7 +58,6 @@
 <li><b>Betonning langs je route:</b> elke boei die je passeert, in volgorde, met bakboord of stuurboord.</li>
 </ul>
 <figure><img src="https://henicolai.github.io/vaarkaart/promo/verlegde-boeien.jpg" alt="Verlegde boeien in het Schuitengat met oranje ringen"><figcaption>Het Schuitengat bij Terschelling: de verlegde boeien hebben een oranje ring. Links de lijst met alle wijzigingen van de laatste 30 dagen.</figcaption></figure>
-
 <h2>Kaarten zoals een schipper ze wil</h2>
 <ul>
 <li><b>Nieuw: de Inland ENC Wadden &amp; Zeeland van Rijkswaterstaat.</b> Dieptevlakken per halve meter, dieptelijnen en dieptecijfers voor de Waddenzee, de Eems, de Westerschelde, de Oosterschelde en het Veerse Meer. Rijkswaterstaat verwerkt elke week nieuwe peilingen en VaarKaart haalt de kaart elke zaterdag op. De kleuren passen zich aan jouw diepgang aan: wat te ondiep is, kleurt roze.</li>
@@ -77,7 +72,6 @@
 <figure><img src="https://henicolai.github.io/vaarkaart/promo/enc-zeekaart.jpg" alt="ENC zeekaart rond het Vliestroom"><figcaption>De ENC zeekaart als vectorkaart rond het Vliestroom, met de boeien van vandaag.</figcaption></figure>
 <figure><img src="https://henicolai.github.io/vaarkaart/promo/friese-meren.jpg" alt="Friese meren bij Sneek"><figcaption>Friese meren: PDOK-kaart, gemeten dieptes, provinciale boeien en Marrekrite-ligplaatsen.</figcaption></figure>
 </div>
-
 <h2>Routeplanner die je boot kent</h2>
 <div class="rij">
 <div><p class="lead">Vul één keer je diepgang, hoogte en snelheid in. Daarna houdt elke route er rekening mee.</p><ul>
@@ -97,7 +91,6 @@
 </ul></div>
 <figure class="tel"><img src="https://henicolai.github.io/vaarkaart/promo/telefoon-navigatie.jpg" alt="VaarKaart op de telefoon"><figcaption>Onderweg op de telefoon: de volgende brug, of je erdoor past, en je aankomsttijd.</figcaption></figure>
 </div>
-
 <div class="slot">
 <h2>Gratis, en dat blijft het</h2>
 <p class="lead">Geen abonnement, geen account, geen advertenties. Open VaarKaart in de browser, zet hem op je beginscherm en ga varen. Wie wil, steunt de app met een vrijwillige donatie.</p>
