@@ -102,8 +102,9 @@
 
 <div class="boven">
   <header>
-    <a class="brand" href="index.html"><div class="brand-icon">⚓</div><div class="brand-name">VAAR<span>KAART</span></div></a>
-    <a class="btn-open" href="index.html">⚓ Open App</a>
+    <a class="brand" id="merk" href="#top"><div class="brand-icon">⚓</div><div class="brand-name">VAAR<span>KAART</span></div></a>
+    <!-- alleen zichtbaar voor wie de app op dit toestel al gebruikt; tot het voorjaar niet voor bezoekers van buiten -->
+    <a class="btn-open" id="naarapp" href="index.html" hidden>⚓ Naar de app</a>
   </header>
   <div class="zoek" role="search">
     <div class="zoekveld">
@@ -138,6 +139,7 @@
 <script>
 (function () {
   var $ = function (i) { return document.getElementById(i); };
+  try { if (localStorage.getItem('vk-toegang')) { $('naarapp').hidden = false; $('merk').href = 'index.html'; } } catch (e) {}
   var veld = $('zoek'), hoofdstukken = [].slice.call(document.querySelectorAll('.hoofdstuk')), treffers = [], nu = -1;
   var breed = window.matchMedia('(min-width: 901px)');
   function inhoudOpen() { $('inhoud').open = breed.matches; }

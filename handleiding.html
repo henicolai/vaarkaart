@@ -102,8 +102,9 @@
 
 <div class="boven">
   <header>
-    <a class="brand" href="index.html"><div class="brand-icon">⚓</div><div class="brand-name">VAAR<span>KAART</span></div></a>
-    <a class="btn-open" href="index.html">⚓ Open App</a>
+    <a class="brand" id="merk" href="#top"><div class="brand-icon">⚓</div><div class="brand-name">VAAR<span>KAART</span></div></a>
+    <!-- alleen zichtbaar voor wie de app op dit toestel al gebruikt; tot het voorjaar niet voor bezoekers van buiten -->
+    <a class="btn-open" id="naarapp" href="index.html" hidden>⚓ Naar de app</a>
   </header>
   <div class="zoek" role="search">
     <div class="zoekveld">
@@ -125,7 +126,7 @@
 
 <section class="hoofdstuk functies" id="functies-in-het-kort" data-titel="Functies in het kort"><h2>Functies in het kort</h2><div class="raster"><div class="functie deel"><span class="icoon">⛵</span><h3>GPS-positie</h3><p>Live positie op de kaart, snelheid in knopen of km/h, noord boven of koers boven. Externe GPS via USB kan in Chrome of Edge op een computer.</p></div><div class="functie deel"><span class="icoon">🌊</span><h3>Stroom en getij</h3><p>Hoog- en laagwater van Rijkswaterstaat voor een station in de buurt of een station dat je zelf kiest, met stroompijlen.</p></div><div class="functie deel"><span class="icoon">💨</span><h3>Wind</h3><p>Windpijlen van het weermodel van Open-Meteo, in Beaufort, tot 72 uur vooruit.</p></div><div class="functie deel"><span class="icoon">🧭</span><h3>Routeplanner</h3><p>Kies start en eind; de app zoekt een route over de vaarwegen, met bruggen, sluizen en te lage doorvaarten. Export als GPX.</p></div><div class="functie deel"><span class="icoon">🌊</span><h3>Wadplanner</h3><p>Berekent wanneer je een wantij of drempel kunt passeren met jouw diepgang.</p></div><div class="functie deel"><span class="icoon">⚓</span><h3>Havens</h3><p>Ruim 900 jachthavens, vaak met marifoonkanaal, diepte en contactgegevens.</p></div><div class="functie deel"><span class="icoon">🌉</span><h3>Bruggen en sluizen</h3><p>Doorvaarthoogte, breedte, marifoonkanaal en bedieningstijden; in Amsterdam met brugnummer.</p></div><div class="functie deel"><span class="icoon">⚠️</span><h3>Stremmingen</h3><p>Actuele scheepvaartberichten op de kaart en op je route, met een melding onderweg.</p></div><div class="functie deel"><span class="icoon">🚢</span><h3>AIS scheepvaart</h3><p>Schepen live op de kaart, met vaarrichting en kleur per scheepstype.</p></div><div class="functie deel"><span class="icoon">🔴</span><h3>Boeien en bakens</h3><p>Betonning van Rijkswaterstaat en Fryslân met vorm, kleur, topteken, naam en licht.</p></div><div class="functie deel"><span class="icoon">📏</span><h3>Dieptes</h3><p>Dieptevlakken en dieptecijfers uit de ENC, de dieptestaat van de Wadvaarders en metingen op binnenwater.</p></div><div class="functie deel"><span class="icoon">🗺</span><h3>Eigen zeekaarten</h3><p>Kant-en-klare tegelkaarten, of zelf een PNG, JPG, BMP of GeoTIFF laden.</p></div><div class="functie deel"><span class="icoon">📌</span><h3>Waypoints en GPX</h3><p>Waypoints, routes en tracks laden, met een icoon naar keuze.</p></div><div class="functie deel"><span class="icoon">⚙</span><h3>Instellingen</h3><p>Eenheden, coördinaten, kaartrichting, gegevens van je boot en scherm wakker houden.</p></div></div></section>
 
-<section class="hoofdstuk" id="aan-de-slag" data-titel="Aan de slag"><h2><span class="nr">1</span>Aan de slag</h2><div class="deel" id="aan-de-slag-app-openen-en-installeren"><h3>App openen en installeren</h3><p>Open de app via de knop <strong>Open App</strong> en geef toestemming voor je locatie.</p>
+<section class="hoofdstuk" id="aan-de-slag" data-titel="Aan de slag"><h2><span class="nr">1</span>Aan de slag</h2><div class="deel" id="aan-de-slag-app-openen-en-installeren"><h3>App openen en installeren</h3><p>Open VaarKaart in je browser en geef toestemming voor je locatie.</p>
 <ul>
 <li><strong>Android:</strong> kies in Chrome of Edge "App installeren" via de drie puntjes. VaarKaart staat dan als app op je startscherm.</li>
 <li><strong>iPhone:</strong> kies Delen → Zet op beginscherm. De app opent dan zonder adresbalk.</li>
@@ -559,6 +560,7 @@
 <script>
 (function () {
   var $ = function (i) { return document.getElementById(i); };
+  try { if (localStorage.getItem('vk-toegang')) { $('naarapp').hidden = false; $('merk').href = 'index.html'; } } catch (e) {}
   var veld = $('zoek'), hoofdstukken = [].slice.call(document.querySelectorAll('.hoofdstuk')), treffers = [], nu = -1;
   var breed = window.matchMedia('(min-width: 901px)');
   function inhoudOpen() { $('inhoud').open = breed.matches; }

@@ -21,7 +21,7 @@
 
 ### App openen en installeren
 
-Open de app via de knop **Open App** en geef toestemming voor je locatie.
+Open VaarKaart in je browser en geef toestemming voor je locatie.
 
 - **Android:** kies in Chrome of Edge "App installeren" via de drie puntjes. VaarKaart staat dan als app op je startscherm.
 - **iPhone:** kies Delen → Zet op beginscherm. De app opent dan zonder adresbalk.
