@@ -17,6 +17,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.13' }
       - run: cd android && gradle -q assembleDebug assembleRelease && find . -name '*.apk' | xargs ls -l
+      - name: Ondertekenen proberen met een wegwerpsleutel
+        run: |
+          pip install -q cryptography
+          openssl req -x509 -newkey rsa:3072 -sha256 -nodes -days 2 -subj "/CN=proef" -keyout /tmp/k.pem -out /tmp/c.pem 2>/dev/null
+          python3 android/onderteken.py android/app/build/outputs/apk/release/app-release-unsigned.apk /tmp/proef.apk /tmp/k.pem /tmp/c.pem
+          "$(ls $ANDROID_HOME/build-tools/*/apksigner | tail -1)" verify --verbose /tmp/proef.apk
       - uses: actions/upload-artifact@v4
         with: { name: app, path: 'android/app/build/outputs/apk/release/*.apk', retention-days: 14 }
       - name: Virtuele telefoon toestaan
@@ -32,7 +38,7 @@ jobs:
           arch: x86_64
           profile: pixel_7
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: adb install android/app/build/outputs/apk/debug/app-debug.apk && python3 android/test/proef.py
+          script: adb install android/app/build/outputs/apk/debug/app-debug.apk && python3 android/test/proef.py && adb uninstall com.wpgps.vaarkaart && adb install /tmp/proef.apk && adb shell am start -W -n com.wpgps.vaarkaart/.MainActivity && sleep 15 && adb shell pidof com.wpgps.vaarkaart && echo GOED ondertekende app start
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: beelden, path: shots, retention-days: 7 }
