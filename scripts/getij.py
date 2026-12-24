@@ -26,9 +26,9 @@ STATIONS = {  # code in VaarKaart -> (RWS-locatiecode, naam)
     'VLIELHVN':   (['vlieland.haven', 'vlieland'], 'Vlieland haven'),
     'DENOVBTN':   (['denoever.waddenzee.voorhaven', 'denoever'], 'Den Oever'),
     'EEMSHVN':    (['eemshaven.waddenzee', 'eemshaven.haven'], 'Eemshaven'),
-    'HOLWD':      (['holwerd', 'holwerd.veersteiger', 'holwerd.waddenzee'], 'Holwerd'),
-    'NES':        (['nes', 'nes.ameland', 'ameland.nes'], 'Nes (Ameland)'),
-    'SCHIERMNOG': (['schiermonnikoog', 'schiermonnikoog.waddenzee', 'schiermonnikoog.veersteiger'], 'Schiermonnikoog'),
+    'HOLWD':      (['holwerd.veersteiger', 'holwerd'], 'Holwerd'),
+    'NES':        (['ameland.nes', 'nes'], 'Nes (Ameland)'),
+    'SCHIERMNOG': (['schiermonnikoog.waddenzee', 'schiermonnikoog'], 'Schiermonnikoog'),
 }
 
 def iso(d):
@@ -91,7 +91,20 @@ def main():
             print(code, len(ext))
         except Exception as e:  # noqa
             print('MISLUKT', code, e, file=sys.stderr)
-    if len(uit['stations']) < 6:
+    # RWS geeft soms voor een station niets terug: dan de vorige tabel houden (astronomisch getij blijft geldig)
+    try:
+        with open('data/getij.json') as f: vorig = json.load(f)['stations']
+    except Exception:  # noqa
+        vorig = {}
+    print('opgehaald:', len(uit['stations']))
+    genoeg = len(uit['stations']) >= 6
+    for code, st in vorig.items():
+        if code in STATIONS and code not in uit['stations']:
+            rest = [e for e in st['extremen'] if e[0] >= van.timestamp() / 60]
+            if rest and rest[-1][0] > (nu.timestamp() / 60 + 7 * 1440):
+                uit['stations'][code] = dict(st, extremen=rest)
+                print('BEHOUDEN', code, 'uit de vorige tabel')
+    if not genoeg:
         sys.exit('Te weinig stations opgehaald; bestaand bestand blijft staan.')
     os.makedirs('data', exist_ok=True)
     with open('data/getij.json', 'w') as f:
