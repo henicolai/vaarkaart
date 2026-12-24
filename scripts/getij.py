@@ -29,6 +29,19 @@ STATIONS = {  # code in VaarKaart -> (RWS-locatiecode, naam)
     'HOLWD':      (['holwerd.veersteiger', 'holwerd'], 'Holwerd'),
     'NES':        (['ameland.nes', 'nes'], 'Nes (Ameland)'),
     'SCHIERMNOG': (['schiermonnikoog.waddenzee', 'schiermonnikoog'], 'Schiermonnikoog'),
+    # Zeeland (codes van waterinfo.rws.nl, Astronomisch getij). Lukt ophalen niet, dan vult vul_aan() ze aan.
+    'TERNZN':       ('terneuzen', 'Terneuzen'),
+    'HANSWT':       ('hansweert', 'Hansweert'),
+    'BAALHK':       ('kloosterzande.baalhoek', 'Baalhoek'),
+    'CADZD':        ('cadzand.2', 'Cadzand'),
+    'WESTKPLE':     ('westkapelle', 'Westkapelle'),
+    'BROUWHVSGT08': ('brouwersdam.brouwershavensegat.8', 'Brouwershavensche Gat 08'),
+    'ROOMPBTN':     ('oosterschelde.roompotsluis.buiten', 'Roompot buiten'),
+    'ROOMPBNN':     ('oosterschelde.roompotsluis.binnen', 'Roompot binnen'),
+    'STAVNSE':      ('stavenisse', 'Stavenisse'),
+    'YERSKE':       ('yerseke', 'Yerseke'),
+    'KRAMMSZWT':    ('krammersluizen.west', 'Krammersluizen west'),
+    'BERGSDSWT':    ('tholen.bergsediepsluis.buiten', 'Bergse Diepsluis west'),
 }
 
 def iso(d):
@@ -58,10 +71,11 @@ def kenmerken(v, i):
     return [1] + h + [(v[i][0] - v[i - 1][0] - 372) / 60, (v[i + 1][0] - v[i][0] - 372) / 60, h[2] ** 2]
 
 def vul_aan(uit, van_min):
-    """Officiële LAT erbij, en Zeeuwse stations: uit het RWS-jaarbestand, daarna afgeleid uit Vlissingen (120 dagen vooruit)."""
+    """Officiële LAT erbij, en Zeeuwse stations die RWS niet gaf: uit het jaarbestand, daarna afgeleid uit Vlissingen (120 dagen vooruit)."""
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'getij_extra.json')) as f: extra = json.load(f)
     v = uit['stations'].get('VLISSGN', {}).get('extremen', [])
     for code, x in extra['stations'].items():
+        if uit['stations'].get(code, {}).get('rws'): continue   # rechtstreeks van RWS: beter dan afgeleid
         ext = [e for e in x['extremen'] if van_min <= e[0] <= van_min + 122 * 1440]
         eind = x['extremen'][-1][0]; vanaf = None
         for i in range(2, len(v) - 2):
@@ -125,7 +139,7 @@ def main():
     print('opgehaald:', len(uit['stations']))
     genoeg = len(uit['stations']) >= 6
     for code, st in vorig.items():
-        if code in STATIONS and code not in uit['stations']:
+        if code in STATIONS and code not in uit['stations'] and st.get('rws'):
             rest = [e for e in st['extremen'] if e[0] >= van.timestamp() / 60]
             if rest and rest[-1][0] > (nu.timestamp() / 60 + 7 * 1440):
                 uit['stations'][code] = dict(st, extremen=rest)
