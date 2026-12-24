@@ -36,6 +36,9 @@ for p in ('ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'POST_NOTIFICATIONS'
 adb('logcat', '-c')
 adb('shell', 'am', 'start', '-n', PK + '/.MainActivity'); time.sleep(12); foto('1-wachtwoord')
 P = Pagina(); print('WebView', P.js('navigator.userAgent'))
+for _ in range(30):
+    if P.js("!!document.getElementById('vkgate')") is True: break
+    time.sleep(1)
 ok('toegangsscherm', P.js("!!document.getElementById('vkgate')"))
 P.js(f"localStorage.setItem('vk-toegang','{H}');localStorage.setItem('vaarkaart_welkom','1');location.reload()"); time.sleep(20); P = Pagina()
 ok('koppeling met de app', P.js("typeof window._appOpname") == 'boolean')
