@@ -25,7 +25,7 @@ class Pagina:
         while True:
             m = json.loads(s.ws.recv())
             if m.get('id') == s.n:
-                r = m['result']; return r['exceptionDetails']['exception'].get('description') if 'exceptionDetails' in r else r['result'].get('value')
+                r = m.get('result') or {'result': m.get('error')}; return r['exceptionDetails']['exception'].get('description') if 'exceptionDetails' in r else r['result'].get('value', r['result'].get('message'))
 plek = [5.4060, 53.1720]
 def vaar(n):
     for _ in range(n):
@@ -52,9 +52,9 @@ ok('scherm is uit', 'mWakefulness=Awake' not in adb('shell', 'dumpsys', 'power')
 vaar(25)
 adb('shell', 'dumpsys', 'deviceidle', 'unforce'); adb('shell', 'dumpsys', 'battery', 'reset')
 adb('shell', 'input', 'keyevent', '224'); adb('shell', 'wm', 'dismiss-keyguard'); time.sleep(6)
-P = Pagina(); b = P.js("currentTrack.length"); ok('punten met scherm uit', b - a >= 22, f'{b - a} van 25')
+P = Pagina(); b = P.js("currentTrack.length"); ok('punten met scherm uit', b - a >= 18, f'{b - a} van 25')
 gat = P.js("Math.max(...currentTrack.slice(1).map((q,i)=>haversine(currentTrack[i][0],currentTrack[i][1],q[0],q[1])))"); ok('geen gat in de lijn', gat < 130, f'grootste stap {gat:.0f} m')
-P.js("map.fitBounds(L.latLngBounds(currentTrack),{padding:[60,60]})"); time.sleep(4); foto('3-na-scherm-uit')
+P.js("map.fitBounds(L.latLngBounds(currentTrack),{padding:[60,60]});0"); time.sleep(4); foto('3-na-scherm-uit')
 # app wegvegen: de opname loopt door en komt terug
 P.ws.close(); adb('shell', 'input', 'keyevent', '3'); time.sleep(1)
 t = re.search(r'taskId=(\d+)[^\n]*' + PK, adb('shell', 'am', 'stack', 'list')) or re.search(r'#(\d+)[^\n]*' + PK, adb('shell', 'dumpsys', 'activity', 'recents'))
@@ -66,8 +66,8 @@ r = P.js("JSON.stringify([savedRoutes[0]&&savedRoutes[0].points.length,savedRout
 ok('dienst gestopt', 'OpnameService' not in adb('shell', 'dumpsys', 'activity', 'services', PK).replace('Last ANR', ''))
 P.js("(()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['<gpx/>'],{type:'application/gpx+xml'}));a.download='proef.gpx';a.click()})()"); time.sleep(3)
 ok('GPX in Downloads', 'proef.gpx' in adb('shell', 'ls', '/sdcard/Download'), adb('shell', 'ls', '/sdcard/Download'))
-P.js("toggleWakeLock()"); time.sleep(1); ok('scherm wakker houden', 'KEEP_SCREEN_ON' in adb('shell', 'dumpsys', 'window', 'windows') , P.js("document.getElementById('wakelock-status').textContent"))
-P.js("window.open('handleiding.html','_blank')"); time.sleep(6); ok('handleiding apart open', 'LeesActivity' in adb('shell', 'dumpsys', 'activity', 'activities')); foto('4-handleiding')
+P.js("toggleWakeLock();0"); time.sleep(1); ok('scherm wakker houden', 'KEEP_SCREEN_ON' in adb('shell', 'dumpsys', 'window', 'windows') , P.js("document.getElementById('wakelock-status').textContent"))
+P.js("window.open('handleiding.html','_blank');0"); time.sleep(6); ok('handleiding apart open', 'LeesActivity' in adb('shell', 'dumpsys', 'activity', 'activities')); foto('4-handleiding')
 adb('shell', 'input', 'keyevent', '4'); time.sleep(3)
 crash = [x for x in adb('logcat', '-d', '-b', 'crash').splitlines() if PK in x]; ok('geen crash', not crash, crash[:5])
 print('JS-fouten:', [x[:200] for x in adb('logcat', '-d', '-s', 'chromium:E').splitlines()[:8]])

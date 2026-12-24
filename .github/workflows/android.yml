@@ -36,3 +36,9 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: beelden, path: shots, retention-days: 7 }
+      - name: Beelden en app in het logboek
+        if: always()
+        run: |
+          sudo apt-get install -y -q imagemagick >/dev/null 2>&1 || true
+          for f in shots/*.png; do convert "$f" -resize 540x -quality 70 /tmp/k.jpg; echo "BEGIN:$(basename "$f" .png).jpg"; base64 -w 4000 /tmp/k.jpg | sed 's/^/B64:/'; echo "EINDE:"; done
+          echo "BEGIN:app.apk"; base64 -w 4000 android/app/build/outputs/apk/release/app-release-unsigned.apk | sed 's/^/B64:/'; echo "EINDE:"

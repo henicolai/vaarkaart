@@ -50,7 +50,7 @@ public class OpnameService extends Service implements LocationListener {
             startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
             if (!draait) {
                 lm = getSystemService(LocationManager.class);
-                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000, 5, this, Looper.getMainLooper());
+                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 5, this, Looper.getMainLooper());
                 slot = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "vaarkaart:opname");
                 slot.acquire(24 * 3600 * 1000L);
                 draait = true;
