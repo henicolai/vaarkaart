@@ -552,7 +552,7 @@
     var w = af.map(function (a) { return 1 / Math.pow(Math.max(500, a.d), 2); }), ws = w.reduce(function (a, b) { return a + b; }, 0);
     return af.map(function (a, i) { return { x: a.x, w: w[i] / ws }; });
   }
-  // waterstandsverwachting van RWS (incl. wind), ~2 dagen vooruit, elke 3 uur bijgewerkt
+  // waterstandsverwachting van RWS (incl. wind), ~2 dagen vooruit, elk uur bijgewerkt
   var VERW = null, verwLaden = null;
   function laadVerw() {
     if (VERW && Date.now() - VERW._geladen < 30 * 60000) return Promise.resolve(VERW);

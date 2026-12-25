@@ -557,7 +557,7 @@ Vertrektijden waarbij er op een ondiep stuk te weinig water staat, vallen af.
 
 ### Hoe zeker is het?
 
-Voor de komende twee dagen gebruikt het advies de waterstandsverwachting van Rijkswaterstaat, inclusief het effect van de wind (elke 3 uur bijgewerkt). Daarna is het astronomisch getij zonder wind.
+Voor de komende twee dagen gebruikt het advies de waterstandsverwachting van Rijkswaterstaat, inclusief het effect van de wind (elk uur bijgewerkt). Daarna is het astronomisch getij zonder wind.
 
 Het is een schatting: wantijen, wind op je boot en golven zitten er niet in. Kijk vlak voor vertrek nog eens, want verwachtingen veranderen.
 
