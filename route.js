@@ -651,12 +651,12 @@
         }
         return true;
       }
-      // vensters in de 36 uur vanaf het gekozen vertrek (stap 10 min)
-      var vensters = [], open = null, start = new Date(Math.floor(vertrek.getTime() / 600000) * 600000);
-      for (var m = 0; m <= 36 * 60; m += 10) {
+      // vensters in de 36 uur vanaf het gekozen vertrek (stap 5 min)
+      var vensters = [], open = null, start = new Date(Math.floor(vertrek.getTime() / 300000) * 300000);
+      for (var m = 0; m <= 36 * 60; m += 5) {
         var t0 = new Date(start.getTime() + m * 60000), ok = getij.length || geenStation.length ? kan(t0) : true;
         if (ok && !open) open = t0;
-        if (!ok && open) { vensters.push([open, new Date(t0.getTime() - 600000)]); open = null; }
+        if (!ok && open) { vensters.push([open, new Date(t0.getTime() - 300000)]); open = null; }
       }
       if (open) vensters.push([open, new Date(start.getTime() + 36 * 3600000)]);
       // detail bij het gekozen vertrek
