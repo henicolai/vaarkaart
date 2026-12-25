@@ -528,7 +528,7 @@
     return c;
   }
   // geul (dieptestaat-naam) -> [station, minuten]: getij zoals bij Nautin afgeleid ("HW 15 min eerder" = -15)
-  var AFGELEID = { 'Frieschewad': ['LAUWOG', -15], 'Kromme Balg': ['NES', 0] };
+  var AFGELEID = { 'Frieschewad': ['LAUWOG', -15], 'Kromme Balg': ['NES', 0], 'Kimstergat': ['HARVT', 25] };
   var OS_STATIONS = ['ROOMPBNN', 'STAVNSE', 'YERSKE', 'KRAMMSZWT', 'BERGSDSWT'];
   var GETIJ_GEBRUIK = OS_STATIONS.concat(['TERNZN', 'HANSWT', 'BAALHK', 'CADZD', 'WESTKPLE', 'BROUWHVSGT08', 'ROOMPBTN', 'VLISSGN', 'HOEKVHLD', 'SCHEVNGN', 'IJMDBTHVN', 'DENHDR', 'OUDSD', 'WESTTSLG', 'HARVT', 'KORNWDZBTN', 'LAUWOG', 'HUIBGT', 'DELFZL', 'VLIELHVN', 'NES', 'SCHIERMNOG', 'DENOVBTN', 'EEMSHVN']);
   // Zeeland en Zuid-Holland: water zonder getij, en de Oosterschelde (achter de kering, met een eigen getij)
