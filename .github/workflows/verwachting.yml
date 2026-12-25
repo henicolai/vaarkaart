@@ -31,7 +31,7 @@ jobs:
           git diff --cached --quiet || git commit -m "Waterstandsverwachting bijgewerkt"
           for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep 10; done
       - name: Over een uur opnieuw
-        if: always()
+        if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
