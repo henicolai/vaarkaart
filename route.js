@@ -527,8 +527,44 @@
     }
     return c;
   }
-  // geul (dieptestaat-naam) -> [station, minuten]: getij zoals bij Nautin afgeleid ("HW 15 min eerder" = -15)
-  var AFGELEID = { 'Frieschewad': ['LAUWOG', -15], 'Kromme Balg': ['NES', 0], 'Kimstergat': ['HARVT', 25], 'Oosterom bij O20': ['WESTTSLG', 45], 'Oosterom (wantij)': ['WESTTSLG', 45] };
+  // Getij per geul zoals QuickTide (Nautin) het afleidt, afgelezen op 26-12-2026: station -> geul (naam in de dieptestaat) ->
+  // minuten later (+) of eerder (-) dan dat station; [hoogwater, laagwater] als die verschillen
+  var AFLEIDING = {
+    OUDSD: { 'Binnen Breesem': 50, 'Eierlandsche Gat-Dam': -30, 'Vaarwater over de Bollen': 0 },
+    NES: { 'Ballumerbocht': -10, 'Blauwe Balg': -30, 'Kikkertgat': -5, 'Kromme Balg': 20, 'Molengat onder Ameland': -15, 'Pinkegat': 20, 'Reegeul Ameland t/m jachthaven': 0, 'Vaarwater v.d. Zwarte Haan': 30, 'Zuider Spruit': 30 },
+    HARVT: { 'Boontjes': -5, 'Kimstergat': [30, 20], 'Vingegat': 35 },
+    VLIELHVN: { 'Fransche Gaatje': 10, 'Vlielanderbalg': 0, 'Vliesloot': 0 },
+    KORNWDZBTN: { 'Inschot': -10, 'Molenrak': -10, 'Scheurrak/Omdraai': -20, 'Verversgat': -10, 'Zuidoostrak': -10, 'Zuidoostrak tot Molenrak': -10 },
+    WESTTSLG: { 'Oosterom (wantij)': [35, 55], 'Oosterom bij O20': [40, 50], 'Riepel': 10, 'Schuitengat': -30 },
+    DENOVBTN: { 'Vaarwater langs Afsluitdijk': 10, 'Vlieter': 15, 'Wierbalg': -10 },
+    LAUWOG: { 'Boschwad': 15, 'Frieschewad': -15, 'Gat van Schiermonnikoog': -25, 'Geul van Brakzand': -5, 'Glinder': -25, 'Groningerbalg': 20, 'Holwerderbalg': -20, 'Lutjewad (Hornhuizerwad)': 30, 'Lutjewad (LW30-LW32)': 30, 'Oort': 10, 'Paesensrede': -10, 'Smeriggat': -30, 'Spruit (SP1-SP12)': [10, 30], 'Wierumerwad (van PR naar SG)': -10, 'Wierumerwad (van SG naar FW)': -15 },
+    SCHIERMNOG: { 'Groote Siege (rode zijde)': 0, 'Reegeul Schiermonnikoog': 0 },
+    EEMSHVN: { 'Ra (Eemswadje)': -10, 'Zuid Oost Lauwers (Uithuizerwad)': -15 } };
+  var AFGELEID = {};
+  Object.keys(AFLEIDING).forEach(function (c) { Object.keys(AFLEIDING[c]).forEach(function (n) { var m = AFLEIDING[c][n]; AFGELEID[n] = [c].concat(m.length ? m : [m, m]); }); });
+  function afleidingVan(naam) {
+    naam = (naam || '').trim(); if (!naam) return null;
+    if (AFGELEID[naam]) return AFGELEID[naam];
+    var n = Object.keys(AFGELEID).filter(function (k) { return naam.indexOf(k) === 0; }).sort(function (a, b) { return b.length - a.length; })[0];
+    return n ? AFGELEID[n] : null;
+  }
+  function minTekst(af) {
+    var f = function (m) { return (m > 0 ? '+' : '') + m; };
+    return af[1] === af[2] ? (af[1] ? ' (' + f(af[1]) + ' min)' : '') : ' (HW ' + f(af[1]) + ', LW ' + f(af[2]) + ' min)';
+  }
+  // welk tijdstip bij het station hoort bij tijd t in de geul? Tussen hoog- en laagwater loopt het verschil geleidelijk over
+  function stationTijd(rk, t, hw, lw) {
+    if (hw === lw) return hw ? new Date(t.getTime() - hw * 60000) : t;
+    var v = (hw + lw) / 2, lo = 0, hi = rk.length - 1, u;
+    for (var n = 0; n < 4; n++) {
+      u = t.getTime() - v * 60000; lo = 0; hi = rk.length - 1;
+      if (u < +rk[0].tijd || u > +rk[hi].tijd) break;
+      while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (+rk[mid].tijd <= u) lo = mid; else hi = mid; }
+      var a = rk[lo], b = rk[hi], va = a.type === 'hoog' ? hw : lw, vb = b.type === 'hoog' ? hw : lw;
+      v = va + (vb - va) * (u - a.tijd) / Math.max(1, b.tijd - a.tijd);
+    }
+    return new Date(t.getTime() - v * 60000);
+  }
   var OS_STATIONS = ['ROOMPBNN', 'STAVNSE', 'YERSKE', 'KRAMMSZWT', 'BERGSDSWT'];
   var GETIJ_GEBRUIK = OS_STATIONS.concat(['TERNZN', 'HANSWT', 'BAALHK', 'CADZD', 'WESTKPLE', 'BROUWHVSGT08', 'ROOMPBTN', 'VLISSGN', 'HOEKVHLD', 'SCHEVNGN', 'IJMDBTHVN', 'DENHDR', 'OUDSD', 'WESTTSLG', 'HARVT', 'KORNWDZBTN', 'LAUWOG', 'HUIBGT', 'DELFZL', 'VLIELHVN', 'NES', 'SCHIERMNOG', 'DENOVBTN', 'EEMSHVN']);
   // Zeeland en Zuid-Holland: water zonder getij, en de Oosterschelde (achter de kering, met een eigen getij)
@@ -622,10 +658,9 @@
       var vMs = (r.boot.kn || 5) * 1852 / 3600;   // m/s
       var getij = [], nietGetij = [], geenStation = [];
       r.kritiek.forEach(function (k) {
-        // zoals Nautin: sommige geulen zijn afgeleid van één station, eventueel met tijdverschuiving
-        var af = k.naam && Object.keys(AFGELEID).find(function (n) { return k.naam.trim().indexOf(n) === 0; });
-        var afSt = af && st.find(function (x) { return x.s.code === AFGELEID[af][0]; });
-        if (afSt) { getij.push({ k: k, st: [{ x: afSt, w: 1, dt: AFGELEID[af][1] }], stNamen: afSt.s.naam + (AFGELEID[af][1] ? ' (' + (AFGELEID[af][1] > 0 ? '+' : '') + AFGELEID[af][1] + ' min)' : '') }); return; }
+        // zoals Nautin: de meeste geulen zijn afgeleid van één station, met een tijdverschil
+        var af = afleidingVan(k.naam), afSt = af && st.find(function (x) { return x.s.code === af[0]; });
+        if (afSt) { getij.push({ k: k, st: [{ x: afSt, w: 1, hw: af[1], lw: af[2] }], stNamen: afSt.s.naam + minTekst(af) }); return; }
         var bij = getijBij(st, k.p);
         if (bij === 'stil') { nietGetij.push(k); return; }
         if (!bij) { geenStation.push(k); return; }
@@ -639,7 +674,7 @@
       }
       function niveau(g, t) {   // m boven ALAT
         var h = 0, nap = 0;
-        for (var i = 0; i < g.st.length; i++) { var v = stand(g.st[i].x, g.st[i].dt ? new Date(t.getTime() - g.st[i].dt * 60000) : t); if (v == null) return null; h += g.st[i].w * (v - g.st[i].x.lat) / 100; nap += g.st[i].w * v / 100; }
+        for (var i = 0; i < g.st.length; i++) { var q = g.st[i], v = stand(q.x, q.hw || q.lw ? stationTijd(q.x.rk, t, q.hw, q.lw) : t); if (v == null) return null; h += g.st[i].w * (v - g.st[i].x.lat) / 100; nap += g.st[i].w * v / 100; }
         // met de ALAT-NAP van de dieptestaat zelf (zelfde referentie als de gelode diepte); anders de LAT van het getijstation
         return g.k.alat != null ? nap + g.k.alat : h;
       }

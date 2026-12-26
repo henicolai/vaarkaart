@@ -234,7 +234,7 @@ De laag **Dieptestaat (Wadvaarders)** toont de actuele minste diepten in de Wadd
 
 Elk label geeft de diepte ten opzichte van ALAT, oranje als de geul droogvalt. Tik erop voor de boeien, de datum van loden en wanneer er genoeg water staat. De plaats is geschat uit de boeinamen.
 
-Ligt zo'n geul op je route, dan staat hij onder de route en rekent het getij-advies met die gelode diepte. Ook de wantij-popups gebruiken de dieptestaat als er in de buurt een meting is.
+Ligt zo'n geul op je route, dan staat hij onder de route en rekent het getij-advies met die gelode diepte. Voor bijna elke geul gebruikt de app het getijstation en het tijdverschil dat QuickTide (Nautin) daar ook aanhoudt, bijvoorbeeld "Harlingen (HW +30, LW +20 min)". Dat zijn vaste waarden bij benadering: houd ruimte aan het begin en eind van een venster. Ook de wantij-popups gebruiken de dieptestaat als er in de buurt een meting is.
 
 ### Wijzigingen in de dieptestaat
 

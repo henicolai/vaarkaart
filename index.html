@@ -7915,7 +7915,7 @@ function aisSchakel(fn, zet) {
 <script src="zee.js?v=36"></script>
 <script src="enc-ml.js?v=14"></script>
 <script src="brtn.js?v=2"></script>
-<script src="route.js?v=36"></script>
+<script src="route.js?v=37"></script>
 <script src="bediening.js?v=3"></script>
 <script>
 // ---- Wantijen: ondiepste doorgang tussen twee getijdegeulen (bepaald uit de zeekaart-ENC, data/wantijen.json)
@@ -8059,7 +8059,7 @@ async function dsPopup(g) {
   const nodig = b.diepgang + 0.3 - g.d;
   const f = v => v.toFixed(1).replace('.', ',');
   let h = `<b>📏 ${g.n.trim()}</b><br><small style="color:#1d7fa8">${g.loc} · ${g.regio}</small><br>
-    Minste diepte: <b>${g.d < 0 ? 'droogvallend ' + f(-g.d) : f(g.d)} m</b> t.o.v. ALAT${g.nap != null ? ` (bij NAP ≈ halftij: ${f(g.nap)} m water)` : ''}<br>Gelood: ${g.datum}`;
+    Minste diepte: <b>${g.d < 0 ? 'droogvallend ' + f(-g.d) : f(g.d)} m</b> t.o.v. ALAT${g.nap != null ? ` (bij NAP ≈ halftij: ${f(g.nap)} m water)` : ''}<br>Gelood: ${g.datum}${g.noot ? '<br><span style="color:#e8590c">' + g.noot + '</span>' : ''}`;
   const dt = v => v < 0 ? 'droogvallend ' + f(-v) : f(v);
   if (g.gewijzigd && g.vorig && g.vorig.d != null) {
     const delta = g.d - g.vorig.d;

@@ -95,6 +95,12 @@ for it in items:
     else:
         geen.append(it['n'] + ' [' + it['loc'] + ']')
 
+# plekken die niet in de lijst staan, maar in QuickTide (Nautin) wel ondieper zijn; vervalt zodra de lijst zelf LW30/LW32 noemt
+if not any('LW30' in it['loc'] or 'LW32' in it['loc'] for it in items):
+    items.append({'n': 'Lutjewad (LW30-LW32)', 'regio': 'Oostelijk Wad', 'loc': 'LW30 <--> LW32', 'd': -1.7, 'nap': 0.1, 'a': 1.8,
+                  'datum': '09-04-2026', 'lat': 53.44122, 'lon': 6.3786,
+                  'noot': 'Uit QuickTide (Hans Fix, 20-05-2026). Rijkswaterstaat gaf hier 3 dm meer.'})
+
 out = {'bron': 'De Wadvaarders dieptestaat (Nautin)', 'bijgewerkt': bijgewerkt,
        'noot': 'Diepte in m t.o.v. LAT (negatief = droogvallend); nap = waterdiepte bij NAP (ongeveer halftij). '
                'Voor schade en/of ongemak door onjuistheid of onvolledigheid van deze informatie wordt geen verantwoordelijkheid aanvaard.',
