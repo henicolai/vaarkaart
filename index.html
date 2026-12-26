@@ -1439,7 +1439,7 @@
         <div style="margin-bottom:10px;">
           <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">Diepgang boot (meter)</div>
           <div style="display:flex;align-items:center;gap:8px;">
-            <input type="number" id="wp-diepgang" value="1.90" step="0.05" min="0.5" max="3.0"
+            <input type="number" id="wp-diepgang" value="1.10" step="0.05" min="0.5" max="3.0"
               style="width:80px;padding:5px 8px;background:rgba(255,255,255,0.07);
               border:1px solid var(--border);border-radius:5px;color:var(--white);font-size:14px;">
             <span style="font-size:12px;color:var(--muted);">+ veiligheidsmarge:</span>
@@ -1451,20 +1451,11 @@
 
         <!-- Wantij kiezen -->
         <div style="margin-bottom:10px;">
-          <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">Wantij / drempel</div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">Geul of wantij</div>
           <select id="wp-wantij" style="width:100%;padding:6px 8px;background:#1a2a3a;
             border:1px solid var(--border);border-radius:5px;color:var(--white);font-size:13px;
             -webkit-appearance:none;appearance:none;" onchange="zoomNaarWantij(this.value)">
-            <option value="HARVT:1.40:53.175:5.414">Wantij Harlingen (1.40m bij LW)</option>
-            <option value="HARVT:1.60:53.180:5.050">Blauwe Slenk / Texelstroom (1.60m)</option>
-            <option value="HARVT:1.80:53.300:5.100">Vliestroom (1.80m)</option>
-            <option value="WESTTSLG:1.20:53.320:5.350">Stortemelk (1.20m)</option>
-            <option value="WESTTSLG:1.40:53.380:5.220">Zeegat Terschelling (1.40m)</option>
-            <option value="LAUWOG:1.50:53.430:5.790">Zeegat Ameland (1.50m)</option>
-            <option value="LAUWOG:1.80:53.490:6.170">Westgat Schiermonnikoog (1.80m)</option>
-            <option value="DELFZL:2.00:53.540:6.580">Zeegat Rottumeroog (2.00m)</option>
-            <option value="KORNWDZBTN:1.50:53.077:5.338">Kornwerderzand sluis (1.50m)</option>
-            <option value="DENHDR:2.00:52.964:4.745">Marsdiep / Den Helder (2.00m)</option>
+            <option value="">Lijst laden…</option>
           </select>
         </div>
 
@@ -1752,64 +1743,96 @@ function sluitInstellingen(e) {
   if (modal && (!e || e.target === modal)) modal.style.display = 'none';
 }
 
-// Wadplanner: kaart naar het gekozen wantij
+// Wadplanner: rekent met de geulen uit de dieptestaat en hetzelfde getij als het vertrekadvies en de pop-ups
+let _wpGeulen = [];
+const wpDiepte = d => Math.abs(d).toFixed(Math.abs(d * 10 - Math.round(d * 10)) < 0.01 ? 1 : 2).replace('.', ',');   // 1,65 niet afronden
+async function wpVul() {
+  const sel = document.getElementById('wp-wantij'), dg = document.getElementById('wp-diepgang'), dat = document.getElementById('wp-datum');
+  if (!sel) return;
+  if (dg && !dg.dataset.zelf && typeof vrBoot === 'function') dg.value = vrBoot().diepgang.toFixed(2);
+  if (dat && !dat.value) { const n = new Date(); dat.value = n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0'); }
+  if (_wpGeulen.length) return;
+  let ds; try { ds = await vrDieptestaat(); } catch (e) {}
+  if (!ds || !ds.geulen) { sel.innerHTML = '<option value="">Dieptestaat niet geladen, probeer opnieuw</option>'; return; }
+  _wpGeulen = ds.geulen.filter(g => g.lat != null && g.d != null);
+  sel.innerHTML = '<option value="">Kies een geul of wantij…</option>';
+  [...new Set(_wpGeulen.map(g => g.regio))].forEach(regio => {
+    const og = document.createElement('optgroup'); og.label = regio;
+    _wpGeulen.map((g, i) => [g, i]).filter(x => x[0].regio === regio).sort((a, b) => a[0].n.localeCompare(b[0].n, 'nl')).forEach(([g, i]) => {
+      const o = document.createElement('option'); o.value = i;
+      o.textContent = g.n.trim() + ' (' + (g.d < 0 ? '−' : '') + wpDiepte(g.d) + ' m)';
+      og.appendChild(o);
+    });
+    sel.appendChild(og);
+  });
+}
 function zoomNaarWantij(waarde) {
-  const d = String(waarde).split(':');
-  const lat = parseFloat(d[2]), lon = parseFloat(d[3]);
-  if (!isNaN(lat) && !isNaN(lon)) map.setView([lat, lon], 12);
+  const g = waarde === '' ? null : _wpGeulen[+waarde];
+  if (g) map.setView([g.lat, g.lon], 13);
 }
 
-// Wadplanner: wanneer staat er genoeg water boven de drempel?
+// Wadplanner: wanneer staat er genoeg water in de geul?
+let _wpBeurt = 0;
 async function berekenWadPlanner() {
   const el = document.getElementById('wp-resultaat');
   if (!el) return;
+  const beurt = ++_wpBeurt;
   el.style.display = 'block';
   const kader = (kleur, html) => '<div style="font-size:12px;line-height:1.5;padding:8px;border:1px solid ' + kleur + ';border-radius:5px;">' + html + '</div>';
+  const fout = t => { el.innerHTML = kader('rgba(245,166,35,0.4)', '⚠ ' + t); };
   el.innerHTML = kader('var(--border)', '⏳ Getijden laden…');
-
-  const [code, drempelStr] = document.getElementById('wp-wantij').value.split(':');
-  const drempel = parseFloat(drempelStr);
-  const diepgang = parseFloat(document.getElementById('wp-diepgang').value) || 0;
-  const marge = parseFloat(document.getElementById('wp-marge').value) || 0;
-  const nodig = diepgang + marge;
+  await wpVul();
+  const keus = document.getElementById('wp-wantij').value, g = keus === '' ? null : _wpGeulen[+keus];
+  if (!g) { fout('Kies eerst een geul of wantij.'); return; }
+  const getal = id => parseFloat(String(document.getElementById(id).value).replace(',', '.'));
+  const diepgang = getal('wp-diepgang'), marge = getal('wp-marge') || 0;
+  if (!(diepgang > 0)) { fout('Vul de diepgang van je boot in.'); return; }
+  const nodig = diepgang + marge - g.d;                       // m water boven ALAT
+  const f = (v, n) => (v < 0 ? '−' : '') + Math.abs(v).toFixed(n == null ? 1 : n).replace('.', ',');
   const datumStr = document.getElementById('wp-datum').value;
   const dag = datumStr ? new Date(datumStr + 'T00:00:00') : new Date(new Date().setHours(0, 0, 0, 0));
-  const eind = new Date(dag.getTime() + 86400000);
-
-  const reeks = await getijReeks(code);
-  if (!reeks || getijHoogteOp(reeks, dag) === null || getijHoogteOp(reeks, eind) === null) {
-    el.innerHTML = kader('rgba(245,166,35,0.4)', '⚠ Voor deze datum zijn geen getijgegevens beschikbaar. Gebruik de officiële getijtafels (waterinfo.rws.nl).');
-    return;
+  const eind = new Date(dag); eind.setDate(eind.getDate() + 1);
+  const VOOR = 8 * 3600000, start = new Date(dag.getTime() - VOOR), uren = Math.round((eind - dag + 2 * VOOR) / 3600000);
+  let a = null;
+  try { a = await vrGetijAdvies({ uren, kritiek: [{ s: 0, tekort: nodig, diepte: g.d, p: [g.lat, g.lon], alat: g.a, naam: g.n }], boot: { kn: 5, diepgang } }, start); } catch (e) {}
+  if (beurt !== _wpBeurt) return;                             // intussen opnieuw getikt
+  if (!a || a.water(dag) == null || a.water(eind) == null) {
+    fout('Voor deze datum zijn geen getijgegevens beschikbaar. Kijk op waterinfo.rws.nl.'); return;
   }
-  // Drempeldiepte geldt bij gemiddeld laagwater van dit station
-  const lagen = reeks.filter(e => e.type === 'laag');
-  const gemLW = lagen.reduce((s, e) => s + e.hoogte, 0) / lagen.length;
-  const diepteOp = t => drempel + (getijHoogteOp(reeks, t) - gemLW) / 100;
-
-  const uur = t => t.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
-  const vensters = []; let start = null, maxDiepte = -99;
-  for (let t = dag.getTime(); t <= eind.getTime(); t += 5 * 60000) {
-    const d = diepteOp(new Date(t));
-    if (d > maxDiepte) maxDiepte = d;
-    if (d >= nodig && start === null) start = t;
-    if ((d < nodig || t === eind.getTime()) && start !== null) { vensters.push([start, d < nodig ? t - 5 * 60000 : t]); start = null; }
-  }
-  const dagExt = reeks.filter(e => e.tijd >= dag && e.tijd < eind);
-  let html = '<b>' + dag.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }) + '</b><br>' +
-    'Nodig: ' + nodig.toFixed(2) + ' m (diepgang ' + diepgang.toFixed(2) + ' + marge ' + marge.toFixed(2) + ')<br>';
-  if (vensters.length === 0) {
-    html += '<span style="color:var(--danger)">✗ Deze dag komt er niet genoeg water te staan (hoogstens ' + maxDiepte.toFixed(2) + ' m).</span><br>';
-  } else if (vensters.length === 1 && vensters[0][0] === dag.getTime() && vensters[0][1] === eind.getTime()) {
+  const laatste = new Date(start.getTime() + uren * 3600000);
+  const kort = d => d.toLocaleDateString('nl-NL', { weekday: 'short' }).replace('.', '') + ' ';
+  const uur = t => (t < dag || t >= eind ? kort(t) : '') + rpUur(t);
+  const vensters = a.vensters.filter(v => v[1] >= dag && v[0] < eind);
+  let hoogst = -99;
+  for (let t = dag.getTime(); t <= eind.getTime(); t += 300000) { const w = a.water(new Date(t)); if (w != null && w > hoogst) hoogst = w; }
+  let html = '<b>' + g.n.trim() + '</b> <span style="color:var(--muted)">' + (g.loc || '') + '</span><br>' +
+    dag.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }) + '<br>' +
+    'Minste diepte: ' + (g.d < 0 ? 'droogvallend ' : '') + wpDiepte(g.d) + ' m t.o.v. ALAT<br>' +
+    'Nodig in de geul: ' + f(diepgang + marge, 2) + ' m (diepgang ' + f(diepgang, 2) + ' + marge ' + f(marge, 2) + ')<br>';
+  if (!vensters.length) {
+    html += '<span style="color:var(--danger)">✗ Deze dag komt er niet genoeg water te staan (hoogstens ' + f(g.d + hoogst) + ' m).</span><br>';
+  } else if (vensters.some(v => v[0] <= dag && v[1] >= eind)) {
     html += '<span style="color:var(--teal)">✓ De hele dag genoeg water.</span><br>';
   } else {
-    html += vensters.map(v => '<span style="color:var(--teal)">✓ ' + uur(new Date(v[0])) + ' – ' + uur(new Date(v[1])) + '</span>').join('<br>') + '<br>';
+    html += vensters.map(v => '<span style="color:var(--teal)">✓ <b>' + (v[0] <= start ? 'eerder' : uur(v[0])) + ' – ' + (v[1] >= laatste ? 'later' : uur(v[1])) + '</b></span>').join('<br>') + '<br>';
   }
-  html += '<div style="margin-top:6px;color:var(--muted)">' + dagExt.map(e =>
-    (e.type === 'hoog' ? '▲ HW ' : '▼ LW ') + uur(e.tijd) + ' · ' + (e.hoogte / 100).toFixed(2) + ' m NAP · ' + diepteOp(e.tijd).toFixed(2) + ' m water op de drempel').join('<br>') + '</div>' +
-    '<div style="margin-top:6px;color:var(--amber)">⚠ Astronomisch getij van Rijkswaterstaat, zonder wind. Wind kan de waterstand decimeters verhogen of verlagen. ' +
-    'De drempeldiepte is een richtwaarde bij gemiddeld laagwater; controleer altijd de actuele kaart en lodingen.</div>';
+  html += '<div style="margin-top:6px;color:var(--muted)">' + a.tij(dag, eind).filter(e => e.water != null).map(e => {
+    const d = g.d + e.water;
+    return (e.type === 'hoog' ? '▲ HW ' : '▼ LW ') + rpUur(e.tijd) + ' · ' + (d >= 0.05 ? f(d) + ' m water in de geul' : 'droog');
+  }).join('<br>') + '<br>Getij: ' + a.detail[0].station + '</div>';
+  const nu = new Date(), tot = a.verwTot;
+  const bron = !tot || dag >= tot || eind <= nu ? 'Astronomisch getij van Rijkswaterstaat, zonder wind. Wind kan de waterstand decimeters verhogen of verlagen; kijk een dag van tevoren opnieuw.'
+    : 'Verwachting van Rijkswaterstaat met wind' + (tot < eind ? ' tot ' + rpUur(tot) + ', daarna astronomisch getij zonder wind' : '') + '.';
+  html += '<div style="margin-top:6px;color:var(--amber)">⚠ ' + bron + ' Diepte uit de dieptestaat van de Wadvaarders' + (g.datum ? ', gelood ' + g.datum : '') + '. Controleer altijd de actuele kaart en betonning.</div>';
   el.innerHTML = kader('var(--border)', html);
 }
+window.addEventListener('load', () => {
+  const dg = document.getElementById('wp-diepgang');
+  if (dg) dg.addEventListener('input', () => { dg.dataset.zelf = '1'; });
+  const sec = document.getElementById('wadplanner-inhoud');
+  if (sec) sec.closest('.sidebar-section').addEventListener('click', () => wpVul());   // diepgang volgt de instellingen
+  setTimeout(wpVul, 2500);
+});
 
 // Scherm wakker houden (Wake Lock). Het slot vervalt als de app naar de achtergrond gaat; daarom opnieuw vragen bij terugkeer.
 let _wakeGewenst = false;
@@ -5306,6 +5329,7 @@ const GETIJ_STATIONS = [
   { code: 'VLIELHVN',  naam: 'Vlieland haven',      lat: 53.297, lon: 5.093, tideId: 'VLIELHVN'  },
   { code: 'DENOVBTN',  naam: 'Den Oever',           lat: 52.932, lon: 5.046, tideId: 'DENOVBTN'  },
   { code: 'EEMSHVN',   naam: 'Eemshaven',           lat: 53.474, lon: 6.822, tideId: 'EEMSHVN'   },
+  { code: 'NIEUWSTZL', naam: 'Nieuwe Statenzijl',   lat: 53.231, lon: 7.208 },
   { code: 'HOLWD',     naam: 'Holwerd',             lat: 53.398, lon: 5.879, tideId: 'HOLWD'     },
   { code: 'NES',       naam: 'Nes (Ameland)',       lat: 53.432, lon: 5.774, tideId: 'NES'       },
   { code: 'SCHIERMNOG',naam: 'Schiermonnikoog',     lat: 53.468, lon: 6.200, tideId: 'SCHIERMNOG'},
@@ -7915,7 +7939,7 @@ function aisSchakel(fn, zet) {
 <script src="zee.js?v=36"></script>
 <script src="enc-ml.js?v=14"></script>
 <script src="brtn.js?v=2"></script>
-<script src="route.js?v=37"></script>
+<script src="route.js?v=38"></script>
 <script src="bediening.js?v=3"></script>
 <script>
 // ---- Wantijen: ondiepste doorgang tussen twee getijdegeulen (bepaald uit de zeekaart-ENC, data/wantijen.json)

@@ -6,7 +6,7 @@
 | 🌊 Stroom en getij | Hoog- en laagwater van Rijkswaterstaat voor een station in de buurt of een station dat je zelf kiest, met stroompijlen. |
 | 💨 Wind | Windpijlen van het weermodel van Open-Meteo, in Beaufort, tot 72 uur vooruit. |
 | 🧭 Routeplanner | Kies start en eind; de app zoekt een route over de vaarwegen, met bruggen, sluizen en te lage doorvaarten. Export als GPX. |
-| 🌊 Wadplanner | Berekent wanneer je een wantij of drempel kunt passeren met jouw diepgang. |
+| 🌊 Wadplanner | Berekent wanneer er in een geul of op een wantij genoeg water staat voor jouw diepgang. |
 | ⚓ Havens | Ruim 900 jachthavens, vaak met marifoonkanaal, diepte en contactgegevens. |
 | 🌉 Bruggen en sluizen | Doorvaarthoogte, breedte, marifoonkanaal en bedieningstijden; in Amsterdam met brugnummer. |
 | ⚠️ Stremmingen | Actuele scheepvaartberichten op de kaart en op je route, met een melding onderweg. |
@@ -253,9 +253,11 @@ De laag "Wantijen (Wadden)" toont de wantijen als oranje ruiten. Tik erop voor d
 
 ### Wadplanner
 
-Vul je diepgang en veiligheidsmarge in, kies het wantij of de drempel en de datum, en tik "Bereken getijvenster". Je ziet wanneer er genoeg water staat. Je kunt de wadplanner ook gebruiken via de dieptestaat van de Wadvaarders.
+Kies een geul of wantij en de datum, en tik "Bereken getijvenster". Je ziet van hoe laat tot hoe laat er genoeg water staat, hoeveel water er bij hoog- en laagwater in de geul staat en van welk getijstation dat komt. De diepgang neemt de WadPlanner over uit de bootinstellingen; diepgang en marge kun je hier aanpassen.
 
-Let op: wind kan de waterstand decimeters verhogen of verlagen, en drempeldieptes zijn richtwaarden. Controleer altijd de actuele kaart en lodingen.
+De WadPlanner rekent met dezelfde gegevens als het vertrekadvies: de gelode dieptes uit de dieptestaat van de Wadvaarders en het getij van Rijkswaterstaat met een tijdverschil per geul. Voor de komende twee dagen telt de windverwachting mee, daarna is het astronomisch getij zonder wind. Geulen zonder bekende plaats (Boschgat bij Ameland en Pieterburenwad) staan niet in de lijst.
+
+Let op: wind kan de waterstand decimeters verhogen of verlagen. Reken een dag van tevoren opnieuw en controleer altijd de actuele kaart en betonning.
 
 ## Boeien, bakens en lichten
 
