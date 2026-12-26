@@ -5366,6 +5366,15 @@ async function getijExtremenUitBestand(code, dag) {
   return reeks.filter(e => e.tijd >= dag && e.tijd < eind);
 }
 
+// ALAT van een station: {cm onder NAP, ca}. Officiële LAT van Rijkswaterstaat; ontbreekt die, dan bij benadering (ca):
+// Nieuwe Statenzijl uit de dieptestaat van de Wadvaarders (Dollard), anders de laagste voorspelde stand
+async function getijAlat(code) {
+  const rk = await getijReeks(code);
+  if (!rk || !rk.length) return null;
+  if (rk.alat != null) return { cm: rk.alat, ca: false };
+  return { cm: code === 'NIEUWSTZL' ? 260 : -Math.min(...rk.map(e => e.hoogte)), ca: true };
+}
+
 // Waterhoogte (cm NAP) op tijdstip t, cosinus-interpolatie tussen hoog- en laagwater
 function getijHoogteOp(reeks, t) {
   for (let i = 0; i < reeks.length - 1; i++) {
@@ -5558,12 +5567,14 @@ async function laadGetijden(lat, lon) {
 
   loadEl.style.display = 'none';
   statEl.style.display = 'block';
-  toonExtremen(extremen, now);
-  toonGetijMoment(station, now, extremen);
+  const alat = await getijAlat(station.code).catch(() => null);
+  if (nr !== _getijNr) return;
+  toonExtremen(extremen, now, alat);
+  toonGetijMoment(station, now, extremen, alat);
 }
 
 // Waterstand op het gekozen moment boven de lijst: "Om 13:23 (di): +45 cm NAP, opkomend · HW over 1u10"
-async function toonGetijMoment(station, t, extremen) {
+async function toonGetijMoment(station, t, extremen, alat) {
   const listEl = document.getElementById('getij-lijst');
   if (!listEl) return;
   let h = null, bron = 'astronomisch';
@@ -5582,8 +5593,8 @@ async function toonGetijMoment(station, t, extremen) {
   const div = document.createElement('div');
   div.id = 'getij-moment';
   div.style.cssText = 'margin:0 0 8px;padding:7px 10px;border-radius:8px;background:rgba(0,200,200,.10);border:1px solid rgba(0,200,200,.35);font-size:12px;color:var(--white)';
-  div.innerHTML = `<b>${kop}</b>: ${h != null ? (h >= 0 ? '+' : '') + Math.round(h) + ' cm NAP' : 'waterstand onbekend'}${richting ? ', ' + richting : ''}${duur}` +
-    `<div style="font-size:10px;opacity:.75;margin-top:2px">${station.naam} · ${bron}</div>`;
+  div.innerHTML = `<b>${kop}</b>: ${h != null ? (h >= 0 ? '+' : '') + Math.round(h) + ' cm NAP' + (alat ? ` (${alat.ca ? 'ca. ' : ''}${h + alat.cm >= 0 ? '+' : ''}${Math.round(h + alat.cm)} cm ALAT)` : '') : 'waterstand onbekend'}${richting ? ', ' + richting : ''}${duur}` +
+    `<div style="font-size:10px;opacity:.75;margin-top:2px">${station.naam} · ${bron}${alat ? ` · ALAT = NAP −${(alat.cm / 100).toFixed(2).replace('.', ',')} m${alat.ca ? ' (ca.)' : ''}` : ''}</div>`;
   const oud = document.getElementById('getij-moment'); if (oud) oud.remove();
   listEl.insertBefore(div, listEl.firstChild);
 }
@@ -5641,7 +5652,8 @@ function toonAstronomischGetij(station, now) {
   toonExtremen(berekenAstronomischGetij(station, now), now);
 }
 
-function toonExtremen(extremen, now) {
+function toonExtremen(extremen, now, alat) {
+  const m = cm => (cm < 0 ? '−' : '+') + Math.abs(cm / 100).toFixed(2).replace('.', ',') + ' m';
   const listEl = document.getElementById('getij-lijst');
   if (!extremen.length) {
     listEl.innerHTML = '<div class="empty-msg">Geen getijdata beschikbaar</div>';
@@ -5659,7 +5671,7 @@ function toonExtremen(extremen, now) {
     const overStr = isVoorbij
       ? `${uur > 0 ? uur + 'u ' : ''}${min}m geleden`
       : `over ${uur > 0 ? uur + 'u ' : ''}${min}m`;
-    const hoogteStr = e.hoogte !== null ? `${(e.hoogte / 100).toFixed(2)}m NAP` : '';
+    const hoogteStr = e.hoogte !== null ? m(e.hoogte) + ' NAP' + (alat ? '<br>' + (alat.ca ? 'ca. ' : '') + m(e.hoogte + alat.cm) + ' ALAT' : '') : '';
 
     return `<div class="getij-item ${e.type}" style="${isVoorbij ? 'opacity:0.5' : ''}">
       <div>

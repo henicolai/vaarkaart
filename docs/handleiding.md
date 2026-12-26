@@ -405,7 +405,7 @@ Op enkele meetpunten zijn de stroompijlen echte metingen. Elders is het een scha
 
 Met de knoppen ◀ ▶ en Nu, of met de tijdschuif, kijk je tot 12 uur terug of 48 uur vooruit. De stroompijlen, de stroom bij jou, de windpijlen, de getijlijst en de dieptes op de Waddenkaart gaan mee naar dat uur. Dat laatste werkt als "Dieptes met actuele waterstand" aan staat. De stroom vooruit is berekend uit de hoog- en laagwatertijden.
 
-Boven de getijlijst staat de waterstand op dat moment, bijvoorbeeld "Om 13:39 (di 22 dec): −67 cm NAP, afgaand · LW over 1u05". De lijst toont hoog- en laagwater van die dag. De statusbalk bovenin blijft op het huidige moment.
+Boven de getijlijst staat de waterstand op dat moment, bijvoorbeeld "Om 13:39 (di 22 dec): −67 cm NAP (+67 cm ALAT), afgaand · LW over 1u05". De lijst toont hoog- en laagwater van die dag, ook ten opzichte van NAP en ALAT. De ALAT-hoogte tel je op bij de diepte op de Waddenkaart. Staat er "ca." bij, dan heeft het station geen officiële ALAT en is die benaderd. De statusbalk bovenin blijft op het huidige moment.
 
 ### Wind
 
