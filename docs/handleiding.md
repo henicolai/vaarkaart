@@ -735,6 +735,7 @@ Handige sites voor onderweg en bij de voorbereiding.
 ### Regels
 
 - [Binnenvaartpolitiereglement (BPR)](https://wetten.overheid.nl/BWBR0003628/): de volledige, geldende tekst op wetten.overheid.nl
+- [Varen doe je Samen!](https://www.varendoejesamen.nl/): veilig varen tussen de beroepsvaart, met kaarten en adviesroutes voor drukke knooppunten
 
 ### Vaarwegen en waterstanden
 
