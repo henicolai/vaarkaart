@@ -29,6 +29,7 @@ STATIONS = {  # code in VaarKaart -> (RWS-locatiecode, naam)
     'HOLWD':      (['holwerd.veersteiger', 'holwerd'], 'Holwerd'),
     'NES':        (['ameland.nes', 'nes'], 'Nes (Ameland)'),
     'SCHIERMNOG': (['schiermonnikoog.waddenzee', 'schiermonnikoog'], 'Schiermonnikoog'),
+    'NIEUWSTZL':  (['nieuwestatenzijl.dollard', 'nieuwestatenzijl', 'nieuwe.statenzijl', 'nieuwestatenzijl.buiten'], 'Nieuwe Statenzijl'),
     # Zeeland (codes van waterinfo.rws.nl, Astronomisch getij). Lukt ophalen niet, dan vult vul_aan() ze aan.
     'TERNZN':       ('terneuzen', 'Terneuzen'),
     'HANSWT':       ('hansweert', 'Hansweert'),

@@ -11,6 +11,7 @@ STATIONS = {   # zelfde codes als data/getij.json
     'NES': 'ameland.nes', 'HOLWD': 'holwerd.veersteiger', 'LAUWOG': 'lauwersoog.waddenzee',
     'SCHIERMNOG': 'schiermonnikoog.waddenzee', 'HUIBGT': 'huibertgat', 'DELFZL': 'delfzijl',
     'IJMDBTHVN': 'ijmuiden.buitenhaven', 'DENOVBTN': 'denoever.waddenzee.voorhaven', 'EEMSHVN': 'eemshaven.waddenzee',
+    'NIEUWSTZL': ['nieuwestatenzijl.dollard', 'nieuwestatenzijl', 'nieuwe.statenzijl', 'nieuwestatenzijl.buiten'],   # de eerste die werkt telt
 }
 VARIANTEN = [  # mogelijke metadata voor de verwachting
     {'Compartiment': {'Code': 'OW'}, 'Grootheid': {'Code': 'WATHTEVERWACHT'}},
@@ -45,10 +46,14 @@ def main():
     meta = {'Compartiment': {'Code': 'OW'}, 'Grootheid': {'Code': 'WATHTE'}}
     ruw = {}
     for code, loc in STATIONS.items():
-        try:
-            d = haal(loc, meta, van, tot)
-        except Exception as e:  # noqa
-            print('  geen', code, e); continue
+        d = None
+        for lc in (loc if isinstance(loc, list) else [loc]):
+            try:
+                d = haal(lc, meta, van, tot)
+                if d.get('WaarnemingenLijst'): STATIONS[code] = lc; break
+            except Exception as e:  # noqa
+                print('  geen', code, lc, e)
+        if not d: continue
         st = {'lat': None, 'lon': None}
         for w in d.get('WaarnemingenLijst', []):
             am = w.get('AquoMetadata', {})
