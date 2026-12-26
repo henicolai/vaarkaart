@@ -13,6 +13,9 @@ STATIONS = {   # zelfde codes als data/getij.json
     'IJMDBTHVN': 'ijmuiden.buitenhaven', 'DENOVBTN': 'denoever.waddenzee.voorhaven', 'EEMSHVN': 'eemshaven.waddenzee',
     'NIEUWSTZL': ['nieuwestatenzijl.dollard', 'nieuwestatenzijl', 'nieuwe.statenzijl', 'nieuwestatenzijl.buiten'],   # de eerste die werkt telt
 }
+# De verwachting van RWS zakt hier nooit onder NAP +25 cm (het model valt er droog; laagwater is NAP -1,2 m): eigen verwachting niet
+# gebruiken, wel het astronomische getij met de opzet van het genoemde station
+EIGEN_NIET = {'NIEUWSTZL': 'DELFZL'}
 VARIANTEN = [  # mogelijke metadata voor de verwachting
     {'Compartiment': {'Code': 'OW'}, 'Grootheid': {'Code': 'WATHTEVERWACHT'}},
     {'Compartiment': {'Code': 'OW'}, 'Grootheid': {'Code': 'WATHTE'}, 'ProcesType': 'verwachting'},
@@ -65,14 +68,14 @@ def main():
             lc = w.get('Locatie', {}); st['lat'], st['lon'] = lc.get('Lat'), lc.get('Lon')
         ruw[code] = st
         print(code, {k: len(v) for k, v in st.items() if isinstance(v, list)})
-    met = {c: s for c, s in ruw.items() if len(s.get('verwachting', [])) > 24 and len(s.get('astronomisch', [])) > 24}
+    met = {c: s for c, s in ruw.items() if c not in EIGEN_NIET and len(s.get('verwachting', [])) > 24 and len(s.get('astronomisch', [])) > 24}
     for code, st in ruw.items():
         if code in met:
             pts = [p for p in st['verwachting'] if p[0] >= nu.timestamp() // 60 - 60]
             uit['stations'][code] = {'rws': STATIONS[code], 'reeks': pts}
         elif len(st.get('astronomisch', [])) > 24 and met and st['lat'] is not None:
             # geen eigen verwachting: opzet van het dichtstbijzijnde station erbij optellen
-            b = min(met, key=lambda c: (met[c]['lat'] - st['lat']) ** 2 + ((met[c]['lon'] - st['lon']) * 0.6) ** 2)
+            b = EIGEN_NIET[code] if EIGEN_NIET.get(code) in met else min(met, key=lambda c: (met[c]['lat'] - st['lat']) ** 2 + ((met[c]['lon'] - st['lon']) * 0.6) ** 2)
             astro_b = dict(met[b]['astronomisch']); verw_b = met[b]['verwachting']
             opzet = {t: v - astro_b[t] for t, v in verw_b if t in astro_b}
             pts = [(t, v + opzet[t]) for t, v in st['astronomisch'] if t in opzet and t >= nu.timestamp() // 60 - 60]
