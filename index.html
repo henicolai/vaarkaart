@@ -7,26 +7,57 @@
 #vkgate h1{margin:0 0 6px;font-size:1.5rem;color:#0e2236}#vkgate p{margin:0 0 16px;color:#5b6b7a;font-size:.95rem}
 #vkgate input{background:#fff;color:#1b2733;width:100%;box-sizing:border-box;font-size:1.1rem;padding:12px;border:1px solid #c9d4de;border-radius:10px;margin-bottom:12px}
 #vkgate button{width:100%;font-size:1.05rem;padding:12px;border:0;border-radius:10px;background:#1d4466;color:#fff;font-weight:600}
-#vkgate .fout{color:#b42318;font-size:.9rem;margin:10px 0 0;min-height:1.2em}</style>
+#vkgate .fout{color:#b42318;font-size:.9rem;margin:10px 0 0;min-height:1.2em}
+#vkgate .klein{font-size:.78rem;margin:12px 0 0}
+#vkgate button:disabled{opacity:.6}</style>
 <script>
-/* Toegangsscherm (drempel, geen echte beveiliging) */
+/* Toegangsscherm (drempel, geen echte beveiliging): eerst wachtwoord, daarna eenmalig registreren met naam en e-mail */
 (function(){
   var H = "b01004fdecf21502b1c61a4feecb1c1410d675f3c79d33a6cdadeb2973857276";
-  try { if (localStorage.getItem("vk-toegang") === H) return; } catch (e) {}
+  var REG_URL = "https://script.google.com/macros/s/AKfycbwjBDtXXiFOqD_O86aEmgb_NZrX2nbT4_6672dSOMAK7sXdSR2RVIhE5c6RUFbYXLfc/exec";
+  var ww = false, reg = false;
+  try { ww = localStorage.getItem("vk-toegang") === H; reg = !!localStorage.getItem("vk-registratie"); } catch (e) {}
+  if (ww && reg) return;
   document.documentElement.classList.add("vk-dicht");
   function hex(b){ return Array.prototype.map.call(new Uint8Array(b), function(x){ return ("0" + x.toString(16)).slice(-2); }).join(""); }
-  document.addEventListener("DOMContentLoaded", function(){
-    var g = document.createElement("div"); g.id = "vkgate";
+  function wachtwoord(g){
     g.innerHTML = '<form autocomplete="off"><h1>VaarKaart</h1><p>Voer het wachtwoord in</p><input type="password" id="vkww" placeholder="Wachtwoord" autofocus><button type="submit">Openen</button><div class="fout" id="vkfout"></div></form>';
-    document.body.appendChild(g);
     g.querySelector("form").addEventListener("submit", function(ev){
       ev.preventDefault();
       var w = document.getElementById("vkww").value.trim().toLowerCase();
       crypto.subtle.digest("SHA-256", new TextEncoder().encode(w)).then(function(b){
-        if (hex(b) === H) { try { localStorage.setItem("vk-toegang", H); } catch (e) {} location.reload(); }
+        if (hex(b) === H) { try { localStorage.setItem("vk-toegang", H); } catch (e) {} if (reg) location.reload(); else registreren(g); }
         else { document.getElementById("vkfout").textContent = "Onjuist wachtwoord"; }
       });
     });
+  }
+  function registreren(g){
+    g.innerHTML = '<form autocomplete="on"><h1>VaarKaart</h1><p>Registreer je eenmalig om VaarKaart te gebruiken.</p>' +
+      '<input type="text" id="vknaam" name="name" autocomplete="name" placeholder="Naam" autofocus>' +
+      '<input type="email" id="vkmail" name="email" autocomplete="email" placeholder="E-mailadres">' +
+      '<button type="submit" id="vkknop">Registreren</button><div class="fout" id="vkfout"></div>' +
+      '<p class="klein">Je gegevens worden alleen gebruikt om je op de hoogte te houden van VaarKaart.</p></form>';
+    g.querySelector("form").addEventListener("submit", function(ev){
+      ev.preventDefault();
+      var naam = document.getElementById("vknaam").value.trim(), mail = document.getElementById("vkmail").value.trim();
+      var fout = document.getElementById("vkfout"), knop = document.getElementById("vkknop");
+      if (naam.length < 2) { fout.textContent = "Vul je naam in"; return; }
+      if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(mail)) { fout.textContent = "Vul een geldig e-mailadres in"; return; }
+      var id = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+      knop.disabled = true; knop.textContent = "Bezig…"; fout.textContent = "";
+      fetch(REG_URL, { method: "POST", body: JSON.stringify({ naam: naam, email: mail, apparaat: navigator.userAgent.slice(0, 180), id: id }) })
+        .then(function(r){ return r.json(); })
+        .then(function(r){
+          if (r && r.ok) { try { localStorage.setItem("vk-registratie", JSON.stringify({ naam: naam, email: mail, id: id, t: Date.now() })); } catch (e) {} location.reload(); }
+          else { fout.textContent = (r && r.fout) || "Registreren mislukt"; knop.disabled = false; knop.textContent = "Registreren"; }
+        })
+        .catch(function(){ fout.textContent = "Geen verbinding. Probeer het opnieuw zodra je internet hebt."; knop.disabled = false; knop.textContent = "Registreren"; });
+    });
+  }
+  document.addEventListener("DOMContentLoaded", function(){
+    var g = document.createElement("div"); g.id = "vkgate";
+    document.body.appendChild(g);
+    if (ww) registreren(g); else wachtwoord(g);
   });
 })();
 </script>
