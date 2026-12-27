@@ -834,6 +834,10 @@
           Tik op de kaart om het punt te zetten
         </div>
 
+        <div style="display:flex;gap:4px;margin-bottom:8px;">
+          <button class="btn btn-ghost rp-undo" onclick="rpOngedaan()" disabled style="flex:1;font-size:12px;padding:6px;" title="Laatste wijziging van de route terugdraaien (Ctrl+Z)">↶ Ongedaan</button>
+          <button class="btn btn-ghost rp-redo" onclick="rpOpnieuw()" disabled style="flex:1;font-size:12px;padding:6px;" title="Teruggedraaide wijziging weer uitvoeren (Ctrl+Y)">↷ Opnieuw</button>
+        </div>
         <!-- Punt invoer -->
         <div style="display:grid;grid-template-columns:auto 1fr auto;gap:4px;align-items:center;margin-bottom:4px;">
           <span style="font-size:11px;color:var(--teal);">🟢 Van</span>
@@ -1559,6 +1563,7 @@
   <!-- MAP -->
   <div id="map" style="position:relative;">
     <button class="sidebar-toggle" id="sidebar-toggle" onclick="toggleSidebar()">◀ Menu</button>
+    <button id="rp-undo-kaart" onclick="rpOngedaan()" title="Laatste wijziging van de route ongedaan maken" aria-label="Ongedaan maken" style="display:none;position:absolute;left:10px;top:58px;z-index:1000;width:42px;height:42px;border-radius:8px;background:rgba(10,22,40,.92);border:1px solid var(--teal);color:var(--teal);font-size:22px;line-height:1;cursor:pointer;">↶</button>
     <div class="speed-badge">
       <div class="speed-num" id="speed-num">0.0</div>
       <div class="speed-unit" id="speed-unit">KN</div>
@@ -3017,6 +3022,7 @@ function rpZoekKies(i) {
 }
 
 function rpZetPunt(modus, lat, lon, naam) {
+  rpMerk();
   const kleur = modus === 'start' ? '#34d399' : '#e84545';
   const icon = L.divIcon({
     className: '',
@@ -3058,7 +3064,53 @@ function rpVoegTussenToe() {
   }
 }
 
+// ── ONGEDAAN MAKEN EN OPNIEUW (route) ─────────────────────
+// Elke wijziging van start, eind en tussenpunten komt langs rpMerk(); wijzigingen in één handeling tellen als één stap.
+let _rpStaat = { s: null, e: null, t: [], g: null, m: '' }, _rpTerug = [], _rpVooruit = [], _rpMerkTimer = null, _rpMerkStop = 0;
+const _rpZelfde = (a, b) => JSON.stringify([a.s, a.e, a.t]) === JSON.stringify([b.s, b.e, b.t]);
+function rpStaatNu() {
+  const k = p => p ? { lat: p.lat, lon: p.lon, naam: p.naam || '' } : null, m = document.getElementById('rp-gpx-status');
+  return { s: k(rpStart), e: k(rpEind), t: rpTussen.map(k), g: rpGpxLijn ? rpGpxLijn.getLatLngs().map(q => [q.lat, q.lng]) : null, m: rpGpxLijn && m ? m.innerHTML : '' };
+}
+function rpMerk() { clearTimeout(_rpMerkTimer); _rpMerkTimer = setTimeout(rpMerkNu, 0); }
+function rpMerkNu() {
+  clearTimeout(_rpMerkTimer);
+  if (_rpMerkStop && _rpMerkStop === _rpGpxNr) return;       // GPX-import nog bezig
+  const nu = rpStaatNu();
+  if (!_rpZelfde(nu, _rpStaat)) { _rpTerug.push(_rpStaat); if (_rpTerug.length > 50) _rpTerug.shift(); _rpVooruit = []; }
+  _rpStaat = nu; rpUndoKnoppen();
+}
+function rpUndoKnoppen() {
+  document.querySelectorAll('.rp-undo').forEach(b => { b.disabled = !_rpTerug.length; b.style.opacity = _rpTerug.length ? '' : '.4'; });
+  document.querySelectorAll('.rp-redo').forEach(b => { b.disabled = !_rpVooruit.length; b.style.opacity = _rpVooruit.length ? '' : '.4'; });
+  const k = document.getElementById('rp-undo-kaart'); if (k) k.style.display = _rpTerug.length ? 'block' : 'none';
+}
+function rpZetStaat(z) {
+  map.closePopup(); rpWis(); _rpMerkStop = 0;
+  if (z.g) { rpGpxLijn = L.polyline(z.g, { color: '#22d3ee', weight: 2, opacity: 0.9, dashArray: '4,6', interactive: false }).addTo(map); rpGpxMeld(z.m); }
+  z.t.forEach(p => rpTussen.push(rpMaakTussen(p.lat, p.lon, p.naam)));
+  rpRenderTussenLijst();
+  if (z.s) rpZetPunt('start', z.s.lat, z.s.lon, z.s.naam);
+  if (z.e) rpZetPunt('eind', z.e.lat, z.e.lon, z.e.naam);
+  _rpStaat = rpStaatNu(); rpUndoKnoppen();
+}
+function rpOngedaan() {
+  rpMerkNu(); if (!_rpTerug.length) return;
+  const z = _rpTerug.pop(); _rpVooruit.push(_rpStaat); rpZetStaat(z); notify('↶ Wijziging van de route ongedaan gemaakt');
+}
+function rpOpnieuw() {
+  rpMerkNu(); if (!_rpVooruit.length) return;
+  const z = _rpVooruit.pop(); _rpTerug.push(_rpStaat); rpZetStaat(z); notify('↷ Wijziging van de route weer uitgevoerd');
+}
+document.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '')) return;
+  const k = e.key.toLowerCase();
+  if (k === 'z' && !e.shiftKey && _rpTerug.length) { e.preventDefault(); rpOngedaan(); }
+  else if ((k === 'y' || (k === 'z' && e.shiftKey)) && _rpVooruit.length) { e.preventDefault(); rpOpnieuw(); }
+});
+
 function rpRenderTussenLijst() {
+  rpMerk();
   document.getElementById('rp-tussen-lijst').innerHTML = rpTussen.map((p, i) => `
     <div style="display:flex;align-items:center;gap:6px;padding:4px 8px;
       background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:5px;">
@@ -3218,12 +3270,12 @@ async function rpGpxNeem(i) {
   while (idx.length - 2 > RP_GPX_MAX) { tol *= 1.3; idx = rpDunUit(p, tol); }
   const nm = x => x.naam && !/^(wp|wpt|rp|punt)?\s*[-_]?\d*$/i.test(x.naam) ? x.naam : formatCoord(x.lat, x.lon);
   rpWis();
-  const nr = _rpGpxNr;
+  const nr = _rpMerkStop = _rpGpxNr;
   rpGpxMeld('⏳ Route uit het bestand volgen…');
   const wp = await rpGpxVolg(p, idx, nr);
   if (!wp || nr !== _rpGpxNr) return;
   const a = p[0], z = p[p.length - 1], tussen = wp.slice(1, -1);
-  rpWis(); _rpGpxNr = nr;
+  rpWis(); _rpGpxNr = nr; _rpMerkStop = 0;
   rpGpxLijn = L.polyline(p.map(x => [x.lat, x.lon]), { color: '#22d3ee', weight: 2, opacity: 0.9, dashArray: '4,6', interactive: false }).addTo(map);
   rpZetPunt('start', a.lat, a.lon, nm(a));
   tussen.forEach(x => rpTussen.push(rpMaakTussen(x.lat, x.lon, nm(x))));
@@ -3872,6 +3924,7 @@ function rpTekenRecht(punten, melding) {
 }
 
 function rpWis() {
+  rpMerk();
   if (rpGpxLijn) { map.removeLayer(rpGpxLijn); rpGpxLijn = null; }
   _rpGpxNr++; rpGpxMeld('');
   rpWisLijnen(); rpRouteTeller++;

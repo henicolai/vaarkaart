@@ -448,6 +448,10 @@ Met tussenpunten dwing je de route langs een bepaalde plek. Je kunt de route ook
 
 De route wordt daarna opnieuw berekend. Tussenpunten zelf kun je ook verslepen, en via hun popup verwijderen.
 
+### Ongedaan maken
+
+Met **↶ Ongedaan** draai je de laatste wijziging van de route terug: een punt gezet, versleept of verwijderd, een GPX geïmporteerd of de route gewist. **↷ Opnieuw** voert de teruggedraaide wijziging weer uit. Je kunt tot 50 stappen terug, zolang de app open blijft. Op de kaart staat linksboven ook een knop ↶ zodra er iets terug te draaien is. Op een computer werken Ctrl+Z en Ctrl+Y.
+
 ### Opslaan en laden
 
 Met **💾 Opslaan** bewaar je de geplande route op dit apparaat, met start, tussenpunten en bestemming. Je vindt hem terug bij ⏺ Opnemen → Bewaarde tochten, met een 🧭.
