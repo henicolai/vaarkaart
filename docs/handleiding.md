@@ -539,7 +539,9 @@ Tussen Vlissingen of Breskens en Terneuzen gaat de route **onderlangs**, door he
 
 Kan de route niet bij laagwater (ALAT), dan zegt de app hoeveel getij je minstens nodig hebt. Het ondiepste punt staat op de kaart als blauwe stip met een kleine *d*.
 
-De routelijn wordt **rood** op de stukken waar bij de gekozen vertrektijd te weinig water staat op het moment dat je er langskomt. Kies je een andere vertrektijd, dan verandert het rood mee. Is de hele lijn oranje, dan is er volgens de kaart en het getij overal genoeg water voor je diepgang plus 0,30 m. Dit geldt voor open water uit de zeekaart; op binnenwater kent de routeplanner de diepte niet en blijft de lijn oranje.
+De routelijn wordt **rood** op de stukken waar bij de gekozen vertrektijd te weinig water staat op het moment dat je er langskomt. Kies je een andere vertrektijd, dan verandert het rood mee. Een stuk is **geel** als het er nu te ondiep is, maar er wel genoeg water staat op het moment dat je er langskomt. Daar ben je dus van het getij afhankelijk. Nu is het moment van de dieptes op de kaart: verschuif je bij Getij de tijd, dan verandert het geel mee.
+
+Is de hele lijn oranje, dan is er volgens de kaart en het getij overal genoeg water voor je diepgang plus 0,30 m. Dit geldt voor open water uit de zeekaart; op binnenwater kent de routeplanner de diepte niet en blijft de lijn oranje.
 
 Onder de route staat dan een getij-advies. Met de vertrektijd en je kruissnelheid rekent de app uit:
 

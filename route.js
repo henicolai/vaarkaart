@@ -700,7 +700,8 @@
       // detail bij het gekozen vertrek
       var detail = getij.map(function (g) {
         var t = r.tijdOp ? r.tijdOp(vertrek, g.k.s) : new Date(vertrek.getTime() + g.k.s / vMs * 1000), n = niveau(g, t);
-        return { k: g.k, p: g.k.p, diepte: g.k.diepte, nodig: g.k.tekort, tijd: t, water: n, ok: n != null && n >= g.k.tekort, station: g.stNamen };
+        return { k: g.k, p: g.k.p, diepte: g.k.diepte, nodig: g.k.tekort, tijd: t, water: n, ok: n != null && n >= g.k.tekort, station: g.stNamen,
+          nuOk: r.nu ? (function (q) { return q == null || q >= g.k.tekort; })(niveau(g, r.nu)) : true };   // r.nu: het moment van de dieptes op de kaart
       }).sort(function (a, b) { return (a.water - a.nodig) - (b.water - b.nodig); });
       // hoog- en laagwater bij de eerste plek, met het tijdverschil van die geul: [{type, tijd, water (m boven ALAT)}]
       function tij(van, tot) {

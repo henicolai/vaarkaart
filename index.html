@@ -3338,13 +3338,16 @@ function rpWisLijnen() {
   rpRouteGeom = null;
 }
 function rpWisRood() { if (rpRoodLaag) { map.removeLayer(rpRoodLaag); rpRoodLaag = null; } }
-// Stukken van de routelijn rood waar bij het gekozen vertrek te weinig water staat op het moment dat je er langskomt.
-// Zelfde uitkomst als het getij-advies; zonder getijgegevens of getij: rood als het er bij laagwater (ALAT) te ondiep is.
+// Stukken van de routelijn kleuren. Rood: bij het gekozen vertrek te weinig water op het moment dat je er langskomt (zelfde uitkomst
+// als het getij-advies; zonder getijgegevens of getij: te ondiep bij laagwater). Geel: dan wel genoeg water, maar nu te ondiep.
+// "Nu" is het moment van de dieptes op de kaart: de huidige tijd, of de tijd die bij Getij is gekozen.
+function rpKaartMoment() { let u = 0; try { if (typeof stroomUurOffset === 'number') u = stroomUurOffset; } catch (e) {} return new Date(Date.now() + u * 3600000); }
 function rpTekenRood(r, a) {
   rpWisRood();
-  if (!r || rpRouteGeom !== r.lijn || !r.kritiek || !r.kritiek.length) return 0;
+  if (!r || rpRouteGeom !== r.lijn || !r.kritiek || !r.kritiek.length) return null;
+  const geel = a ? a.detail.filter(d => d.ok && !d.nuOk).map(d => d.k) : [];
   const slecht = a ? a.detail.filter(d => !d.ok).map(d => d.k).concat(a.nietGetij || [], a.geenStation || []) : r.kritiek;
-  if (!slecht.length) return 0;
+  if (!slecht.length && !geel.length) return null;
   const L0 = r.lijn, cum = [0];
   for (let i = 1; i < L0.length; i++) cum.push(cum[i - 1] + haversine(L0[i - 1][0], L0[i - 1][1], L0[i][0], L0[i][1]));
   const tot = cum[cum.length - 1], schaal = r.afstand ? tot / r.afstand : 1;
@@ -3359,22 +3362,46 @@ function rpTekenRood(r, a) {
     }
     return uit;
   };
-  const stuk = slecht.map(k => {
+  const stukken = lijst => {
+  const stuk = lijst.map(k => {
     if (k.p0) { const x = opLijn(k.p0, k.s0 * schaal), y = opLijn(k.p1, k.s1 * schaal); return [Math.min(x, y) - 50, Math.max(x, y) + 50]; }
     const x = opLijn(k.p, k.s * schaal); return [x - 300, x + 300];   // geul uit de dieptestaat: alleen de plek is bekend
   }).map(x => [Math.max(0, x[0]), Math.min(tot, x[1])]).sort((x, y) => x[0] - y[0]);
   const samen = [];
   stuk.forEach(x => { const l = samen[samen.length - 1]; if (l && x[0] <= l[1] + 100) l[1] = Math.max(l[1], x[1]); else samen.push(x); });
+  return samen;
+  };
+  const rood = stukken(slecht);
+  let gl = stukken(geel);
+  rood.forEach(([x, y]) => { gl = gl.flatMap(([p, q]) => q <= x || p >= y ? [[p, q]] : [[p, x], [y, q]].filter(z => z[1] - z[0] > 20)); });   // rood gaat voor
   const punt = s => { let i = 1; while (i < L0.length - 1 && cum[i] < s) i++; const d = cum[i] - cum[i - 1], t = d ? (s - cum[i - 1]) / d : 0; return [L0[i - 1][0] + t * (L0[i][0] - L0[i - 1][0]), L0[i - 1][1] + t * (L0[i][1] - L0[i - 1][1])]; };
   rpRoodLaag = L.layerGroup().addTo(map);
-  samen.forEach(([x, y]) => {
+  const teken = (lijst, kleur, rand) => lijst.forEach(([x, y]) => {
     const pt = [punt(x)]; for (let i = 0; i < L0.length; i++) if (cum[i] > x && cum[i] < y) pt.push(L0[i]); pt.push(punt(y));
-    L.polyline(pt, { color: '#ffffff', weight: 9, opacity: 0.9, interactive: false }).addTo(rpRoodLaag);
-    L.polyline(pt, { color: '#e01e1e', weight: 6, opacity: 1, interactive: false }).addTo(rpRoodLaag);
+    L.polyline(pt, { color: rand, weight: 9, opacity: 0.9, interactive: false }).addTo(rpRoodLaag);
+    L.polyline(pt, { color: kleur, weight: 6, opacity: 1, interactive: false }).addTo(rpRoodLaag);
   });
-  rpRoodLaag._m = samen.reduce((q, x) => q + x[1] - x[0], 0);
-  return rpRoodLaag._m;
+  teken(gl, '#fff200', '#3a3a00'); teken(rood, '#e01e1e', '#ffffff');
+  const som = l => l.reduce((q, x) => q + x[1] - x[0], 0);
+  rpRoodLaag._m = som(rood); rpRoodLaag._g = som(gl);
+  return { rood: rpRoodLaag._m, geel: rpRoodLaag._g };
 }
+function rpKleurUitleg(k) {
+  const el = document.getElementById('rp-kleuren'); if (!el) return;
+  const eh = instellingen.afstand === 'nm' ? 'NM' : 'km', u = Math.abs(rpKaartMoment() - Date.now()) > 60000;
+  const rij = (kleur, rand, t, m) => `<div style="margin-top:3px;"><span style="display:inline-block;width:22px;height:5px;background:${kleur};border:1px solid ${rand};border-radius:3px;vertical-align:middle"></span> ${t} (${formatAfstand(m)} ${eh}).</div>`;
+  el.innerHTML = !k ? '' : (k.rood ? rij('#e01e1e', '#fff', 'Rood op de kaart: te ondiep als je er langskomt', k.rood) : '') +
+    (k.geel ? rij('#fff200', '#3a3a00', `Geel op de kaart: ${u ? rpTijd(rpKaartMoment()) : 'nu'} te ondiep, wel genoeg water als je er langskomt`, k.geel) : '');
+}
+// geel bijwerken als de tijd verschuift (elke 5 minuten, en met de uurknoppen van het tabblad Getij)
+async function rpKleurBij() {
+  const r = rpLaatsteRoute, nr = _rpAdviesNr;
+  if (!r || rpRouteGeom !== r.lijn || !r.kritiek || !r.kritiek.length || typeof vrGetijAdvies !== 'function') return;
+  const nu = rpKaartMoment(), a = await vrGetijAdvies(Object.assign({}, r, { nu, uren: 1 }), rpVertrekWaarde()).catch(() => null);
+  if (!a || r !== rpLaatsteRoute || nr !== _rpAdviesNr || Math.abs(rpKaartMoment() - nu) > 60000) return;
+  rpKleurUitleg(rpTekenRood(r, a));
+}
+setInterval(() => { if (!document.hidden) rpKleurBij(); }, 5 * 60000);
 // Lijst van boeien en bakens langs de berekende route
 async function rpToonBetonning(r, nr) {
   let lijst;
@@ -3868,9 +3895,9 @@ async function rpToonGetijAdvies() {
   if (!r.kritiek || !r.kritiek.length) { rpWisRood(); el.innerHTML = ''; return; }
   const vertrek = rpVertrekWaarde();
   el.innerHTML = '<div style="color:var(--muted)">Getij-advies berekenen…</div>';
-  const a = await vrGetijAdvies(r, vertrek);
+  const a = await vrGetijAdvies(Object.assign({}, r, { nu: rpKaartMoment() }), vertrek);
   if (r !== rpLaatsteRoute || nr !== _rpAdviesNr) return;
-  const rood = rpTekenRood(r, a);
+  const kleuren = rpTekenRood(r, a);
   if (!a) { el.innerHTML = '<div style="color:var(--muted)">Geen getijgegevens beschikbaar voor het advies.</div>'; return; }
   let h = '<div style="margin-top:6px;padding:6px 8px;border:1px solid rgba(245,166,35,0.35);border-radius:6px;">';
   h += `<div><b>⏱ Getij-advies</b> <span style="color:var(--muted)">(${bootSnelTxt(r.boot.kn)}, ${r.boot.diepgang.toFixed(2)} m + 0,30 m)</span></div>`;
@@ -3882,7 +3909,7 @@ async function rpToonGetijAdvies() {
     h += `<div style="color:var(--danger);margin-top:3px;">In de komende 36 uur staat er bij deze snelheid nergens genoeg water op alle ondiepe stukken. Probeer een andere route, of hogere snelheid of tussenpunten.</div>`;
   }
   if (!(a.geenStation && a.geenStation.length)) h += `<div style="margin-top:3px;">Bij vertrek <b>${rpTijd(vertrek)}</b>: ${a.okNu ? '<span style="color:var(--teal)">✓ overal genoeg water</span>' : '<span style="color:var(--danger)">✗ te weinig water op een of meer plekken</span>'}</div>`;
-  if (rood) h += `<div style="margin-top:3px;"><span style="display:inline-block;width:22px;height:5px;background:#e01e1e;border:1px solid #fff;border-radius:3px;vertical-align:middle"></span> Rood op de kaart: te ondiep als je er langskomt (${formatAfstand(rood)} ${instellingen.afstand === 'nm' ? 'NM' : 'km'}).</div>`;
+  h += '<div id="rp-kleuren"></div>';
   const toon = a.detail.slice(0, 4);
   if (toon.length) {
     h += '<div style="margin-top:3px;color:var(--muted);font-size:10px;">Ondiepste stukken bij dit vertrek:</div>';
@@ -3898,6 +3925,7 @@ async function rpToonGetijAdvies() {
     ' Bij geulen uit de dieptestaat rekent de app met de ALAT van Nautin; elders met de officiële LAT van het getijstation.</div>';
   h += '</div>';
   el.innerHTML = h;
+  rpKleurUitleg(kleuren);
 }
 function rpTekenRecht(punten, melding) {
   rpWisLijnen();
@@ -6030,6 +6058,7 @@ function stroomUurStap(stap) {
   stroomUurOffset = Math.max(-12, Math.min(48, stroomUurOffset + stap));
   updateStroomUurLabel();
   if (stroomActief) laadStroomPijlen();
+  rpKleurBij();
   if (typeof iencGetijTijd === 'function') iencGetijTijd();   // dieptes met waterstand op dat uur
   const pg = sgPositie(); if (pg) laadGetijden(pg.lat, pg.lon);   // getijlijst en waterstand op dat uur
   // Update grote pijl in sidebar
@@ -6040,6 +6069,7 @@ function stroomUurStap(stap) {
 function stroomUurReset() {
   stroomUurOffset = 0;
   updateStroomUurLabel();
+  rpKleurBij();
   if (typeof iencGetijTijd === 'function') iencGetijTijd();
   { const pg = sgPositie(); if (pg) laadGetijden(pg.lat, pg.lon); }
   if (stroomActief) laadStroomPijlen();
@@ -8188,7 +8218,7 @@ function aisSchakel(fn, zet) {
 <script src="zee.js?v=37"></script>
 <script src="enc-ml.js?v=14"></script>
 <script src="brtn.js?v=2"></script>
-<script src="route.js?v=39"></script>
+<script src="route.js?v=40"></script>
 <script src="bediening.js?v=3"></script>
 <script>
 // ---- Wantijen: ondiepste doorgang tussen twee getijdegeulen (bepaald uit de zeekaart-ENC, data/wantijen.json)
