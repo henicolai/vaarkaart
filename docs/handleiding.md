@@ -458,6 +458,12 @@ Met **💾 Opslaan** bewaar je de geplande route op dit apparaat, met start, tus
 
 Met **Laden** zet je hem terug in de routeplanner. Hij wordt dan opnieuw berekend met de actuele bruggen, getij en stroom. Met ✎ Naam wijzig je de naam: typ de nieuwe naam en tik op ✓ of druk op Enter.
 
+### Route naar je telefoon
+
+Bewaarde routes staan alleen op het apparaat waarop je ze hebt opgeslagen. Met **📱 Naar telefoon** zet je een route over: er verschijnt een QR-code. Richt de camera van je telefoon erop en tik op de link. De route opent dan in VaarKaart op je telefoon. Tik daar op 💾 Opslaan om hem te bewaren.
+
+De route wordt op je telefoon opnieuw doorgerekend, met de bootinstellingen van dat toestel. Controleer die dus één keer. Bij een bewaarde geplande route staat ook een knop **📱 QR**. Een opgenomen spoor laad je eerst met 🧭 Laden. Met **🔗 Kopieer de link** kun je de route ook per mail of WhatsApp sturen. Je telefoon heeft internet nodig, en de eerste keer vraagt VaarKaart daar om het wachtwoord en je registratie.
+
 ### GPX en Google Maps
 
 Met **📂 Import GPX** zet je een route uit een GPX-bestand in de routeplanner. Het eerste punt wordt de start, het laatste de bestemming en de bochten daartussen worden tussenpunten (hoogstens 25). Zo volgt de planner de lijn uit het bestand. Daarna rekent de app de route door met bruggen, sluizen, diepte en getij. De route uit het bestand blijft als stippellijn op de kaart staan, zodat je ziet waar de berekende route afwijkt. Staan er meer routes in het bestand, dan kies je er een.

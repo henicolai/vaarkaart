@@ -909,6 +909,7 @@
             <button class="btn btn-ghost" onclick="rpExportGPX()" style="flex:1;font-size:11px;">📥 Export GPX</button>
             <button class="btn btn-ghost" onclick="rpOpslaan()" style="flex:1;font-size:11px;">💾 Opslaan</button>
           </div>
+          <button class="btn btn-ghost" onclick="rpNaarTelefoon()" style="width:100%;font-size:11px;" title="Toont een QR-code: scan hem met je telefoon en de route opent daar in VaarKaart">📱 Naar telefoon (QR-code)</button>
         </div>
 
       </div>
@@ -1615,6 +1616,12 @@
 </div>
 
 <!-- Kalibratie modal -->
+<div id="qr-modal" class="modal-overlay" style="z-index:200000;" onclick="if (event.target === this) this.classList.remove('open')">
+  <div class="modal" style="max-width:380px;">
+    <div class="modal-title">📱 Naar telefoon<button class="modal-close" onclick="document.getElementById('qr-modal').classList.remove('open')">✕</button></div>
+    <div id="qr-inhoud"></div>
+  </div>
+</div>
 <div id="kalibratie-modal" class="modal-overlay" style="z-index:200000;">
   <div style="background:var(--deep);border:1px solid var(--teal);border-radius:10px;padding:20px;width:320px;max-width:95vw;">
     <div style="font-family:'Teko',sans-serif;font-size:20px;letter-spacing:2px;color:var(--teal);margin-bottom:12px;">⊕ KALIBRATIE</div>
@@ -2589,6 +2596,7 @@ function renderRoutesList() {
       <div class="route-actions" style="flex-wrap:wrap;">
         ${r.type === 'plan' ? `<button class="btn-sm" onclick="rpLaadOpgeslagen(${r.id})">🧭 Laden</button>` : `<button class="btn-sm" onclick="rpSpoorNaarPlanner(${r.id}, false)" title="Dit spoor in de routeplanner zetten">🧭 Laden</button>`}
         <button class="btn-sm" onclick="${r.type === 'plan' ? 'rpLaadOpgeslagen' : 'rpSpoorNaarPlanner'}(${r.id}, true)" title="Omgekeerd in de routeplanner zetten, voor de terugweg">⇄ Omdraaien</button>
+        ${r.type === 'plan' ? `<button class="btn-sm" onclick="rpNaarTelefoon(${r.id})" title="QR-code om deze route op je telefoon te openen">📱 QR</button>` : ''}
         <button class="btn-sm" onclick="toggleRoute(${r.id})">👁 Toon</button>
         <button class="btn-sm" onclick="hernoemRoute(${r.id})">✎ Naam</button>
         <button class="btn-sm" onclick="flyToRoute(${r.id})">🔍 Zoom</button>
@@ -3033,13 +3041,13 @@ function rpZetPunt(modus, lat, lon, naam) {
   if (modus === 'start') {
     if (rpStartMarker) map.removeLayer(rpStartMarker);
     rpStart = { lat, lon, naam };
-    rpStartMarker = L.marker([lat, lon], { icon, zIndexOffset: 700 }).bindPopup(`🟢 <b>Start:</b> ${naam}`).addTo(map);
+    rpStartMarker = L.marker([lat, lon], { icon, zIndexOffset: 700 }).bindPopup(`🟢 <b>Start:</b> ${_htmlVeilig(naam || '')}`).addTo(map);
     document.getElementById('rp-start-label').textContent = naam;
     document.getElementById('rp-start-label').style.color = 'var(--teal)';
   } else {
     if (rpEindMarker) map.removeLayer(rpEindMarker);
     rpEind = { lat, lon, naam };
-    rpEindMarker = L.marker([lat, lon], { icon, zIndexOffset: 700 }).bindPopup(`🔴 <b>Eind:</b> ${naam}`).addTo(map);
+    rpEindMarker = L.marker([lat, lon], { icon, zIndexOffset: 700 }).bindPopup(`🔴 <b>Eind:</b> ${_htmlVeilig(naam || '')}`).addTo(map);
     document.getElementById('rp-eind-label').textContent = naam;
     document.getElementById('rp-eind-label').style.color = 'var(--danger)';
   }
@@ -3197,6 +3205,75 @@ function hernoemRoute(id) {   // naam ter plekke wijzigen in de lijst
   inp.onkeydown = e => { if (e.key === 'Enter') bewaar(); if (e.key === 'Escape') renderRoutesList(); };
   inp.focus(); inp.select();
 }
+
+// ── ROUTE NAAR EEN ANDER APPARAAT (QR-code of link) ───────
+// De hele route staat in de link zelf, achter het #: die tekst gaat niet naar de server.
+// Inhoud: base64url van JSON [1, start, bestemming, over water zoeken, vertrek (minuten, 0 = nu), [lat, lon, dlat, dlon, …] in 1e-5 graad, namen van tussenpunten]
+const _rpKort = s => String(s || '').replace(/[<>&"'`]/g, '').split(',')[0].trim().slice(0, 40);
+const _rpEchteNaam = s => { const n = _rpKort(s); return /^[\d.\s°NOZW-]*$/.test(n) ? '' : n; };
+function rpDeelLink(z) {
+  const c = []; let la = 0, lo = 0;
+  [z.start, ...z.tussen, z.eind].forEach(p => { const a = Math.round(p.lat * 1e5), o = Math.round(p.lon * 1e5); c.push(a - la, o - lo); la = a; lo = o; });
+  const nm = {}; z.tussen.forEach((p, i) => { const n = _rpEchteNaam(p.naam); if (n && !/^(w|wp|wpt|rp|punt)\s*\d*$/i.test(n)) nm[i] = n; });
+  const j = JSON.stringify([1, _rpEchteNaam(z.start.naam), _rpEchteNaam(z.eind.naam), z.vaarweg === false ? 0 : 1, z.vertrek || 0, c, nm]);
+  const b = btoa(String.fromCharCode(...new TextEncoder().encode(j))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return (/^https?:$/.test(location.protocol) ? location.origin + location.pathname.replace(/index\.html$/, '') : 'https://henicolai.github.io/vaarkaart/') + '#route=' + b;
+}
+function rpLeesLink(b) {   // null als de link niet klopt
+  try {
+    const t = atob(b.replace(/-/g, '+').replace(/_/g, '/'));
+    const [v, s, e, vw, vertrek, c, nm] = JSON.parse(new TextDecoder().decode(Uint8Array.from(t, x => x.charCodeAt(0))));
+    if (v !== 1 || !Array.isArray(c) || c.length < 4 || c.length % 2 || c.length > 400 || !c.every(Number.isInteger)) return null;
+    const p = []; let la = 0, lo = 0;
+    for (let i = 0; i < c.length; i += 2) { la += c[i]; lo += c[i + 1]; if (la < 4e6 || la > 7e6 || lo < -1.5e6 || lo > 3e6) return null; p.push({ lat: la / 1e5, lon: lo / 1e5, naam: _rpKort((nm || {})[i / 2 - 1]) }); }
+    p[0].naam = _rpKort(s); p[p.length - 1].naam = _rpKort(e);
+    return { start: p[0], eind: p[p.length - 1], tussen: p.slice(1, -1), vaarweg: !!vw, vertrek: Number.isInteger(vertrek) ? vertrek : 0 };
+  } catch (e) { return null; }
+}
+async function rpNaarTelefoon(id) {
+  let z;
+  if (id != null) { const o = savedRoutes.find(r => r.id === id); if (!o || !o.plan) return; z = { ...o.plan, tussen: o.plan.tussen || [] }; }
+  else {
+    if (!rpStart || !rpEind) { notify('Stel eerst start en eindpunt in'); return; }
+    const t = rpVertrekWaarde().getTime();
+    z = { start: rpStart, eind: rpEind, tussen: rpTussen, vaarweg: !!(document.getElementById('rp-vaarweg') || {}).checked, vertrek: t > Date.now() + 10 * 60000 ? Math.round(t / 60000) : 0 };
+  }
+  const link = rpDeelLink(z), el = document.getElementById('qr-inhoud');
+  document.getElementById('qr-modal').classList.add('open');
+  el.textContent = '⏳ QR-code maken…';
+  if (typeof qrcode === 'undefined') await new Promise(ok => { const s = document.createElement('script'); s.src = 'qrcode.js?v=1'; s.onload = s.onerror = ok; document.head.appendChild(s); });
+  let svg = '';
+  try { const q = qrcode(0, 'L'); q.addData(link, 'Byte'); q.make(); svg = q.createSvgTag({ cellSize: 4, margin: 16, scalable: true }); } catch (e) {}
+  const naam = (_rpEchteNaam(z.start.naam) || 'Start') + ' → ' + (_rpEchteNaam(z.eind.naam) || 'Bestemming');
+  el.innerHTML = `<div style="font-size:13px;margin-bottom:8px;"><b>${_htmlVeilig(naam)}</b>${z.tussen.length ? ' · ' + z.tussen.length + ' tussenpunt' + (z.tussen.length > 1 ? 'en' : '') : ''}</div>` +
+    (svg ? `<div id="qr-beeld" style="background:#fff;border-radius:8px;overflow:hidden;line-height:0;">${svg}</div>
+      <div style="font-size:12px;line-height:1.5;margin:10px 0;">Richt de camera van je telefoon op de code en tik op de link. De route opent in VaarKaart en wordt daar doorgerekend met de bootinstellingen van je telefoon. Tik daar op 💾 Opslaan om hem te bewaren.</div>`
+      : '<div style="color:var(--danger);font-size:12px;margin-bottom:10px;">⚠ Geen QR-code gelukt. Waarschijnlijk heeft de route te veel tussenpunten. Gebruik de link of Export GPX.</div>') +
+    '<button class="btn btn-ghost" id="qr-kopieer" style="width:100%;font-size:12px;">🔗 Kopieer de link</button>';
+  document.getElementById('qr-kopieer').onclick = async ev => {
+    try { await navigator.clipboard.writeText(link); ev.target.textContent = '✓ Link gekopieerd'; }
+    catch (e) { ev.target.outerHTML = `<textarea readonly rows="4" style="width:100%;font-size:11px;" onfocus="this.select()">${link}</textarea>`; }
+  };
+}
+function rpOpenLink() {
+  const m = /^#route=([\w-]+)$/.exec(location.hash);
+  if (!m || document.documentElement.classList.contains('vk-dicht')) return;   // eerst wachtwoord en registratie; de link blijft staan
+  history.replaceState(null, '', location.pathname + location.search);
+  const z = rpLeesLink(m[1]);
+  if (!z) { notify('⚠ Deze routelink klopt niet. Maak een nieuwe QR-code.'); return; }
+  rpWis();
+  const vw = document.getElementById('rp-vaarweg'); if (vw) vw.checked = z.vaarweg;
+  if (z.vertrek * 60000 > Date.now()) rpZetVertrek(z.vertrek * 60000);
+  rpZetPunt('start', z.start.lat, z.start.lon, z.start.naam || formatCoord(z.start.lat, z.start.lon));
+  z.tussen.forEach(p => rpTussen.push(rpMaakTussen(p.lat, p.lon, p.naam || undefined)));
+  rpRenderTussenLijst();
+  rpZetPunt('eind', z.eind.lat, z.eind.lon, z.eind.naam || formatCoord(z.eind.lat, z.eind.lon));
+  map.fitBounds(L.latLngBounds([z.start, ...z.tussen, z.eind].map(p => [p.lat, p.lon])), { padding: [40, 40] });
+  if (window.vkOpenTab) vkOpenTab('route');
+  notify('Route ontvangen. Tik op 💾 Opslaan om hem te bewaren.');
+}
+window.addEventListener('load', () => setTimeout(rpOpenLink, 300));
+window.addEventListener('hashchange', rpOpenLink);
 
 // ── ROUTE UIT EEN GPX-BESTAND ─────────────────────────────
 // Eerste punt = start, laatste = bestemming, de bochten ertussen worden tussenpunten; daarna rekent de planner gewoon verder.
