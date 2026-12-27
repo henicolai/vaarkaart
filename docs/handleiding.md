@@ -446,7 +446,7 @@ Met tussenpunten dwing je de route langs een bepaalde plek. Je kunt de route ook
 - **Met de muis:** pak de oranje routelijn ergens vast en sleep hem naar de plek waar je langs wilt.
 - **Op een telefoon of tablet:** tik op de routelijn. Daar komt een oranje tussenpunt, dat je met je vinger versleept.
 
-De route wordt daarna opnieuw berekend. Tussenpunten zelf kun je ook verslepen, en via hun popup verwijderen.
+De route wordt daarna opnieuw berekend. Tussenpunten zelf kun je ook verslepen, en via hun popup verwijderen. Ligt een tussenpunt op het land en zou de route daardoor een vreemde omweg maken, dan slaat de app het over en zegt dat bij de route.
 
 ### Ongedaan maken
 

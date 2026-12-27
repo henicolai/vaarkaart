@@ -446,7 +446,31 @@
     if (r.strem) return Promise.resolve(true);
     return afsluitingen().then(function (a) { return geraakt(r, a, vertrek.getTime() / 60000).length > 0; });
   };
+  // Tussenpunt op het land (geen open water binnen 500 m, geen vaarweg binnen 300 m): overslaan als de route daardoor onder te lage
+  // bruggen door moet of een flinke omweg maakt. Start en bestemming blijven altijd staan.
   window.vaarRoute = function (punten, vertrek) {
+    if (punten.length < 3) return vaarRouteStrem(punten, vertrek);
+    return laad().then(function () {
+      return Promise.all(punten.map(function (p, i) {
+        if (!i || i === punten.length - 1) return false;
+        var s = dichtstbij(p.lat, p.lon); if (s && s.d <= 300) return false;
+        return typeof zeeDiepte !== 'function' ? !s || s.d > 300 : zeeDiepte(p.lat, p.lon).then(function (z) { return !(z && z.afstand < 500); }).catch(function () { return false; });
+      }));
+    }).then(function (land) {
+      if (land.indexOf(true) < 0) return vaarRouteStrem(punten, vertrek);
+      var zonder = punten.filter(function (p, i) { return !land[i]; }), nrs = land.map(function (l, i) { return l ? i : 0; }).filter(Boolean);
+      return vaarRouteStrem(punten, vertrek).then(function (r) {
+        return vaarRouteStrem(zonder, vertrek).then(function (r2) {
+          if (r2.fout) return r;
+          if (!(r.fout || (r.geblokkeerd && !r2.geblokkeerd) || (r.afstand > r2.afstand * 1.25 && r.afstand - r2.afstand > 3000))) return r;
+          r2.waarsch.unshift((nrs.length > 1 ? 'Tussenpunten ' + nrs.join(', ').replace(/, (\d+)$/, ' en $1') + ' liggen' : 'Tussenpunt ' + nrs[0] + ' ligt') + ' op het land en ' + (nrs.length > 1 ? 'zijn' : 'is') + ' overgeslagen. Versleep het punt naar het water of verwijder het in de lijst.');
+          r2.overgeslagen = nrs;
+          return r2;
+        });
+      });
+    });
+  };
+  function vaarRouteStrem(punten, vertrek) {
     var t0 = (vertrek instanceof Date ? vertrek.getTime() : Date.now()) / 60000;
     var datum = function (m) { return new Date(m * 60000).toLocaleString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }); };
     var km = function (m) { return (m / 1000).toFixed(1).replace('.', ',') + ' km'; };
@@ -485,7 +509,7 @@
         return om;
       });
     });
-  };
+  }
   function vaarRouteHaven(punten) {
     var pt = punten.slice(), orig = punten.slice(), niet = punten.map(function () { return []; }), beurt = 0;
     function probeer() {
