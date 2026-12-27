@@ -2587,7 +2587,8 @@ function renderRoutesList() {
       <div class="route-name">${r.type === 'plan' ? '🧭' : '⚓'} ${_htmlVeilig(r.name)}</div>
       <div class="route-meta">${r.type === 'plan' ? 'Geplande route · ' : ''}${r.distKm} km${r.type === 'plan' ? (r.plan.tussen.length ? ' · ' + r.plan.tussen.length + ' tussenpunt' + (r.plan.tussen.length > 1 ? 'en' : '') : '') : ' · ' + r.points.length + ' pts'} · ${new Date(r.date).toLocaleDateString('nl-NL')}</div>
       <div class="route-actions">
-        ${r.type === 'plan' ? `<button class="btn-sm" onclick="rpLaadOpgeslagen(${r.id})">🧭 Laden</button>` : ''}
+        ${r.type === 'plan' ? `<button class="btn-sm" onclick="rpLaadOpgeslagen(${r.id})">🧭 Laden</button>` : `<button class="btn-sm" onclick="rpSpoorNaarPlanner(${r.id}, false)" title="Dit spoor in de routeplanner zetten">🧭 Laden</button>`}
+        <button class="btn-sm" onclick="${r.type === 'plan' ? 'rpLaadOpgeslagen' : 'rpSpoorNaarPlanner'}(${r.id}, true)" title="Omgekeerd in de routeplanner zetten, voor de terugweg">⇄ Omdraaien</button>
         <button class="btn-sm" onclick="toggleRoute(${r.id})">👁 Toon</button>
         <button class="btn-sm" onclick="hernoemRoute(${r.id})">✎ Naam</button>
         <button class="btn-sm" onclick="flyToRoute(${r.id})">🔍 Zoom</button>
@@ -3157,9 +3158,20 @@ function rpOpslaan() {
   renderRoutesList();
   notify('Route opgeslagen: ' + naam + ' (bij Opnemen → Bewaarde tochten)');
 }
-function rpLaadOpgeslagen(id) {
-  const o = savedRoutes.find(r => r.id === id);
+// opgenomen spoor in de routeplanner zetten, eventueel omgekeerd (de terugweg); het bewaarde spoor zelf verandert niet
+function rpSpoorNaarPlanner(id, om) {
+  const o = savedRoutes.find(r => r.id === id); if (!o || !o.points) return;
+  let p = o.points.map(q => L.latLng(q)).filter(Boolean).map(q => ({ lat: q.lat, lon: q.lng }));
+  if (p.length > 2) p = rpDunUit(p, 8).map(j => p[j]);     // GPS-ruis en rechte stukken eruit, anders duurt het volgen te lang
+  if (om) p.reverse();
+  _rpGpxKeus = [{ naam: o.name + (om ? ' (omgekeerd)' : ''), soort: 'track', p, bestand: o.name, spoor: true }];
+  if (window.vkOpenTab) vkOpenTab('route');
+  rpGpxNeem(0);
+}
+function rpLaadOpgeslagen(id, om) {
+  let o = savedRoutes.find(r => r.id === id);
   if (!o || !o.plan) return;
+  if (om) o = { ...o, name: o.name + ' (omgekeerd)', plan: { ...o.plan, start: o.plan.eind, eind: o.plan.start, tussen: (o.plan.tussen || []).slice().reverse() } };
   rpWis();
   const vw = document.getElementById('rp-vaarweg'); if (vw) vw.checked = o.plan.vaarweg !== false;
   rpZetPunt('start', o.plan.start.lat, o.plan.start.lon, o.plan.start.naam || formatCoord(o.plan.start.lat, o.plan.start.lon));
@@ -3276,7 +3288,7 @@ async function rpGpxNeem(i) {
   const nm = x => x.naam && !/^(w|wp|wpt|rp|punt)?\s*[-_]?\d*$/i.test(x.naam) ? x.naam : formatCoord(x.lat, x.lon);
   rpWis();
   const nr = _rpMerkStop = _rpGpxNr;
-  rpGpxMeld('⏳ Route uit het bestand volgen…');
+  rpGpxMeld(k.spoor ? '⏳ Opgenomen spoor volgen…' : '⏳ Route uit het bestand volgen…');
   const wp = await rpGpxVolg(p, idx, nr);
   if (!wp || nr !== _rpGpxNr) return;
   const a = p[0], z = p[p.length - 1], tussen = wp.slice(1, -1);
@@ -3288,8 +3300,8 @@ async function rpGpxNeem(i) {
   rpZetPunt('eind', z.lat, z.lon, nm(z));
   map.fitBounds(L.latLngBounds(p.map(x => [x.lat, x.lon])), { padding: [40, 40] });
   if (window.vkOpenTab) vkOpenTab('route');
-  rpGpxMeld(`✓ <b>${_htmlVeilig(k.naam || k.bestand)}</b>: ${p.length} punten${tussen.length ? `, ${tussen.length} tussenpunt${tussen.length === 1 ? '' : 'en'} in de planner` : ''}. De stippellijn is de route uit het bestand.${wp.langer > 2000 && wp.langer > 0.1 * p.reduce((q, x, j) => j ? q + haversine(p[j - 1].lat, p[j - 1].lon, x.lat, x.lon) : 0, 0) ? `<br><span style="color:var(--danger)">⚠ De berekende route is ${formatAfstand(wp.langer)} ${instellingen.afstand === 'nm' ? 'NM' : 'km'} langer dan het bestand. Kijk waar hij van de stippellijn afwijkt: daar kent de planner geen doorvaart voor jouw boot.</span>` : ''}`);
-  notify('GPX in de routeplanner gezet');
+  rpGpxMeld(`✓ <b>${_htmlVeilig(k.naam || k.bestand)}</b>: ${p.length} punten${tussen.length ? `, ${tussen.length} tussenpunt${tussen.length === 1 ? '' : 'en'} in de planner` : ''}. De stippellijn is ${k.spoor ? 'je opgenomen spoor' : 'de route uit het bestand'}.${wp.langer > 2000 && wp.langer > 0.1 * p.reduce((q, x, j) => j ? q + haversine(p[j - 1].lat, p[j - 1].lon, x.lat, x.lon) : 0, 0) ? `<br><span style="color:var(--danger)">⚠ De berekende route is ${formatAfstand(wp.langer)} ${instellingen.afstand === 'nm' ? 'NM' : 'km'} langer dan ${k.spoor ? 'je spoor' : 'het bestand'}. Kijk waar hij van de stippellijn afwijkt: daar kent de planner geen doorvaart voor jouw boot.</span>` : ''}`);
+  notify(k.spoor ? 'Spoor in de routeplanner gezet' : 'GPX in de routeplanner gezet');
 }
 
 function rpExportGPX() {

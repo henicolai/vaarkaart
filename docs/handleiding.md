@@ -686,6 +686,8 @@ De gegevens komen van ontvangers aan wal (aisstream.io). Langs de kust en op gro
 
 Tik "Start opname" om je gevaren spoor vast te leggen en "Stop & sla op" om het te bewaren. Onder "Bewaarde tochten" kun je een eerder spoor bekijken of verwijderen.
 
+Met **🧭 Laden** zet je een opgenomen spoor in de routeplanner. Met **⇄ Omdraaien** doe je dat in omgekeerde richting, handig voor de terugweg. De app rekent de route dan opnieuw door met bruggen, sluizen, diepte, getij en stroom. Je spoor blijft als stippellijn op de kaart staan. Het bewaarde spoor zelf verandert niet. ⇄ Omdraaien werkt ook bij een bewaarde geplande route.
+
 ## Eigen kaarten en GPX
 
 ### Mijn zeekaarten
