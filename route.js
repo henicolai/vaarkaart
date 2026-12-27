@@ -28,7 +28,7 @@
   function laad() {
     if (NET) return Promise.resolve(NET);
     if (laden) return laden;
-    laden = fetch('route/vaarnet.json?v=6').then(function (r) { if (!r.ok) throw new Error('vaarnet ' + r.status); return r.json(); }).then(function (d) {
+    laden = fetch('route/vaarnet.json?v=7').then(function (r) { if (!r.ok) throw new Error('vaarnet ' + r.status); return r.json(); }).then(function (d) {
       var kn = d.k, e = d.e, adj = new Array(kn.length);
       for (var i = 0; i < kn.length; i++) adj[i] = [];
       var kanten = e.map(function (x, i) {
@@ -180,7 +180,7 @@
   var POORTEN = null;
   function poorten() {
     if (POORTEN) return Promise.resolve(POORTEN);
-    return fetch('route/zee/poorten.json?v=2').then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }).then(function (p) { POORTEN = p; return p; });
+    return fetch('route/zee/poorten.json?v=3').then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }).then(function (p) { POORTEN = p; return p; });
   }
 
   // lijn evenwijdig naar stuurboord verschuiven (m), in rijrichting

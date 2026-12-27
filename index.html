@@ -3241,15 +3241,20 @@ async function rpGpxVolg(p, idx, nr) {
   if (!vw || !vw.checked || typeof vaarRoute !== 'function') return wp;
   for (let i = 1; i < p.length; i++) { if (cum[i] - cum[i - 1] > 6000) continue;   // ver uit elkaar: geen echte vaarlijn, dan kiest de planner
     const n = Math.max(1, Math.round((cum[i] - cum[i - 1]) / stap)); for (let q = 1; q <= n; q++) { const t = q / n; proef.push({ lat: p[i - 1].lat + t * (p[i].lat - p[i - 1].lat), lon: p[i - 1].lon + t * (p[i].lon - p[i - 1].lon), s: cum[i - 1] + t * (cum[i] - cum[i - 1]) }); } }
-  for (let beurt = 0; beurt < 6 && wp.length - 2 < RP_GPX_EXTRA; beurt++) {
+  let goed = null;                                          // beste tot nu toe: extra punten mogen de route niet langer maken zonder dat hij beter volgt
+  for (let beurt = 0; beurt < 7; beurt++) {
     let r; try { r = await vaarRoute(wp.map(x => ({ lat: x.lat, lon: x.lon, naam: x.naam || '' })), rpVertrekWaarde()); } catch (e) { return wp; }
     if (nr !== _rpGpxNr) return null;
-    if (!r || r.fout) return wp;
+    if (!r || r.fout) return goed ? goed.wp : wp;
     const l = r.lijn, ver = q => {
       const m = 111320 * Math.cos(q.lat * Math.PI / 180); let b = Infinity;
       for (let i = 1; i < l.length; i++) { const ax = (l[i][1] - l[i - 1][1]) * m, ay = (l[i][0] - l[i - 1][0]) * 111320, px = (q.lon - l[i - 1][1]) * m, py = (q.lat - l[i - 1][0]) * 111320, l2 = ax * ax + ay * ay, t = l2 ? Math.max(0, Math.min(1, (px * ax + py * ay) / l2)) : 0; b = Math.min(b, Math.hypot(px - t * ax, py - t * ay)); }
       return b;
     };
+    const totaal = proef.map(ver).filter(d => d > 400).length;
+    if (goed && (totaal > goed.totaal || (totaal === goed.totaal && r.afstand > goed.km + 200))) return goed.wp;
+    goed = { wp, totaal, km: r.afstand }; wp.langer = proef.length * stap > 0.5 * tot ? r.afstand - tot : 0;   // alleen te vergelijken als het bestand een echte vaarlijn is
+    if (wp.length - 2 >= RP_GPX_EXTRA) break;
     const erbij = [];
     for (let k = 1; k < wp.length; k++) {
       let best = 400, bq = null;
@@ -3260,7 +3265,7 @@ async function rpGpxVolg(p, idx, nr) {
     erbij.sort((x, y) => y[0] - x[0]);
     wp = wp.concat(erbij.slice(0, RP_GPX_EXTRA - (wp.length - 2)).map(x => x[1])).sort((x, y) => x.s - y.s);
   }
-  return wp;
+  return goed ? goed.wp : wp;
 }
 async function rpGpxNeem(i) {
   const k = _rpGpxKeus[i]; if (!k) return;
@@ -3268,7 +3273,7 @@ async function rpGpxNeem(i) {
   if (p.length < 2) { rpGpxMeld('⚠ Alle punten in deze route liggen op dezelfde plek.', true); return; }
   let tol = p.length - 2 <= RP_GPX_MAX && k.soort !== 'track' ? -1 : 25, idx = tol < 0 ? p.map((x, j) => j) : rpDunUit(p, tol);
   while (idx.length - 2 > RP_GPX_MAX) { tol *= 1.3; idx = rpDunUit(p, tol); }
-  const nm = x => x.naam && !/^(wp|wpt|rp|punt)?\s*[-_]?\d*$/i.test(x.naam) ? x.naam : formatCoord(x.lat, x.lon);
+  const nm = x => x.naam && !/^(w|wp|wpt|rp|punt)?\s*[-_]?\d*$/i.test(x.naam) ? x.naam : formatCoord(x.lat, x.lon);
   rpWis();
   const nr = _rpMerkStop = _rpGpxNr;
   rpGpxMeld('⏳ Route uit het bestand volgen…');
@@ -3283,7 +3288,7 @@ async function rpGpxNeem(i) {
   rpZetPunt('eind', z.lat, z.lon, nm(z));
   map.fitBounds(L.latLngBounds(p.map(x => [x.lat, x.lon])), { padding: [40, 40] });
   if (window.vkOpenTab) vkOpenTab('route');
-  rpGpxMeld(`✓ <b>${_htmlVeilig(k.naam || k.bestand)}</b>: ${p.length} punten${tussen.length ? `, ${tussen.length} tussenpunt${tussen.length === 1 ? '' : 'en'} in de planner` : ''}. De stippellijn is de route uit het bestand.`);
+  rpGpxMeld(`✓ <b>${_htmlVeilig(k.naam || k.bestand)}</b>: ${p.length} punten${tussen.length ? `, ${tussen.length} tussenpunt${tussen.length === 1 ? '' : 'en'} in de planner` : ''}. De stippellijn is de route uit het bestand.${wp.langer > 2000 && wp.langer > 0.1 * p.reduce((q, x, j) => j ? q + haversine(p[j - 1].lat, p[j - 1].lon, x.lat, x.lon) : 0, 0) ? `<br><span style="color:var(--danger)">⚠ De berekende route is ${formatAfstand(wp.langer)} ${instellingen.afstand === 'nm' ? 'NM' : 'km'} langer dan het bestand. Kijk waar hij van de stippellijn afwijkt: daar kent de planner geen doorvaart voor jouw boot.</span>` : ''}`);
   notify('GPX in de routeplanner gezet');
 }
 
@@ -8218,7 +8223,7 @@ function aisSchakel(fn, zet) {
 <script src="zee.js?v=37"></script>
 <script src="enc-ml.js?v=14"></script>
 <script src="brtn.js?v=2"></script>
-<script src="route.js?v=40"></script>
+<script src="route.js?v=41"></script>
 <script src="bediening.js?v=3"></script>
 <script>
 // ---- Wantijen: ondiepste doorgang tussen twee getijdegeulen (bepaald uit de zeekaart-ENC, data/wantijen.json)

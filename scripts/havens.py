@@ -14,7 +14,7 @@ def dec(co, q):
 SOORT = {'1': 'roro-haven', '3': 'veerhaven', '4': 'vissershaven', '5': 'jachthaven', '6': 'marinehaven', '7': 'tankerhaven', '8': 'passagiershaven', '9': 'scheepswerf', '10': 'containerhaven', '11': 'bulkhaven', '12': 'zeilschool', '13': 'havenbasin'}
 items = []
 for f in sorted(glob.glob(os.path.join(ENC, '*.json'))):
-    if f.endswith('index.json'): continue
+    if re.match(r'(index|ienc-|1R7(WAD|EMS)|1R7[5-7][0-9A-Z]{3}I\.)', os.path.basename(f)): continue   # geen kaartcel, of een cel 'met diepte'
     d = json.load(open(f)); q = d.get('q') or 0
     for c, t, co, p in d['f']:
         p = p or {}

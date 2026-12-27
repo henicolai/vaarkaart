@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Lijst van alle bruggen en sluizen uit de ENC-cellen (enc/) -> data/bruggen.json"""
-import json, glob, os, math, sys
+import json, glob, os, math, sys, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import osm_hoogte
 from shapely.geometry import Polygon, LineString, Point
@@ -21,7 +21,7 @@ BEWEEG = {'2', '3', '4', '5', '7', '8'}
 
 items = []
 for f in sorted(glob.glob(os.path.join(ENC, '*.json'))):
-    if f.endswith('index.json'): continue
+    if re.match(r'(index|ienc-|1R7(WAD|EMS)|1R7[5-7][0-9A-Z]{3}I\.)', os.path.basename(f)): continue   # geen kaartcel, of een cel 'met diepte'
     d = json.load(open(f)); q = d.get('q') or 0
     for c, t, co, p in d['f']:
         p = p or {}

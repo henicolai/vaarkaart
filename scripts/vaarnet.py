@@ -2,7 +2,7 @@
 """Bouwt het vaarwegennet (route/vaarnet.json) uit de binnenvaart-ENC-cellen in enc/.
 Knopen = kruisingen en eindpunten van vaarweg-hartlijnen (WTWAXS); kanten = stukken hartlijn,
 met bruggen (doorvaarthoogte), hoogspanningskabels en sluizen erop."""
-import json, glob, math, sys, os
+import json, glob, math, sys, os, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import osm_hoogte
 from collections import defaultdict
@@ -27,7 +27,10 @@ bruggen = []       # (Polygon, attrs)
 kabels = []        # (LineString, attrs)
 sluizen = []       # (Polygon, attrs)
 oevers = []        # LineString: oevers, kades, land
+# de Waddenzee/Zeeland-cellen 'met diepte' (ienc_wadden.py) zijn voor het dieptegrid; het vaarwegennet staat al in de gewone cellen
+IENC_DIEPTE = re.compile(r'^(1R7(WAD|EMS)|1R7[5-7][0-9A-Z]{3}I\.)')
 for f in sorted(glob.glob(os.path.join(ENC, '1R*.json'))):
+    if IENC_DIEPTE.match(os.path.basename(f)): continue
     d = json.load(open(f)); q = d.get('q') or 0
     for c, t, co, p in d['f']:
         p = p or {}
@@ -78,18 +81,29 @@ if os.path.exists(OSMV):
     def num(v):
         try: return float(str(v).replace(',', '.').split()[0].rstrip('m'))
         except Exception: return None
-    n_osm = 0
-    for w in json.load(open(OSMV)):
-        pts = [tuple(p) for p in w['p']]
-        g = LineString([mm(p) for p in pts])
-        if g.length < 1: continue
-        if g.intersection(encbuf).length / g.length > 0.6: continue          # ENC dekt dit al
+    staarten = []
+    def voeg(pts, w):
         lijnen.append((pts, w.get('n', '')))
         cemt = str(w.get('c', '')).strip().upper()
         fac = 1.05 if cemt and cemt not in ('0', 'NO') else (1.3 if cemt == '0' else 1.5)   # kleine vaarten/grachten minder gunstig
         info.append({'osm': 1, 'md': num(w.get('md')), 'mh': num(w.get('mh')), 'sl': 1 if w.get('l') else 0, 'mb': num(w.get('mb')), 'f': fac})
-        n_osm += 1
-    print('OSM-vaarwegen toegevoegd', n_osm)
+    for w in json.load(open(OSMV)):
+        pts = [tuple(p) for p in w['p']]
+        g = LineString([mm(p) for p in pts])
+        if g.length < 1: continue
+        if g.intersection(encbuf).length / g.length > 0.6:                   # ENC dekt dit (grotendeels) al
+            # wel de uiteinden houden die buiten de ENC vallen, anders ontstaat er een gat (Jeltesleat bij Heeg: ENC houdt halverwege op)
+            rest = g.difference(encbuf)
+            for r_ in getattr(rest, 'geoms', [rest]):
+                if r_.is_empty or r_.length < 60: continue
+                e0, e1 = Point(g.coords[0]), Point(g.coords[-1])
+                if min(r_.distance(e0), r_.distance(e1)) > 1: continue
+                staarten.append(([(x / (111320.0 * COS0), y / 111320.0) for x, y in r_.coords], w))
+            continue
+        voeg(pts, w)
+    n_osm = len(lijnen) - len(encm)
+    for pts, w in staarten: voeg(pts, w)
+    print('OSM-vaarwegen toegevoegd', n_osm, 'losse eindstukken', len(staarten))
     # losse OSM-uiteinden met een kort verbindingsstuk aan de dichtstbijzijnde ENC-hartlijn hangen (tot 120 m)
     encboom = STRtree(encm); n_ver = 0
     alle = [LineString([mm(p) for p in pts]) for pts, _ in lijnen]; alleboom = STRtree(alle)

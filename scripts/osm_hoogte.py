@@ -1,6 +1,6 @@
 """Doorvaarthoogte voor OSM-bruggen zonder hoogte: van een zeekaartpunt (seamark) of vaarwegstuk vlakbij,
 of van een ENC-brug vlakbij. Gebruikt door vaarnet.py en bruggen.py."""
-import json, math, os, glob
+import json, math, os, glob, re
 from collections import defaultdict
 
 def _num(v):
@@ -15,7 +15,7 @@ def _laad(enc='enc'):
     if os.path.exists('data/bruggen.json'):
         pass
     for f in glob.glob(os.path.join(enc, '*.json')):
-        if f.endswith('index.json'): continue
+        if re.match(r'(index|ienc-|1R7(WAD|EMS)|1R7[5-7][0-9A-Z]{3}I\.)', os.path.basename(f)): continue   # geen kaartcel, of een cel 'met diepte' (ienc_wadden.py)
         d = json.load(open(f)); q = d.get('q') or 0
         for c, t, co, p in d['f']:
             if c != 'BRIDGE': continue
