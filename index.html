@@ -2586,7 +2586,7 @@ function renderRoutesList() {
     <div class="route-item" id="ri-${r.id}">
       <div class="route-name">${r.type === 'plan' ? '🧭' : '⚓'} ${_htmlVeilig(r.name)}</div>
       <div class="route-meta">${r.type === 'plan' ? 'Geplande route · ' : ''}${r.distKm} km${r.type === 'plan' ? (r.plan.tussen.length ? ' · ' + r.plan.tussen.length + ' tussenpunt' + (r.plan.tussen.length > 1 ? 'en' : '') : '') : ' · ' + r.points.length + ' pts'} · ${new Date(r.date).toLocaleDateString('nl-NL')}</div>
-      <div class="route-actions">
+      <div class="route-actions" style="flex-wrap:wrap;">
         ${r.type === 'plan' ? `<button class="btn-sm" onclick="rpLaadOpgeslagen(${r.id})">🧭 Laden</button>` : `<button class="btn-sm" onclick="rpSpoorNaarPlanner(${r.id}, false)" title="Dit spoor in de routeplanner zetten">🧭 Laden</button>`}
         <button class="btn-sm" onclick="${r.type === 'plan' ? 'rpLaadOpgeslagen' : 'rpSpoorNaarPlanner'}(${r.id}, true)" title="Omgekeerd in de routeplanner zetten, voor de terugweg">⇄ Omdraaien</button>
         <button class="btn-sm" onclick="toggleRoute(${r.id})">👁 Toon</button>
