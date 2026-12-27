@@ -3173,12 +3173,51 @@ function berekenKoers(lat1, lon1, lat2, lon2) {
 
 function rpBerekenRouteAlsKlaar() { if (rpStart && rpEind) rpBerekenRoute(); }
 
-let rpBrugLaag = null, rpRouteGeom = null, rpRouteTeller = 0;
+let rpRoodLaag = null, rpBrugLaag = null, rpRouteGeom = null, rpRouteTeller = 0;
 function rpWisLijnen() {
   if (rpLijn) { if (Array.isArray(rpLijn)) rpLijn.forEach(l=>map.removeLayer(l)); else map.removeLayer(rpLijn); }
   rpLijn = null;
   if (rpBrugLaag) { map.removeLayer(rpBrugLaag); rpBrugLaag = null; }
+  rpWisRood();
   rpRouteGeom = null;
+}
+function rpWisRood() { if (rpRoodLaag) { map.removeLayer(rpRoodLaag); rpRoodLaag = null; } }
+// Stukken van de routelijn rood waar bij het gekozen vertrek te weinig water staat op het moment dat je er langskomt.
+// Zelfde uitkomst als het getij-advies; zonder getijgegevens of getij: rood als het er bij laagwater (ALAT) te ondiep is.
+function rpTekenRood(r, a) {
+  rpWisRood();
+  if (!r || rpRouteGeom !== r.lijn || !r.kritiek || !r.kritiek.length) return 0;
+  const slecht = a ? a.detail.filter(d => !d.ok).map(d => d.k).concat(a.nietGetij || [], a.geenStation || []) : r.kritiek;
+  if (!slecht.length) return 0;
+  const L0 = r.lijn, cum = [0];
+  for (let i = 1; i < L0.length; i++) cum.push(cum[i - 1] + haversine(L0[i - 1][0], L0[i - 1][1], L0[i][0], L0[i][1]));
+  const tot = cum[cum.length - 1], schaal = r.afstand ? tot / r.afstand : 1;
+  // plek op de lijn (m) het dichtst bij p, in de buurt van afstand s: een route kan twee keer langs dezelfde plek gaan
+  const opLijn = (p, s) => {
+    let best = Infinity, uit = s; const m = 111320 * Math.cos(p[0] * Math.PI / 180);
+    for (let i = 1; i < L0.length; i++) {
+      const c = L0[i - 1], e = L0[i], ax = (e[1] - c[1]) * m, ay = (e[0] - c[0]) * 111320, px = (p[1] - c[1]) * m, py = (p[0] - c[0]) * 111320;
+      const l2 = ax * ax + ay * ay, t = l2 ? Math.max(0, Math.min(1, (px * ax + py * ay) / l2)) : 0, q = cum[i - 1] + t * (cum[i] - cum[i - 1]);
+      const w = Math.hypot(px - t * ax, py - t * ay) + 0.1 * Math.abs(q - s);
+      if (w < best) { best = w; uit = q; }
+    }
+    return uit;
+  };
+  const stuk = slecht.map(k => {
+    if (k.p0) { const x = opLijn(k.p0, k.s0 * schaal), y = opLijn(k.p1, k.s1 * schaal); return [Math.min(x, y) - 50, Math.max(x, y) + 50]; }
+    const x = opLijn(k.p, k.s * schaal); return [x - 300, x + 300];   // geul uit de dieptestaat: alleen de plek is bekend
+  }).map(x => [Math.max(0, x[0]), Math.min(tot, x[1])]).sort((x, y) => x[0] - y[0]);
+  const samen = [];
+  stuk.forEach(x => { const l = samen[samen.length - 1]; if (l && x[0] <= l[1] + 100) l[1] = Math.max(l[1], x[1]); else samen.push(x); });
+  const punt = s => { let i = 1; while (i < L0.length - 1 && cum[i] < s) i++; const d = cum[i] - cum[i - 1], t = d ? (s - cum[i - 1]) / d : 0; return [L0[i - 1][0] + t * (L0[i][0] - L0[i - 1][0]), L0[i - 1][1] + t * (L0[i][1] - L0[i - 1][1])]; };
+  rpRoodLaag = L.layerGroup().addTo(map);
+  samen.forEach(([x, y]) => {
+    const pt = [punt(x)]; for (let i = 0; i < L0.length; i++) if (cum[i] > x && cum[i] < y) pt.push(L0[i]); pt.push(punt(y));
+    L.polyline(pt, { color: '#ffffff', weight: 9, opacity: 0.9, interactive: false }).addTo(rpRoodLaag);
+    L.polyline(pt, { color: '#e01e1e', weight: 6, opacity: 1, interactive: false }).addTo(rpRoodLaag);
+  });
+  rpRoodLaag._m = samen.reduce((q, x) => q + x[1] - x[0], 0);
+  return rpRoodLaag._m;
 }
 // Lijst van boeien en bakens langs de berekende route
 async function rpToonBetonning(r, nr) {
@@ -3659,16 +3698,20 @@ function rpZetVertrek(ms) {
   el.value = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
   rpToonGetijAdvies();
 }
+let _rpAdviesNr = 0;
 async function rpToonGetijAdvies() {
   const el = document.getElementById('rp-getij'); if (!el || !rpLaatsteRoute || typeof vrGetijAdvies !== 'function') return;
   const r = rpLaatsteRoute;
   rpToonBesteVertrek(r);
   await rpStroomModel(r);
   if (r !== rpLaatsteRoute) return;
-  if (!r.kritiek || !r.kritiek.length) { el.innerHTML = ''; return; }
+  const nr = ++_rpAdviesNr;
+  if (!r.kritiek || !r.kritiek.length) { rpWisRood(); el.innerHTML = ''; return; }
   const vertrek = rpVertrekWaarde();
   el.innerHTML = '<div style="color:var(--muted)">Getij-advies berekenen…</div>';
   const a = await vrGetijAdvies(r, vertrek);
+  if (r !== rpLaatsteRoute || nr !== _rpAdviesNr) return;
+  const rood = rpTekenRood(r, a);
   if (!a) { el.innerHTML = '<div style="color:var(--muted)">Geen getijgegevens beschikbaar voor het advies.</div>'; return; }
   let h = '<div style="margin-top:6px;padding:6px 8px;border:1px solid rgba(245,166,35,0.35);border-radius:6px;">';
   h += `<div><b>⏱ Getij-advies</b> <span style="color:var(--muted)">(${bootSnelTxt(r.boot.kn)}, ${r.boot.diepgang.toFixed(2)} m + 0,30 m)</span></div>`;
@@ -3680,11 +3723,12 @@ async function rpToonGetijAdvies() {
     h += `<div style="color:var(--danger);margin-top:3px;">In de komende 36 uur staat er bij deze snelheid nergens genoeg water op alle ondiepe stukken. Probeer een andere route, of hogere snelheid of tussenpunten.</div>`;
   }
   if (!(a.geenStation && a.geenStation.length)) h += `<div style="margin-top:3px;">Bij vertrek <b>${rpTijd(vertrek)}</b>: ${a.okNu ? '<span style="color:var(--teal)">✓ overal genoeg water</span>' : '<span style="color:var(--danger)">✗ te weinig water op een of meer plekken</span>'}</div>`;
+  if (rood) h += `<div style="margin-top:3px;"><span style="display:inline-block;width:22px;height:5px;background:#e01e1e;border:1px solid #fff;border-radius:3px;vertical-align:middle"></span> Rood op de kaart: te ondiep als je er langskomt (${formatAfstand(rood)} ${instellingen.afstand === 'nm' ? 'NM' : 'km'}).</div>`;
   const toon = a.detail.slice(0, 4);
   if (toon.length) {
     h += '<div style="margin-top:3px;color:var(--muted);font-size:10px;">Ondiepste stukken bij dit vertrek:</div>';
     toon.forEach(d => {
-      h += `<div style="font-size:10px;">${d.ok ? '✓' : '✗'} ${rpUur(d.tijd)} · kaartdiepte ${d.diepte < 0 ? 'droog ' + (-d.diepte).toFixed(1) : d.diepte.toFixed(1)} m · nodig ${d.nodig.toFixed(1)} m getij · verwacht ${d.water == null ? '?' : d.water.toFixed(1)} m (${d.station})</div>`;
+      h += `<div style="font-size:10px;">${d.ok ? '✓' : '✗'} ${rpUur(d.tijd)} · kaartdiepte ${d.diepte < 0 ? 'droog ' + (-d.diepte).toFixed(1) : d.diepte.toFixed(1)} m · nodig ${d.nodig.toFixed(2)} m getij · verwacht ${d.water == null ? '?' : d.water.toFixed(2)} m (${d.station})</div>`;
     });
   }
   if (a.nietGetij.length) h += `<div style="color:var(--danger);font-size:10px;margin-top:3px;">Let op: ${a.nietGetij.length} ondiep stuk op water zonder getij, daar helpt getij niet.</div>`;
@@ -7979,10 +8023,10 @@ function aisSchakel(fn, zet) {
 }
 </script>
 <script src="ais.js?v=7"></script>
-<script src="zee.js?v=36"></script>
+<script src="zee.js?v=37"></script>
 <script src="enc-ml.js?v=14"></script>
 <script src="brtn.js?v=2"></script>
-<script src="route.js?v=38"></script>
+<script src="route.js?v=39"></script>
 <script src="bediening.js?v=3"></script>
 <script>
 // ---- Wantijen: ondiepste doorgang tussen twee getijdegeulen (bepaald uit de zeekaart-ENC, data/wantijen.json)

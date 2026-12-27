@@ -887,9 +887,9 @@
           pad.forEach(function (c, k) {
             var d = diepte(Math.max(R.D[c], R.B[c])), tekort = nodigK - d;
             if (tekort <= 0) return;
-            var i = c % R.w, j = (c - i) / R.w, s = cum[k] * schaal, laatste = kritiek[kritiek.length - 1];
-            if (laatste && s - laatste.s0 < 400) { if (tekort > laatste.tekort) { laatste.tekort = tekort; laatste.diepte = d; laatste.p = [latOf(j + y0), lonOf(i + x0)]; laatste.s = s; } return; }
-            kritiek.push({ s0: s, s: s, tekort: tekort, diepte: d, p: [latOf(j + y0), lonOf(i + x0)] });
+            var i = c % R.w, j = (c - i) / R.w, s = cum[k] * schaal, laatste = kritiek[kritiek.length - 1], hier = [latOf(j + y0), lonOf(i + x0)];
+            if (laatste && s - laatste.s0 < 400) { laatste.s1 = s; laatste.p1 = hier; if (tekort > laatste.tekort) { laatste.tekort = tekort; laatste.diepte = d; laatste.p = [latOf(j + y0), lonOf(i + x0)]; laatste.s = s; } return; }
+            kritiek.push({ s0: s, s1: s, p0: hier, p1: hier, s: s, tekort: tekort, diepte: d, p: hier });   // s0-s1, p0-p1: begin en eind van het ondiepe stuk
           });
           var res = { lijn: lijn, afstand: afst, getij: standen[t], ondiepst: ond, ondiepP: ondP, betond: betond / pad.length, dammen: dammen, kritiek: kritiek };
           res.sluizen = [];

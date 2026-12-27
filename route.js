@@ -222,7 +222,7 @@
     return lijn;
   }
   function zeeDeel(r, uit) {
-    (r.kritiek || []).forEach(function (k) { uit.kritiek.push({ s: uit.afstand + k.s, tekort: k.tekort, diepte: k.diepte, p: k.p }); });
+    (r.kritiek || []).forEach(function (k) { uit.kritiek.push({ s: uit.afstand + k.s, tekort: k.tekort, diepte: k.diepte, p: k.p, s0: uit.afstand + k.s0, s1: uit.afstand + k.s1, p0: k.p0, p1: k.p1 }); });
     uit.zeeStuk.push({ s: uit.afstand, l: r.lijn, sl: r.sluizen || [] });
     uit.afstand += r.afstand;
     if (uit.namen[uit.namen.length - 1] !== 'open water') uit.namen.push('open water');
@@ -700,7 +700,7 @@
       // detail bij het gekozen vertrek
       var detail = getij.map(function (g) {
         var t = r.tijdOp ? r.tijdOp(vertrek, g.k.s) : new Date(vertrek.getTime() + g.k.s / vMs * 1000), n = niveau(g, t);
-        return { p: g.k.p, diepte: g.k.diepte, nodig: g.k.tekort, tijd: t, water: n, ok: n != null && n >= g.k.tekort, station: g.stNamen };
+        return { k: g.k, p: g.k.p, diepte: g.k.diepte, nodig: g.k.tekort, tijd: t, water: n, ok: n != null && n >= g.k.tekort, station: g.stNamen };
       }).sort(function (a, b) { return (a.water - a.nodig) - (b.water - b.nodig); });
       // hoog- en laagwater bij de eerste plek, met het tijdverschil van die geul: [{type, tijd, water (m boven ALAT)}]
       function tij(van, tot) {
