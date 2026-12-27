@@ -456,6 +456,8 @@ Met **Laden** zet je hem terug in de routeplanner. Hij wordt dan opnieuw bereken
 
 ### GPX en Google Maps
 
+Met **📂 Import GPX** zet je een route uit een GPX-bestand in de routeplanner. Het eerste punt wordt de start, het laatste de bestemming en de bochten daartussen worden tussenpunten (hoogstens 25). Zo volgt de planner de lijn uit het bestand. Daarna rekent de app de route door met bruggen, sluizen, diepte en getij. De route uit het bestand blijft als stippellijn op de kaart staan, zodat je ziet waar de berekende route afwijkt. Staan er meer routes in het bestand, dan kies je er een.
+
 Exporteer de route als GPX voor bijvoorbeeld OpenCPN. Met de knop Google Maps open je de bestemming in Google Maps, bijvoorbeeld om er met de auto heen te rijden of de plek op de satellietfoto te bekijken.
 
 ### Route over binnenwater

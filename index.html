@@ -866,6 +866,9 @@
             </button>
             <button class="btn btn-ghost" onclick="rpZoekOpen('tussen')" style="font-size:12px;" title="Tussenpunt zoeken op naam">🔍 Op naam</button>
           </div>
+          <button class="btn btn-ghost" onclick="document.getElementById('rp-gpx').click()" style="width:100%;font-size:12px;margin-bottom:4px;" title="Route uit een GPX-bestand in de routeplanner zetten">📂 Import GPX</button>
+          <input type="file" id="rp-gpx" style="display:none" onchange="rpImportGPX(this.files[0]); this.value=''">
+          <div id="rp-gpx-status" style="font-size:11px;color:var(--white);margin-bottom:4px;display:none"></div>
           <div id="rp-tussen-lijst" style="display:flex;flex-direction:column;gap:3px;max-height:150px;overflow-y:auto;"></div>
         </div>
 
@@ -3131,6 +3134,107 @@ function hernoemRoute(id) {   // naam ter plekke wijzigen in de lijst
   inp.focus(); inp.select();
 }
 
+// ── ROUTE UIT EEN GPX-BESTAND ─────────────────────────────
+// Eerste punt = start, laatste = bestemming, de bochten ertussen worden tussenpunten; daarna rekent de planner gewoon verder.
+const RP_GPX_MAX = 12, RP_GPX_EXTRA = 25;   // tussenpunten uit de bochten; hoogstens zoveel na het bijsturen
+let rpGpxLijn = null, _rpGpxKeus = [], _rpGpxNr = 0;
+function rpGpxMeld(t, fout) {
+  const el = document.getElementById('rp-gpx-status'); if (!el) return;
+  el.style.display = t ? 'block' : 'none'; el.style.color = fout ? 'var(--danger)' : 'var(--white)'; el.innerHTML = t || '';
+}
+function rpGpxRoutes(tekst) {   // [{naam, soort, p:[punten]}]: routes, anders tracks, anders de losse waypoints
+  const uit = [];
+  [['rte', 'route'], ['trk', 'track']].forEach(([tag, soort]) => {
+    if (uit.length) return;
+    const re = new RegExp('<(?:\\w+:)?' + tag + '\\b[^>]*>([\\s\\S]*?)<\\/(?:\\w+:)?' + tag + '\\s*>', 'gi'); let m;
+    while ((m = re.exec(tekst))) {
+      const p = gpxPuntenUitTekst(m[1]).filter(x => x.type === tag); if (p.length < 2) continue;
+      const kop = m[1].split(/<(?:\w+:)?(?:rtept|trkseg|trkpt)\b/i)[0], n = /<(?:\w+:)?name\b[^>]*>([\s\S]*?)<\//i.exec(kop);
+      uit.push({ naam: n ? n[1].replace(/<!\[CDATA\[|\]\]>/g, '').replace(/&amp;/g, '&').trim() : '', soort, p });
+    }
+  });
+  if (!uit.length) { const p = gpxPuntenUitTekst(tekst).filter(x => x.type === 'wpt'); if (p.length > 1) uit.push({ naam: '', soort: 'waypoints', p }); }
+  return uit;
+}
+// lijn uitdunnen (Douglas-Peucker): alleen punten die meer dan tol meter van de rechte lijn liggen; geeft indexen
+function rpDunUit(p, tol) {
+  const houd = new Set([0, p.length - 1]), rij = [[0, p.length - 1]];
+  while (rij.length) {
+    const [a, b] = rij.pop(), A = p[a], B = p[b], m = 111320 * Math.cos(A.lat * Math.PI / 180);
+    const ax = (B.lon - A.lon) * m, ay = (B.lat - A.lat) * 111320, l2 = ax * ax + ay * ay; let best = tol, bi = -1;
+    for (let i = a + 1; i < b; i++) {
+      const px = (p[i].lon - A.lon) * m, py = (p[i].lat - A.lat) * 111320, t = l2 ? Math.max(0, Math.min(1, (px * ax + py * ay) / l2)) : 0, d = Math.hypot(px - t * ax, py - t * ay);
+      if (d > best) { best = d; bi = i; }
+    }
+    if (bi > 0) { houd.add(bi); rij.push([a, bi], [bi, b]); }
+  }
+  return [...houd].sort((x, y) => x - y);
+}
+async function rpImportGPX(file) {
+  if (!file) return;
+  rpGpxMeld('⏳ GPX lezen…');
+  let tekst; try { tekst = await file.text(); } catch (e) { rpGpxMeld('⚠ Kan het bestand niet lezen.', true); return; }
+  if (!/<(?:\w+:)?gpx\b/i.test(tekst)) { rpGpxMeld('⚠ Dit is geen GPX-bestand.', true); return; }
+  _rpGpxKeus = rpGpxRoutes(tekst).map(k => ({ ...k, bestand: file.name.replace(/\.gpx$/i, '') }));
+  if (!_rpGpxKeus.length) { rpGpxMeld('⚠ Geen route in dit bestand: er zijn minstens twee punten nodig.', true); return; }
+  if (_rpGpxKeus.length === 1) { rpGpxNeem(0); return; }
+  rpGpxMeld(`${_rpGpxKeus.length} routes in dit bestand. Kies er een:` + _rpGpxKeus.slice(0, 40).map((k, i) =>
+    `<div onclick="rpGpxNeem(${i})" style="cursor:pointer;padding:4px 2px;border-bottom:1px solid rgba(255,255,255,.12)">🧭 <b>${_htmlVeilig(k.naam || k.soort + ' ' + (i + 1))}</b> (${k.p.length} punten)</div>`).join(''));
+}
+// Wijkt de berekende route meer dan 400 m af van de lijn uit het bestand, dan daar een tussenpunt erbij (per stuk het verste punt)
+async function rpGpxVolg(p, idx, nr) {
+  const cum = [0]; for (let i = 1; i < p.length; i++) cum.push(cum[i - 1] + haversine(p[i - 1].lat, p[i - 1].lon, p[i].lat, p[i].lon));
+  let wp = idx.map(j => ({ ...p[j], s: cum[j] }));
+  const vw = document.getElementById('rp-vaarweg'), tot = cum[cum.length - 1], stap = Math.max(100, tot / 1500), proef = [];
+  if (!vw || !vw.checked || typeof vaarRoute !== 'function') return wp;
+  for (let i = 1; i < p.length; i++) { if (cum[i] - cum[i - 1] > 6000) continue;   // ver uit elkaar: geen echte vaarlijn, dan kiest de planner
+    const n = Math.max(1, Math.round((cum[i] - cum[i - 1]) / stap)); for (let q = 1; q <= n; q++) { const t = q / n; proef.push({ lat: p[i - 1].lat + t * (p[i].lat - p[i - 1].lat), lon: p[i - 1].lon + t * (p[i].lon - p[i - 1].lon), s: cum[i - 1] + t * (cum[i] - cum[i - 1]) }); } }
+  for (let beurt = 0; beurt < 6 && wp.length - 2 < RP_GPX_EXTRA; beurt++) {
+    let r; try { r = await vaarRoute(wp.map(x => ({ lat: x.lat, lon: x.lon, naam: x.naam || '' })), rpVertrekWaarde()); } catch (e) { return wp; }
+    if (nr !== _rpGpxNr) return null;
+    if (!r || r.fout) return wp;
+    const l = r.lijn, ver = q => {
+      const m = 111320 * Math.cos(q.lat * Math.PI / 180); let b = Infinity;
+      for (let i = 1; i < l.length; i++) { const ax = (l[i][1] - l[i - 1][1]) * m, ay = (l[i][0] - l[i - 1][0]) * 111320, px = (q.lon - l[i - 1][1]) * m, py = (q.lat - l[i - 1][0]) * 111320, l2 = ax * ax + ay * ay, t = l2 ? Math.max(0, Math.min(1, (px * ax + py * ay) / l2)) : 0; b = Math.min(b, Math.hypot(px - t * ax, py - t * ay)); }
+      return b;
+    };
+    const erbij = [];
+    for (let k = 1; k < wp.length; k++) {
+      let best = 400, bq = null;
+      proef.forEach(q => { if (q.s <= wp[k - 1].s + 200 || q.s >= wp[k].s - 200) return; const d = ver(q); if (d > best) { best = d; bq = q; } });
+      if (bq) erbij.push([best, bq]);
+    }
+    if (!erbij.length) break;
+    erbij.sort((x, y) => y[0] - x[0]);
+    wp = wp.concat(erbij.slice(0, RP_GPX_EXTRA - (wp.length - 2)).map(x => x[1])).sort((x, y) => x.s - y.s);
+  }
+  return wp;
+}
+async function rpGpxNeem(i) {
+  const k = _rpGpxKeus[i]; if (!k) return;
+  const p = k.p.filter((x, j) => !j || x.lat !== k.p[j - 1].lat || x.lon !== k.p[j - 1].lon);
+  if (p.length < 2) { rpGpxMeld('⚠ Alle punten in deze route liggen op dezelfde plek.', true); return; }
+  let tol = p.length - 2 <= RP_GPX_MAX && k.soort !== 'track' ? -1 : 25, idx = tol < 0 ? p.map((x, j) => j) : rpDunUit(p, tol);
+  while (idx.length - 2 > RP_GPX_MAX) { tol *= 1.3; idx = rpDunUit(p, tol); }
+  const nm = x => x.naam && !/^(wp|wpt|rp|punt)?\s*[-_]?\d*$/i.test(x.naam) ? x.naam : formatCoord(x.lat, x.lon);
+  rpWis();
+  const nr = _rpGpxNr;
+  rpGpxMeld('⏳ Route uit het bestand volgen…');
+  const wp = await rpGpxVolg(p, idx, nr);
+  if (!wp || nr !== _rpGpxNr) return;
+  const a = p[0], z = p[p.length - 1], tussen = wp.slice(1, -1);
+  rpWis(); _rpGpxNr = nr;
+  rpGpxLijn = L.polyline(p.map(x => [x.lat, x.lon]), { color: '#22d3ee', weight: 2, opacity: 0.9, dashArray: '4,6', interactive: false }).addTo(map);
+  rpZetPunt('start', a.lat, a.lon, nm(a));
+  tussen.forEach(x => rpTussen.push(rpMaakTussen(x.lat, x.lon, nm(x))));
+  rpRenderTussenLijst();
+  rpZetPunt('eind', z.lat, z.lon, nm(z));
+  map.fitBounds(L.latLngBounds(p.map(x => [x.lat, x.lon])), { padding: [40, 40] });
+  if (window.vkOpenTab) vkOpenTab('route');
+  rpGpxMeld(`✓ <b>${_htmlVeilig(k.naam || k.bestand)}</b>: ${p.length} punten${tussen.length ? `, ${tussen.length} tussenpunt${tussen.length === 1 ? '' : 'en'} in de planner` : ''}. De stippellijn is de route uit het bestand.`);
+  notify('GPX in de routeplanner gezet');
+}
+
 function rpExportGPX() {
   if (!rpStart || !rpEind) return;
   let punten = [rpStart, ...rpTussen, rpEind];
@@ -3286,7 +3390,10 @@ function rpBerekenRoute() {
       document.getElementById('rp-tijd').textContent = rpTijdTekst(r.afstand, r.boot.kn) + (r.sluizen.length ? ' + sluizen' : '');
       const open = r.bruggen.filter(b=>b.status==='open'), onb = r.bruggen.filter(b=>b.status==='onbekend'), laag = r.bruggen.filter(b=>b.status==='te laag');
       let h = '';
-      r.waarsch.forEach(w => h += `<div style="color:var(--danger);margin-bottom:4px;">${w.startsWith('⛔') ? '' : '⚠ '}${w}</div>`);
+      // veel tussenpunten: dezelfde melding per stuk samenvoegen
+      const wad = r.waarsch.filter(w => w.startsWith('Deze route gaat over het wad'));
+      const meld = wad.length < 2 ? r.waarsch : r.waarsch.filter(w => !wad.includes(w)).concat(`Deze route gaat over het wad en heeft ${r.getij.toFixed(1).replace('.', ',')} m getij nodig (zie de tijvensters). Omvaren zonder getij kan ook; dat kies je door tussenpunten weg te halen of te verslepen.`);
+      meld.forEach(w => h += `<div style="color:var(--danger);margin-bottom:4px;">${w.startsWith('⛔') ? '' : '⚠ '}${w}</div>`);
       if (r.zee) {
         const ond = r.ondiepst == null ? '' : ` Ondiepste punt op de route: ${r.ondiepst < 0 ? 'droogvallend ' + (-r.ondiepst).toFixed(1) + ' m' : r.ondiepst.toFixed(1) + ' m'} t.o.v. ALAT.`;
         const nodigG = (r.kritiek || []).reduce((m, k) => Math.max(m, k.tekort), 0);
@@ -3765,6 +3872,8 @@ function rpTekenRecht(punten, melding) {
 }
 
 function rpWis() {
+  if (rpGpxLijn) { map.removeLayer(rpGpxLijn); rpGpxLijn = null; }
+  _rpGpxNr++; rpGpxMeld('');
   rpWisLijnen(); rpRouteTeller++;
   document.getElementById('rp-details').innerHTML='';
   if (rpStartMarker) map.removeLayer(rpStartMarker);
