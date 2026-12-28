@@ -340,14 +340,27 @@
       return _oudToonExtremen.apply(this, arguments);
     };
   }
-  function werkGetijBij() {
-    const el = $('vk-s-getij');
+  // volgende hoog- of laagwater vanaf nu: uit de hele getijreeks van het station, dus ook na middernacht (de lijst bij Getij is maar één dag)
+  let _hwNr = 0;
+  async function werkGetijBij() {
+    const el = $('vk-s-getij'), nr = ++_hwNr;
+    let ext = _extremen, st = null;
+    try {
+      const p = sgPositie(); st = p && dichtstbijzijndStation(p.lat, p.lon);
+      const rk = st && await getijReeks(st.code);
+      if (rk && rk.length) ext = rk;
+    } catch (e) {}
+    if (nr !== _hwNr) return;
+    el.title = 'Volgend hoog- of laagwater' + (st ? ' in ' + st.naam : '') + ' — tik voor getij';
     const nu = Date.now();
-    const v = _extremen.filter(e => e.tijd.getTime() > nu).sort((a, b) => a.tijd - b.tijd)[0];
+    const v = ext.filter(e => e.tijd.getTime() > nu).sort((a, b) => a.tijd - b.tijd)[0];
     if (!v) { el.textContent = 'HW --:--'; return; }
     el.innerHTML = (v.type === 'hoog' ? '▲ HW ' : '▼ LW ') + tijd(v.tijd) + ' <small>over ' + duur((v.tijd - nu) / 60000) + '</small>';
   }
   setInterval(werkGetijBij, 60000);
+  setTimeout(werkGetijBij, 1500);
+  let _hwWacht = null;
+  map.on('moveend', () => { clearTimeout(_hwWacht); _hwWacht = setTimeout(werkGetijBij, 400); });
 
   // Waarschuwingen langs de route: te lage bruggen en stremmingen
   let _waarschRoute = null, _waarschTekst = '';
