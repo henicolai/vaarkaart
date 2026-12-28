@@ -3478,14 +3478,18 @@ function rpTekenRood(r, a) {
   teken(gl, '#fff200', '#3a3a00'); teken(rood, '#e01e1e', '#ffffff');
   const som = l => l.reduce((q, x) => q + x[1] - x[0], 0);
   rpRoodLaag._m = som(rood); rpRoodLaag._g = som(gl);
-  return { rood: rpRoodLaag._m, geel: rpRoodLaag._g };
+  const wanneer = f => { const t = a ? a.detail.filter(f).map(d => +d.tijd).filter(x => x) : []; return t.length ? [new Date(Math.min(...t)), new Date(Math.max(...t))] : null; };
+  return { rood: rpRoodLaag._m, geel: rpRoodLaag._g, tRood: wanneer(d => !d.ok), tGeel: wanneer(d => d.ok && !d.nuOk) };
 }
 function rpKleurUitleg(k) {
   const el = document.getElementById('rp-kleuren'); if (!el) return;
   const eh = instellingen.afstand === 'nm' ? 'NM' : 'km', u = Math.abs(rpKaartMoment() - Date.now()) > 60000;
+  const om = t => !t ? '' : ' (' + (rpUur(t[0]) === rpUur(t[1]) ? rpTijd(t[0]) : rpTijd(t[0]) + ' – ' + rpUur(t[1])) + ')';
+  const oud = Date.now() - rpVertrekWaarde() > 15 * 60000;
   const rij = (kleur, rand, t, m) => `<div style="margin-top:3px;"><span style="display:inline-block;width:22px;height:5px;background:${kleur};border:1px solid ${rand};border-radius:3px;vertical-align:middle"></span> ${t} (${formatAfstand(m)} ${eh}).</div>`;
-  el.innerHTML = !k ? '' : (k.rood ? rij('#e01e1e', '#fff', 'Rood op de kaart: te ondiep als je er langskomt', k.rood) : '') +
-    (k.geel ? rij('#fff200', '#3a3a00', `Geel op de kaart: ${u ? rpTijd(rpKaartMoment()) : 'nu'} te ondiep, wel genoeg water als je er langskomt`, k.geel) : '');
+  el.innerHTML = !k ? '' : (k.rood ? rij('#e01e1e', '#fff', 'Rood op de kaart: te ondiep als je er langskomt' + om(k.tRood), k.rood) : '') +
+    (k.geel ? rij('#fff200', '#3a3a00', `Geel op de kaart: ${u ? rpTijd(rpKaartMoment()) : 'nu'} te ondiep, wel genoeg water als je er langskomt${om(k.tGeel)}`, k.geel) : '') +
+    (oud ? '<div style="margin-top:3px;color:var(--amber)">⚠ Je vertrektijd ligt in het verleden. Tik op Nu of kies een nieuwe tijd.</div>' : '');
 }
 // geel bijwerken als de tijd verschuift (elke 5 minuten, en met de uurknoppen van het tabblad Getij)
 async function rpKleurBij() {
@@ -3816,8 +3820,17 @@ function rpVertrekWaarde() {
 function rpVertrekNu() {
   const el = document.getElementById('rp-vertrek'); if (!el) return;
   const d = new Date(Date.now() - new Date().getTimezoneOffset() * 60000);
-  el.value = d.toISOString().slice(0, 16); rpStremOpnieuw(); rpToonGetijAdvies(); rpToonBediening(); rpToonStremmingen();
+  el.value = d.toISOString().slice(0, 16); el.dataset.nu = '1'; rpStremOpnieuw(); rpToonGetijAdvies(); rpToonBediening(); rpToonStremmingen();
 }
+// Heb je zelf geen vertrektijd gekozen, dan loopt hij met de klok mee; anders kleurt een lang geopende kaart met een oude tijd
+function rpVertrekMee() {
+  const el = document.getElementById('rp-vertrek');
+  if (document.hidden || !el || el.dataset.nu !== '1' || document.activeElement === el) return;
+  if (Date.now() - rpVertrekWaarde() >= 5 * 60000) rpVertrekNu();
+}
+setInterval(rpVertrekMee, 60000);
+document.addEventListener('visibilitychange', rpVertrekMee);
+document.addEventListener('input', e => { if (e.target && e.target.id === 'rp-vertrek') delete e.target.dataset.nu; });
 function rpTijd(d) {
   const nu = new Date(), morgen = new Date(nu.getTime() + 86400000), overmorgen = new Date(nu.getTime() + 2 * 86400000);
   const dag = d.toDateString() === nu.toDateString() ? 'vandaag' : d.toDateString() === morgen.toDateString() ? 'morgen' : d.toDateString() === overmorgen.toDateString() ? 'overmorgen' : d.toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -3974,6 +3987,7 @@ async function rpToonBesteVertrek(r) {
 }
 function rpZetVertrek(ms) {
   const el = document.getElementById('rp-vertrek'); if (!el) return;
+  delete el.dataset.nu;
   const d = new Date(ms); const p = n => String(n).padStart(2, '0');
   el.value = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
   rpToonGetijAdvies();
