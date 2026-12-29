@@ -889,6 +889,13 @@
             <span>Vertrek</span><input id="rp-vertrek" type="datetime-local" style="flex:1 1 190px;min-width:190px;width:auto;box-sizing:border-box;" onchange="rpStremOpnieuw(); rpToonGetijAdvies(); rpToonBediening(); rpToonStremmingen()" oninput="rpToonGetijAdvies(); rpToonBediening(); rpToonStremmingen()">
             <button class="btn btn-ghost" style="padding:2px 6px;font-size:10px;" onclick="rpVertrekNu()">nu</button>
           </div>
+          <div style="display:flex;gap:4px;margin-top:4px;align-items:center;color:var(--muted);">
+            <button class="btn btn-ghost" style="padding:2px 6px;font-size:10px;" onclick="rpVerschuif(-60)" title="Vertrek een uur eerder">−1 u</button>
+            <button class="btn btn-ghost" style="padding:2px 6px;font-size:10px;" onclick="rpVerschuif(-15)" title="Vertrek een kwartier eerder">−15 m</button>
+            <input id="rp-schuif" type="range" min="0" max="192" step="1" value="0" style="flex:1;min-width:80px;" title="Vertrek verschuiven: tot 48 uur vooruit" oninput="rpSchuif(this.value, false)" onchange="rpSchuif(this.value, true)">
+            <button class="btn btn-ghost" style="padding:2px 6px;font-size:10px;" onclick="rpVerschuif(15)" title="Vertrek een kwartier later">+15 m</button>
+            <button class="btn btn-ghost" style="padding:2px 6px;font-size:10px;" onclick="rpVerschuif(60)" title="Vertrek een uur later">+1 u</button>
+          </div>
         </div>
 
         <!-- Resultaat -->
@@ -2987,25 +2994,29 @@ function rpZoekOpen(doel) {
   if (zoek.style.display === 'block' && _rpZoekDoel === doel) { zoek.style.display = 'none'; return; }
   _rpZoekDoel = doel; rpModus = null;
   if (rpTussenModus) rpVoegTussenToe();
-  inp.placeholder = { start: '🟢 Startpunt: jachthaven, haven of plaats…', eind: '🔴 Eindpunt: jachthaven, haven of plaats…', tussen: '🟡 Tussenpunt: haven, plaats of water…' }[doel];
+  inp.placeholder = { start: '🟢 Startpunt: jachthaven, haven of plaats…', eind: '🔴 Eindpunt: jachthaven, haven of plaats…', tussen: '🟡 Tussenpunt: haven, plaats, water of boei…' }[doel];
   zoek.style.display = 'block'; inp.value = ''; rpFilterHavens(''); inp.focus();
 }
 function rpKiesHaven() { rpZoekOpen('eind'); }
 function rpFilterHavens(q) {
   const el = document.getElementById('rp-haven-resultaten'), volg = ++_rpZoekVolg;
   q = (q || '').trim();
-  if (q.length < 2) { _rpZoekUit = []; el.innerHTML = '<div style="color:var(--muted);font-size:11px;padding:2px 4px">Typ een naam, bijv. "Oudeschild" of "jachthaven Den Oever".</div>'; return; }
+  if (q.length < 2) { _rpZoekUit = []; el.innerHTML = '<div style="color:var(--muted);font-size:11px;padding:2px 4px">Typ een naam, bijv. "Oudeschild", "jachthaven Den Oever" of een boei zoals "VL 3".</div>'; return; }
   const teken = () => {
     el.innerHTML = _rpZoekUit.slice(0, 10).map((x, i) => `
     <div data-i="${i}" onclick="rpZoekKies(${i})"
       style="padding:5px 8px;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:5px;cursor:pointer;font-size:12px;">
-      ${x.haven ? '⚓' : '📍'} ${x.naam.replace(/</g, '&lt;')} <span style="color:var(--muted);font-size:10px;">${x.soort || ''}${x.diep ? ' — ' + x.diep : ''}</span>
+      ${x.haven ? '⚓' : x.boei ? '🛟' : '📍'} ${x.naam.replace(/</g, '&lt;')} <span style="color:var(--muted);font-size:10px;">${x.soort || ''}${x.diep ? ' — ' + x.diep : ''}</span>
     </div>`).join('') || '<div style="color:var(--muted);font-size:11px;padding:2px 4px">Zoeken…</div>';
   };
   _rpZoekUit = (window.vkZoekHavens ? vkZoekHavens(q, 6) : []).map(x => {
     const h = HAVENS.find(h => h.naam === x.naam && h.lat === x.lat);
     return Object.assign(x, { diep: h && (h.diepgang != null ? h.diepgang + ' m' : h.diepteENC) });
   });
+  // boeien en bakens op naam (betonning RWS/Fryslân, aangevuld met boeinamen uit OpenSeaMap)
+  const boeien = () => { const g = new Set(_rpZoekUit.map(x => x.naam.toLowerCase())); rpZoekBoeien(q, 6).forEach(x => { if (!g.has(x.naam.toLowerCase())) _rpZoekUit.push(x); }); };
+  if (_beton !== undefined) boeien();
+  else _laadBetonning().then(() => { if (volg !== _rpZoekVolg) return; boeien(); teken(); });
   teken();
   clearTimeout(_rpZoekTimer);
   _rpZoekTimer = setTimeout(async () => {
@@ -3016,6 +3027,32 @@ function rpFilterHavens(q) {
     if (!_rpZoekUit.length) { el.innerHTML = '<div style="color:var(--muted);font-size:11px;padding:2px 4px">Niets gevonden</div>'; return; }
     teken();
   }, 350);
+}
+function rpZoekBoeien(q, max) {
+  const norm = t => String(t || '').toLowerCase().replace(/[\s\-_.\/]/g, '');
+  const qn = norm(q); if (qn.length < 2) return [];
+  const w = q.toLowerCase().split(/\s+/).filter(Boolean), uit = [];
+  const score = (naam, water) => {
+    const n = norm(naam);
+    if (n === qn) return 0;
+    if (n.startsWith(qn)) return 1;
+    if (qn.length >= 3 && n.includes(qn)) return 2;
+    if (w.length > 1) { const t = (naam + ' ' + (water || '')).toLowerCase(); if (w.every(x => t.includes(x) || norm(naam).includes(norm(x)))) return 3; }
+    return -1;
+  };
+  if (_beton && _beton.boeien) _beton.boeien.forEach(b => {
+    if (!b[2]) return;
+    const water = _vaarwaterNaam(_beton.vaarwateren[b[9]]), sc = score(b[2], water);
+    if (sc >= 0) uit.push({ naam: b[2], soort: (b[3] >= 10 ? 'baken' : 'boei') + (water ? ' · ' + water : ''), lat: b[0], lon: b[1], boei: 1, sc });
+  });
+  if (_boeiNamenBestand) _boeiNamenBestand.forEach(b => {
+    const sc = score(b[2]); if (sc < 0 || sc > 2) return;
+    if (uit.some(x => norm(x.naam) === norm(b[2]) && Math.hypot((x.lat - b[0]) * 111000, (x.lon - b[1]) * 67000) < 300)) return;
+    uit.push({ naam: b[2], soort: 'boei (OpenSeaMap)', lat: b[0], lon: b[1], boei: 1, sc: sc + 0.5 });
+  });
+  let c = null; try { c = map.getCenter(); } catch (e) {}
+  const af = x => c ? Math.hypot((x.lat - c.lat) * 111, (x.lon - c.lng) * 67) : 0;   // dichtbij de kaart eerst
+  return uit.sort((a, b) => a.sc - b.sc || af(a) - af(b) || a.naam.length - b.naam.length).slice(0, max || 6);
 }
 function rpZoekKies(i) {
   const x = _rpZoekUit[i]; if (!x) return;
@@ -3817,10 +3854,29 @@ function rpVertrekWaarde() {
   if (el && el.value) { const d = new Date(el.value); if (!isNaN(d)) return d; }
   return new Date();
 }
+// Vertrektijd verschuiven met knoppen (minuten) of de schuif (kwartieren vanaf nu, tot 48 uur vooruit)
+function rpNaVertrek(alles) {
+  rpToonGetijAdvies(); rpToonBediening(); rpToonStremmingen();
+  if (alles) rpStremOpnieuw();
+  const sch = document.getElementById('rp-schuif');
+  if (sch && document.activeElement !== sch) sch.value = Math.max(0, Math.min(192, Math.round((rpVertrekWaarde() - Date.now()) / 900000)));
+}
+function rpVerschuif(min) {
+  rpZetVertrek(rpVertrekWaarde().getTime() + min * 60000);
+  rpNaVertrek(true);
+}
+let _rpSchuifTimer = null;
+function rpSchuif(kw, klaar) {
+  const nu = Math.ceil(Date.now() / 900000) * 900000;
+  rpZetVertrek(nu + Number(kw) * 900000);
+  clearTimeout(_rpSchuifTimer);
+  if (klaar) rpNaVertrek(true); else _rpSchuifTimer = setTimeout(() => rpNaVertrek(false), 150);
+}
 function rpVertrekNu() {
   const el = document.getElementById('rp-vertrek'); if (!el) return;
   const d = new Date(Date.now() - new Date().getTimezoneOffset() * 60000);
   el.value = d.toISOString().slice(0, 16); el.dataset.nu = '1'; rpStremOpnieuw(); rpToonGetijAdvies(); rpToonBediening(); rpToonStremmingen();
+  const sch = document.getElementById('rp-schuif'); if (sch) sch.value = 0;
 }
 // Heb je zelf geen vertrektijd gekozen, dan loopt hij met de klok mee; anders kleurt een lang geopende kaart met een oude tijd
 function rpVertrekMee() {
